@@ -24,6 +24,13 @@ catalog:
   typescript: ^7.0.2
   vitest: ^5.1.0
 
+# Replaces a transitive version that a dependency pins exactly, for a fix the dependency has not shipped yet.
+# Each entry names the advisory and is removed once the dependency's own range includes the fix.
+overrides:
+  # GHSA-37g9-w4hg-h9qr: ws < 8.23.0 (memory exhaustion through unbounded pong replies). Wrangler's local
+  # runtime, miniflare, pins ws 8.21.0. Dev only: the deployed Worker has no ws.
+  "miniflare>ws": 8.23.1
+
 # Supply-chain rules, applied to every install, local and in CI alike (docs/workspace.md, "Dependency installs").
 # Refuses a transitive dependency that resolves to a git repository or a tarball URL instead of the registry.
 blockExoticSubdeps: true

@@ -19,6 +19,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Wrangler reports usage to Cloudflare unless told not to.
+  WRANGLER_SEND_METRICS: "false"
+
 jobs:
   verify:
     name: Verify

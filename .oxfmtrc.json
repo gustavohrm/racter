@@ -10,6 +10,8 @@
   "semi": true,
   "singleQuote": false,
   "sortImports": true,
+  // Tailwind class strings read in a stable order.
+  "sortTailwindcss": true,
   "sortPackageJson": true,
   "trailingComma": "all"
 }
