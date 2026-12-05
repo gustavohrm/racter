@@ -60,7 +60,7 @@ gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
 
 `.github/dependabot.yml` proposes weekly updates for the GitHub Actions, including the composite actions under `.github/actions/`, and for the stack's dependencies, as [Workspace](workspace.md#versions) describes. It moves an action's SHA and its version comment together, so a pin and its label cannot drift apart. Every update pull request is labelled `type:chore`.
 
-The groups take minor and patch updates only, so a week is one grouped pull request per ecosystem and directory. Dependabot groups each listed directory on its own, so the workflows and `.github/actions/*` can each get one: two pull requests for the actions in one week is the configuration working, not a duplicate. A major update arrives as a pull request of its own: it is a decision that may need code changes, and inside a group it would hold the routine updates back until it is dealt with.
+The groups take minor and patch updates only, so a week is one grouped pull request per group and directory. npm has two groups: the `@codenhub/*` packages, maintained alongside this project, and everything else, so an update of those packages can be reviewed and merged on its own. Dependabot groups each listed directory on its own, so the workflows and `.github/actions/*` can each get one: two pull requests for the actions in one week is the configuration working, not a duplicate. A major update arrives as a pull request of its own: it is a decision that may need code changes, and inside a group it would hold the routine updates back until it is dealt with.
 
 A dependency held back for a known breakage gets an `ignore` entry with the reason and the condition for removing it.
 
