@@ -1,23 +1,23 @@
-# Lore
+# Racter
 
 A roleplay app for LLMs that runs in your browser on your own API keys: your characters, your bill, your problem.
 
 Build someone. Give them a past, a temper, a sense of humour, and opinions about you. Then talk to them, at 3 a.m., about the things you would never say to a real person, which is the whole point. They remember what you did, they hold grudges, and they never leave you on read. Fiction has standards, and they are lower than real life's.
 
-Lore is free and has no server: your browser talks straight to your provider with your key, and your stories stay in your browser. Nobody at Lore can read your chats, because there is nobody at Lore and nowhere for the chats to go. That is the privacy policy and the business model at once.
+Racter is free and has no server: your browser talks straight to your provider with your key, and your stories stay in your browser. Nobody at Racter can read your chats, because there is nobody at Racter and nowhere for the chats to go. That is the privacy policy and the business model at once.
 
 It is not built yet. The [roadmap](docs/roadmap.md) says what comes first: one-to-one chats now, and later whole universes where a story gets written around you, with pictures and voices. The holding page in the app says it with less patience.
 
 ## How it works
 
-- **Bring your own key.** OpenRouter first, then OpenAI, Anthropic, and Google directly. The provider bills you; Lore never touches the money. A slow-burn romance is billed per word, so it is, technically, a subscription.
+- **Bring your own key.** OpenRouter first, then OpenAI, Anthropic, and Google directly. The provider bills you; Racter never touches the money. A slow-burn romance is billed per word, so it is, technically, a subscription.
 - **Everything stays local.** Chats and keys live in your browser's storage. Clear your site data and they go with it. Export is on the roadmap; until it lands, a story lives exactly as long as your browser lets it.
-- **Your provider, your rules.** Lore adds no filter of its own. Whatever your provider allows is what you get, and what you generate is your responsibility. Adults only.
+- **Your provider, your rules.** Racter adds no filter of its own. Whatever your provider allows is what you get, and what you generate is your responsibility. Adults only.
 
 ## Repository
 
-- `packages/app` (`@lore/app`): the app itself. Interface, domain types, and the provider and storage contracts.
-- `apps/web` (`@lore/web`): the browser host, built with Vite and served from a Cloudflare Worker.
+- `packages/app` (`@racter/app`): the app itself. Interface, domain types, and the provider and storage contracts.
+- `apps/web` (`@racter/web`): the browser host, built with Vite and served from a Cloudflare Worker.
 - `docs/`: the guidelines, specifications, and references the code follows. [Architecture](docs/architecture.md) describes how they fit together.
 
 ## Development
@@ -28,7 +28,7 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` runs every check CI runs. `pnpm --filter @lore/web dev` starts the app locally. [Tooling](docs/tooling.md) describes each command.
+`pnpm verify` runs every check CI runs. `pnpm --filter @racter/web dev` starts the app locally. [Tooling](docs/tooling.md) describes each command.
 
 ## Documentation
 

@@ -18,7 +18,7 @@ Setup also points git at `.githooks/` through `core.hooksPath`, so the hooks des
 Nothing else is needed to work on the app. To run it locally:
 
 ```sh
-pnpm --filter @lore/web dev
+pnpm --filter @racter/web dev
 ```
 
 Talking to a real model needs a key from a provider [Providers](docs/specs/providers.md) lists, billed to you. Tests never need one: every provider test runs against a stubbed or scripted provider.
@@ -222,13 +222,13 @@ Releasing is a maintainer action, and it is separate from merging. Merging chang
 
 Bump the version and record what users need to know in an ordinary pull request first; the release itself names a commit already on `main`.
 
-A release is a deployment of `apps/web` to `lore.coden.dev`, from a commit on `main`:
+A release is a deployment of `apps/web` to `racter.coden.dev`, from a commit on `main`:
 
 ```sh
-pnpm --filter @lore/web deploy
+pnpm --filter @racter/web deploy
 ```
 
-It builds the app and uploads it to the Cloudflare Worker that `apps/web/wrangler.jsonc` configures, which needs a Cloudflare login with access to the account. `pnpm --filter @lore/web deploy:check` builds and validates the same upload without sending it. Nothing is published to a package registry. Nothing has been deployed yet.
+It builds the app and uploads it to the Cloudflare Worker that `apps/web/wrangler.jsonc` configures, which needs a Cloudflare login with access to the account. `pnpm --filter @racter/web deploy:check` builds and validates the same upload without sending it. Nothing is published to a package registry. Nothing has been deployed yet.
 
 Pushing a release tag and deploying are outward-facing actions. An agent asks first and never does either on its own initiative.
 

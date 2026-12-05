@@ -1,7 +1,7 @@
 ---
 status: DRAFT
 last_updated: 2026-12-03
-scope: How Lore keeps a long story coherent beyond the model's context window, and how a character's emotional state is tracked. Planned for after the MVP.
+scope: How Racter keeps a long story coherent beyond the model's context window, and how a character's emotional state is tracked. Planned for after the MVP.
 ---
 
 # Context

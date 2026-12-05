@@ -85,7 +85,7 @@ Turn on "Automatically delete head branches" in the repository's general setting
 
 The workflow above verifies; it does not deploy, release or publish. A project that does adds a workflow of its own and documents it here. The one below reviews, on request.
 
-There is no deployment workflow yet: a release is a deploy from a maintainer's machine, as [Contributing](../CONTRIBUTING.md#releasing) describes. CI does not run `apps/web/wrangler.jsonc`. `pnpm --filter @lore/web deploy:check` validates it and packs the upload without sending it; whether Cloudflare accepts the custom domain is only learned on the first deploy.
+There is no deployment workflow yet: a release is a deploy from a maintainer's machine, as [Contributing](../CONTRIBUTING.md#releasing) describes. CI does not run `apps/web/wrangler.jsonc`. `pnpm --filter @racter/web deploy:check` validates it and packs the upload without sending it; whether Cloudflare accepts the custom domain is only learned on the first deploy.
 
 ### Claude review
 

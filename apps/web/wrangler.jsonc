@@ -2,9 +2,9 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   // An assets-only Worker: Cloudflare serves the build and runs no code of ours. Every request to a provider
   // goes from the browser to the provider, never through here (docs/architecture.md, "Hosting").
-  "name": "lore",
+  "name": "racter",
   "compatibility_date": "2026-11-01",
-  "routes": [{ "pattern": "lore.coden.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "racter.coden.dev", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     // The app routes in the browser, so an unknown path gets index.html rather than a 404.

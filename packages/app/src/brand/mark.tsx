@@ -5,7 +5,7 @@ const MARK = {
   cursor: "M30.5 30h3v12h-3Z",
 };
 
-/** Lore's mark, the planchette. The body takes the text colour; the cursor, the lamp red. */
+/** Racter's mark, the planchette. The body takes the text colour; the cursor, the lamp red. */
 export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">

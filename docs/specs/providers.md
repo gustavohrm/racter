@@ -1,12 +1,12 @@
 ---
 status: APPROVED
 last_updated: 2026-12-03
-scope: Which model providers Lore supports, how users add keys and pick models, how replies stream, and what each failure tells the user.
+scope: Which model providers Racter supports, how users add keys and pick models, how replies stream, and what each failure tells the user.
 ---
 
 # Providers
 
-Lore brings the interface; the user brings the model, the key, and the bill. This spec covers everything between the two: which providers Lore talks to, how a key gets in, and what happens when a provider says no.
+Racter brings the interface; the user brings the model, the key, and the bill. This spec covers everything between the two: which providers Racter talks to, how a key gets in, and what happens when a provider says no.
 
 ## Supported providers
 
@@ -27,7 +27,7 @@ Not supported, on purpose:
 ## Keys
 
 - A user adds a key for a provider in Settings, with a label of their choosing. A provider can hold several keys, and exactly one of them is active; adding the first one makes it active.
-- Before a key is saved, Lore checks it with the provider (`TextProvider.checkKey`), which costs nothing or close to it:
+- Before a key is saved, Racter checks it with the provider (`TextProvider.checkKey`), which costs nothing or close to it:
   - A key the provider accepts is saved.
   - A key the provider refuses is not saved, and the form says the provider refused it.
   - A key whose account has no credit is saved, with a notice that replies will fail until the account is topped up. The key works; the wallet does not.
@@ -37,7 +37,7 @@ Not supported, on purpose:
 
 ## Models
 
-- The model list comes from the provider (`TextProvider.listModels`), for the active key, when Settings opens and when the user asks to refresh it. Lore keeps no model list of its own, because it would be wrong by next Tuesday.
+- The model list comes from the provider (`TextProvider.listModels`), for the active key, when Settings opens and when the user asks to refresh it. Racter keeps no model list of its own, because it would be wrong by next Tuesday.
 - Each chat has its own provider and model. A new chat starts with the ones the last chat was created or switched to, and the user can switch them in the chat at any time: the next reply comes from the new model, and the story so far goes along unchanged. A long horror story on a cheap model and a slow-burn romance on an expensive one can live side by side.
 - Keys are not per chat: each provider has one active key, which every chat on that provider uses.
 
@@ -46,7 +46,7 @@ Not supported, on purpose:
 - A reply streams in as the model writes it.
 - While a reply streams, the send button becomes a stop button. Stopping keeps the text received so far as the character's message.
 - A failed reply never loses the user's message: it stays in the chat, and the error offers to try again.
-- Lore shows no prices and estimates no costs. Interface text says plainly that the provider bills the user.
+- Racter shows no prices and estimates no costs. Interface text says plainly that the provider bills the user.
 
 ## Failures
 
@@ -61,7 +61,7 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 | `unavailable`     | The provider or the model is down or overloaded. Try again later, or pick another model.                                             |
 | `invalid-request` | The provider refused the request, such as an unknown model or a chat too long for the model. Pick another model or shorten the chat. |
 | `aborted`         | Nothing: the user stopped it.                                                                                                        |
-| `unknown`         | Something failed that Lore could not classify. Try again; the details are in the console.                                            |
+| `unknown`         | Something failed that Racter could not classify. Try again; the details are in the console.                                          |
 
 ## Contract
 

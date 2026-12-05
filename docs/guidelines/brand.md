@@ -1,55 +1,66 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
-scope: How Lore is named, sounds, and looks, and why each choice was made.
+last_updated: 2026-12-05
+scope: How Racter is named, sounds, and looks, and why each choice was made.
 ---
 
 # Brand
 
-This guideline records Lore's brand decisions and how to apply them: the name, the voice, and the visual identity. The files that carry the brand, such as logos, icons, and fonts, do not exist yet. It is a draft until the visual identity is chosen; the name and the voice below are decided.
+This guideline records Racter's brand decisions and how to apply them: the name, the voice, and the visual identity. The files that carry the brand, such as logos, icons, and fonts, do not exist yet. It is a draft until the visual identity is chosen; the name and the voice below are decided.
 
 ## Name
 
-The product is called **Lore**, with a capital L in prose and nowhere in all caps. Where a system needs another form it is `lore`: the repository (`gustavohrm/lore`), the Worker, and the private workspace scope (`@lore/app`, `@lore/web`, never published). It ships at `lore.coden.dev`.
+The product is called **Racter** (RAK-ter), with a capital R in prose and nowhere in all caps. Where a system needs another form it is `racter`: the repository (`gustavohrm/racter`), the Worker, and the private workspace scope (`@racter/app`, `@racter/web`, never published). It ships at `racter.coden.dev`.
+
+The one-to-many mode on the [roadmap](../roadmap.md) keeps the name Lore. Inside Racter it names a mode, not a product, so the apps called Lore below do not matter to it.
 
 ### What it means
 
-Lore is the accumulated story of a world: who did what to whom, which grudges are still open, which door nobody opens. That is what a roleplay builds message by message, and what the app exists to keep. The joke the name carries for free: the model will forget half of it by message forty, and Lore's job is to make sure the world does not.
+Racter was a program written in 1983–84 by William Chamberlain and Thomas Etter. Its name is short for "raconteur", it was credited with writing a book, _The Policeman's Beard Is Half Constructed_, and Etter called it an "artificially insane" raconteur ([Wikipedia](https://en.wikipedia.org/wiki/Racter)). It was the first machine that told stories with a straight face and no idea what it was saying, which is every model since, with better marketing. The name also sits inside "cha**racter**", the thing users build here.
 
-### Why it was kept
+### Why it was chosen
 
-Lore was the working name from the first commit and was kept on 2026-12-03 without a naming pass, because it says what the product is in one syllable that every roleplayer already uses. Its known weaknesses, accepted with it:
+Chosen on 2026-12-05 after a naming pass, replacing Lore. It is two syllables and six letters, says its story in one sentence, and had no collision found in roleplay or companion apps. Its weaknesses, accepted with it:
 
-- **Search.** "Lore" alone returns every game wiki on the internet. People will find it as "Lore roleplay" or by the domain.
-- **Generic.** It is a common English word, so it cannot be owned. No trademark search was done; this is a personal project, not a company.
+- **Obscure.** Few people know the reference; the name has to work as a sound first and a story second.
+- **Spelling by ear.** Someone who hears it once may type "Rakter" or "Racker".
+- **Domain.** Every .com is gone, `racter.com` included. `racter.app`, `racter.chat`, and the npm name `racter` had no registration on 2026-12-05; none of them is registered for the project yet.
+- **Near neighbours.** Parrotbox.ai runs a tribute chatbot of the original Racter on one page, and a dormant Java framework for Messenger bots on GitHub uses the name. No trademark search was done; this is a personal project, not a company.
+
+### Rejected names
+
+- **Lore**, the working name from the first commit, kept on 2026-12-03 without a naming pass. Dropped because the naming pass found an active AI roleplay app called Lore, on Google Play and the App Store, with a "Worlds" feature close to the planned Lore mode, beside LoreTalk, LoreBary, and Lore AI in the same category. "Lorebook" is also a feature name in other roleplay tools. No usable domain was free either.
+- **Outis**, Greek for "nobody", Odysseus's name to the Cyclops: the closest runner-up. Every useful domain is taken, `outis.ai` is a companion-style AI product, and Outis is a popular roleplay character from the game _Limbus Company_.
+- **Kokkuri**, **Planchette**, **Lorota**, **Small Hours**: free domains, but long, hard to spell from hearing, or plain ugly.
+- **PARRY**, the 1972 chatbot with moods: no free domain, and an AI reply app already uses the name.
 
 ## Voice
 
-The [documentation guidelines](documentation.md#voice) set the default voice: playful in documents that teach, plain in documents read to check or decide. Lore throws that balance out on purpose. It is a personal project meant to be fun, it is a roleplay app, and everybody involved knows why people use roleplay apps. Where this section and the documentation guidelines differ on tone, this section wins. The literal zones below still hold, without exception.
+The [documentation guidelines](documentation.md#voice) set the default voice: playful in documents that teach, plain in documents read to check or decide. Racter throws that balance out on purpose. It is a personal project meant to be fun, it is a roleplay app, and everybody involved knows why people use roleplay apps. Where this section and the documentation guidelines differ on tone, this section wins. The literal zones below still hold, without exception.
 
-Lore's voice is the friend who says the thing everyone in the room was thinking: dark, acid, direct, no filter, and funny. It knows what you are here for and says so out loud, then hands you the keys anyway. It does not moralise, does not lecture, does not add a wellness reminder, and does not apologise for the joke.
+Racter's voice is the friend who says the thing everyone in the room was thinking: dark, acid, direct, no filter, and funny. It knows what you are here for and says so out loud, then hands you the keys anyway. It does not moralise, does not lecture, does not add a wellness reminder, and does not apologise for the joke.
 
 ### Personality
 
 | Scale                   | Position                                       | Why                                                                                                                                      | Misreading to avoid                                       |
 | ----------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Serious ↔ playful       | Playful, pitch dark                            | Talking to a simulated person at 3 a.m. is absurd, a little sad, and very human. Saying so is the joke; pretending otherwise is the lie. | Shock with nothing behind it. A joke still needs a truth. |
-| Sweet ↔ acid            | Acid, all the way                              | The user, their habits, the models, the bills, and Lore itself are all fair game. A roast lands because it is accurate.                  | Contempt. A roast is affectionate; a sneer is not.        |
-| Preachy ↔ unbothered    | Unbothered                                     | Lore warns once, plainly, where it must, and then trusts adults to be adults. It never moralises about what anyone does with it.         | Endorsing anything. Unbothered is not cheering.           |
+| Sweet ↔ acid            | Acid, all the way                              | The user, their habits, the models, the bills, and Racter itself are all fair game. A roast lands because it is accurate.                | Contempt. A roast is affectionate; a sneer is not.        |
+| Preachy ↔ unbothered    | Unbothered                                     | Racter warns once, plainly, where it must, and then trusts adults to be adults. It never moralises about what anyone does with it.       | Endorsing anything. Unbothered is not cheering.           |
 | Restrained ↔ expressive | Expressive in the margins, silent in the story | The user's story is the content. The voice lives in empty states, loading lines, onboarding, and docs, never inside a character's reply. | An interface that talks over the story.                   |
 | Technical ↔ plain       | Plain, exact                                   | Users bring their own keys and pay their own bills, so every sentence about money, keys, or data says exactly what happens.              | Jargon about tokens and context windows.                  |
 
 ### Where the voice goes
 
 - **Everywhere it can.** The README, the site, onboarding, empty states, loading and waiting lines, tooltips, settings descriptions, specs, guidelines, references, code comments, and the bodies of commit messages and pull requests. In a document read to check or decide, the fact comes first and the joke rides behind it; it is still there.
-- **Literal, no jokes:** anything about security, API keys, payment, the age gate, the content disclaimer, and legal text. Also commit subjects, headings people search for, identifiers, and code meant to be copied. A user deciding whether to trust Lore with a key gets facts and nothing else. The same goes for data loss at the moment it can happen, such as a delete confirmation; explaining in onboarding that the browser holds everything can carry a joke, after the fact.
+- **Literal, no jokes:** anything about security, API keys, payment, the age gate, the content disclaimer, and legal text. Also commit subjects, headings people search for, identifiers, and code meant to be copied. A user deciding whether to trust Racter with a key gets facts and nothing else. The same goes for data loss at the moment it can happen, such as a delete confirmation; explaining in onboarding that the browser holds everything can carry a joke, after the fact.
 - **Errors in the interface:** a dark headline, then the cause and the fix in plain words in the next sentence. The joke never replaces either. A user staring at an error at 2 a.m. gets one grin, then the answer.
 
 ### Principles
 
-Each with the same sentence in Lore's voice and in a nearby wrong one.
+Each with the same sentence in Racter's voice and in a nearby wrong one.
 
-**Say the quiet part.** Lore knows why people are here: the partner who always texts back, the thing they would never ask a real person for, the conversation they cannot have with anyone they know. It says it, and moves on without judging.
+**Say the quiet part.** Racter knows why people are here: the partner who always texts back, the thing they would never ask a real person for, the conversation they cannot have with anyone they know. It says it, and moves on without judging.
 
 > Right: "Create a character. Make them patient, attractive, and into you. Fiction has standards, and they are lower than real life's."
 >
@@ -59,7 +70,7 @@ Each with the same sentence in Lore's voice and in a nearby wrong one.
 >
 > Wrong: "Remember to be kind, even to AI!"
 
-**Roast the situation everyone shares, never the story one person wrote.** Jokes are about what users in general do, never about what this user typed. Lore never quotes a user's chat back at them, never comments on what they asked for, and never guesses at it. The joke is "we all know", never "we saw that".
+**Roast the situation everyone shares, never the story one person wrote.** Jokes are about what users in general do, never about what this user typed. Racter never quotes a user's chat back at them, never comments on what they asked for, and never guesses at it. The joke is "we all know", never "we saw that".
 
 > Right: "No chats yet. Somewhere, a character is waiting for you with infinite patience and no opinion about your browser history."
 >
@@ -77,9 +88,9 @@ Each with the same sentence in Lore's voice and in a nearby wrong one.
 >
 > Wrong: "Hang tight! Our AI magic is working hard for you! ✨"
 
-**Honest about money.** Lore is free; the models are not. Say who pays, every time it matters.
+**Honest about money.** Racter is free; the models are not. Say who pays, every time it matters.
 
-> Right: "Lore costs nothing. Your provider bills you per word, so a slow-burn romance is, technically, a subscription."
+> Right: "Racter costs nothing. Your provider bills you per word, so a slow-burn romance is, technically, a subscription."
 >
 > Wrong: "Unlimited free roleplay!"
 
@@ -96,12 +107,12 @@ Dark is the point; these are what keep it funny instead of ugly:
 ### Words
 
 - **Use:** character, chat, story, universe, scenario, key, provider, model, reply. The user's side is "you".
-- **Avoid:** "AI magic", "assistant", "companion", "unleash", "seamless", "journey", "meaningful connection", emoji as punchlines, exclamation marks as excitement, and puns on the name Lore.
-- **Simulation, not soul.** Lore simulates people, and it will get good at it. It never claims anyone is on the other side, and never implies the model feels anything. The dark joke works because the app is clear-eyed about what it is doing.
+- **Avoid:** "AI magic", "assistant", "companion", "unleash", "seamless", "journey", "meaningful connection", emoji as punchlines, exclamation marks as excitement, and puns on the name Racter.
+- **Simulation, not soul.** Racter simulates people, and it will get good at it. It never claims anyone is on the other side, and never implies the model feels anything. The dark joke works because the app is clear-eyed about what it is doing.
 
 ## Visual identity
 
-Lore looks like a tool, not a haunted house. The interface is quiet: CodenHub's neutrals, Inter, and nothing that glows. The brand lives in three small places: the mark, one red, and a blinking cursor. Most roleplay apps look like a neon sign outside a place you would not admit to entering; the restraint is the point.
+Racter looks like a tool, not a haunted house. The interface is quiet: CodenHub's neutrals, Inter, and nothing that glows. The brand lives in three small places: the mark, one red, and a blinking cursor. Most roleplay apps look like a neon sign outside a place you would not admit to entering; the restraint is the point.
 
 ### The idea
 
@@ -121,11 +132,11 @@ The small mark, for 24 px and below, has a larger lens and a cursor 5 units wide
 
 ### Wordmark
 
-"Lore" in Gloock Regular, outlined, with tracking of +10/1000 em and the font's own kerning (Lo −4, or −25, re −35) with no adjustment of ours. Gloock is a high-contrast serif with sharp wedges, closer to a book's title page than to an app store, which suits a product about someone who is not there. `scripts/wordmark-outlines.svg` holds the outlines, so no file needs the font installed.
+"Racter" in Gloock Regular, outlined, with tracking of +10/1000 em and the font's own kerning (Ra 0, ac −25, ct −30, te −55, er −25) with no adjustment of ours. Gloock is a high-contrast serif with sharp wedges, closer to a book's title page than to an app store, which suits a product about someone who is not there. `scripts/wordmark-outlines.svg` holds the outlines, so no file needs the font installed.
 
 ### Lockup
 
-The mark sits left of the wordmark, 1.2 times the height of the L, centred on it, with half the L's height between them. Use the lockup where the name is not already on screen, and the mark alone everywhere else.
+The mark sits left of the wordmark, 1.2 times the height of the R, centred on it, with half the R's height between them. Use the lockup where the name is not already on screen, and the mark alone everywhere else.
 
 ### App icon and favicon
 
@@ -139,7 +150,7 @@ Keep a quarter of the mark's height clear around it. The regular mark goes down 
 
 - Do not recolour the body. It is ink or paper; only the cursor is red.
 - Do not draw the cursor in any colour but the lamp, except in the single-colour versions.
-- Do not turn the mark point down. Point down it is a heart, and Lore is not a dating app, whatever the users do with it.
+- Do not turn the mark point down. Point down it is a heart, and Racter is not a dating app, whatever the users do with it.
 - Do not set the wordmark in another face, or type it live in Gloock.
 - Do not add effects: glows, gradients, smoke, or candles.
 
@@ -208,7 +219,7 @@ Quiet and short. The streaming cursor blinks about once a second; panels and men
 
 ## Rejected directions
 
-- **Redacted:** models forget, and forgetting looks like blacked-out text, so Lore was the case file. Light-first, black bars, and one red. It made the brand about the model's weakness, and it read as an office, the last place anyone goes to escape.
+- **Redacted:** models forget, and forgetting looks like blacked-out text, so Racter was the case file. Light-first, black bars, and one red. It made the brand about the model's weakness, and it read as an office, the last place anyone goes to escape.
 - **Pulp:** every chat as a lurid paperback, with mustard and blood red on newsprint and a cover-price roundel. The loudest of the three, and loud is what the rest of the category already is.
 
 ## Files

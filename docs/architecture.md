@@ -6,18 +6,18 @@ scope: What goes where, the boundaries between the shared app and its hosts, and
 
 # Architecture
 
-Lore runs entirely on the user's device. The browser talks straight to the model provider with the user's own key, stores everything in the browser's own storage, and never sends a key or a story to anything Lore runs. There is no Lore server, which is both the privacy story and the reason this costs nothing to host.
+Racter runs entirely on the user's device. The browser talks straight to the model provider with the user's own key, stores everything in the browser's own storage, and never sends a key or a story to anything Racter runs. There is no Racter server, which is both the privacy story and the reason this costs nothing to host.
 
 ## Layout
 
 A pnpm workspace with one shared package and one host:
 
-- `packages/app` (`@lore/app`): the product. React interface, domain types, the provider and storage contracts, and everything that decides what Lore does.
-- `apps/web` (`@lore/web`): the browser host. A Vite build of the app, served by Cloudflare at `lore.coden.dev`.
+- `packages/app` (`@racter/app`): the product. React interface, domain types, the provider and storage contracts, and everything that decides what Racter does.
+- `apps/web` (`@racter/web`): the browser host. A Vite build of the app, served by Cloudflare at `racter.coden.dev`.
 
 A desktop host is planned, as the [roadmap](roadmap.md) records, which is why the app is a package of its own rather than the web app's `src/`.
 
-Dependencies point one way: a host depends on `@lore/app`, and the app never imports from a host.
+Dependencies point one way: a host depends on `@racter/app`, and the app never imports from a host.
 
 ## Boundaries
 
@@ -40,7 +40,7 @@ A new implementation's test file calls the suite with a harness that builds it, 
 
 Providers are reached through the [AI SDK](https://ai-sdk.dev) (`ai` and its `@ai-sdk/*` provider packages, plus OpenRouter's own provider for it). Only the adapters in `packages/app/src/ai/providers/` import it; everything else sees `TextProvider`.
 
-Why the AI SDK: streaming, tool calls, and structured output are the three things Lore's later features need (memory retrieval is tool calls, emotion tracking is structured output), and the SDK gives all three across every provider Lore supports, in the browser, with one API. Its community providers also cover signing in with a subscription, which the desktop host is planned to use.
+Why the AI SDK: streaming, tool calls, and structured output are the three things Racter's later features need (memory retrieval is tool calls, emotion tracking is structured output), and the SDK gives all three across every provider Racter supports, in the browser, with one API. Its community providers also cover signing in with a subscription, which the desktop host is planned to use.
 
 Why behind a contract: the SDK breaks its API between majors, and did so from 4 to 5. Keeping it inside the adapters means a major upgrade touches those files and nothing else, and the conformance suite says when the upgrade is done.
 
@@ -61,7 +61,7 @@ The browser can clear any of it: clearing site data, a private window, or storag
 
 ## Shared presentation
 
-The app's stylesheet, `@lore/app/style.css`, imports `@codenhub/styles/tw`, which brings Tailwind CSS v4 with CodenHub's tokens, reset, layout helpers, and component classes. The stylesheet MUST NOT also import `tailwindcss`, which would emit Tailwind's base styles twice. It declares its own folder with `@source`, because a host reaches the package through `node_modules`, where Tailwind does not scan on its own.
+The app's stylesheet, `@racter/app/style.css`, imports `@codenhub/styles/tw`, which brings Tailwind CSS v4 with CodenHub's tokens, reset, layout helpers, and component classes. The stylesheet MUST NOT also import `tailwindcss`, which would emit Tailwind's base styles twice. It declares its own folder with `@source`, because a host reaches the package through `node_modules`, where Tailwind does not scan on its own.
 
 Components use the `@codenhub/styles` component classes (`.btn`, `.card`, `.ipt`, and the rest) wherever one fits, and Tailwind utilities for layout. Further CodenHub packages arrive with the first feature that needs them: `@codenhub/theme` for light and dark, `@codenhub/toaster` for toasts and confirmations, `@codenhub/icons` for icons, and `@codenhub/i18n` for interface text.
 
@@ -71,10 +71,10 @@ The interface is English only until the first stable release, and translations l
 
 ## Hosting
 
-`apps/web` deploys as an assets-only Cloudflare Worker: Cloudflare serves the build, runs none of Lore's code, and answers an unknown path with `index.html`, since the app routes in the browser. `apps/web/wrangler.jsonc` holds the configuration and `apps/web/src/public/_headers` the security headers.
+`apps/web` deploys as an assets-only Cloudflare Worker: Cloudflare serves the build, runs none of Racter's code, and answers an unknown path with `index.html`, since the app routes in the browser. `apps/web/wrangler.jsonc` holds the configuration and `apps/web/src/public/_headers` the security headers.
 
 The content security policy's `connect-src` lists exactly the provider origins in `PROVIDER_ORIGINS` (`packages/app/src/ai/types.ts`), and `apps/web/src/headers.test.ts` fails when the two lists disagree. Adding a provider means adding its origin in both places.
 
-Every provider Lore supports accepts requests straight from a browser. Anthropic's API requires the `anthropic-dangerous-direct-browser-access: true` header to do so; the name is a warning to apps that would ship their own key in the page. Lore ships no key, which is the case the header exists for.
+Every provider Racter supports accepts requests straight from a browser. Anthropic's API requires the `anthropic-dangerous-direct-browser-access: true` header to do so; the name is a warning to apps that would ship their own key in the page. Racter ships no key, which is the case the header exists for.
 
-Rejected: **a server that proxies provider requests.** It would hide nothing a user needs hidden, would see every key and every story, would make Lore a custodian of secrets, and would cost money every month. The browser-only design avoids all of it.
+Rejected: **a server that proxies provider requests.** It would hide nothing a user needs hidden, would see every key and every story, would make Racter a custodian of secrets, and would cost money every month. The browser-only design avoids all of it.
