@@ -272,7 +272,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@lore/app':
+      '@racter/app':
         specifier: workspace:*
         version: link:../../packages/app
       react:

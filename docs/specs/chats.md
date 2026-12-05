@@ -1,7 +1,7 @@
 ---
 status: APPROVED
 last_updated: 2026-12-03
-scope: Creating, playing, listing, and deleting chats, what the model is sent for each reply, and what Lore stores and where.
+scope: Creating, playing, listing, and deleting chats, what the model is sent for each reply, and what Racter stores and where.
 ---
 
 # Chats
@@ -35,7 +35,7 @@ All but the title are required. Once the chat is created, the user either writes
 
 ## What the model sees
 
-For each reply, Lore sends the model, in order:
+For each reply, Racter sends the model, in order:
 
 1. A system message that sets up the roleplay: the scenario, the character's name and persona, which the model plays, and the user's character's name and persona, which it MUST NOT play.
 2. The chat's messages, oldest first: the user's as `user`, the character's as `assistant`.
@@ -44,7 +44,7 @@ When the chat is longer than the model's context window, the oldest messages are
 
 ## What is stored
 
-Everything stays in the browser that created it. Lore has no server and no account, so nothing is synced, backed up, or recoverable anywhere else.
+Everything stays in the browser that created it. Racter has no server and no account, so nothing is synced, backed up, or recoverable anywhere else.
 
 | What        | Where          | Contains                                                                                                |
 | ----------- | -------------- | ------------------------------------------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ Everything stays in the browser that created it. Lore has no server and no accou
 
 The only data that leaves the browser is a request to the user's chosen provider: the prompt above, sent with the key. What the provider keeps, logs, or trains on is between the user and the provider, under the provider's terms.
 
-The browser can delete all of it without asking Lore: clearing site data, a private window closing, or storage pressure on a phone. The interface says so where it matters, in plain words: on the first chat, and in Settings, next to the keys. Lore asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
+The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so where it matters, in plain words: on the first chat, and in Settings, next to the keys. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
 
 Exporting and importing chats is planned, as the [roadmap](../roadmap.md) records. Until then, a chat lives exactly as long as the browser's storage does.
 

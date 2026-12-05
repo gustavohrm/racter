@@ -1,7 +1,7 @@
 ---
 status: APPROVED
 last_updated: 2026-12-03
-scope: Where Lore is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
+scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
 ---
 
 # Roadmap
@@ -10,9 +10,9 @@ No dates. A deadline on a hobby project turns it into a job that pays nothing.
 
 ## Where this is going
 
-Most roleplay apps are a text box wired to a model: you type, it answers, and by message forty it has forgotten your name, your history, and that it hated you an hour ago. Lore is meant to simulate a person instead: someone with a memory, a personality, a sense of humour, moods that carry over, and opinions about you that change with what you do, including the ones you will not enjoy. Each of those is a module of its own, built and tuned separately, and the work is turning all of it into an interface that a person who has never heard of a context window can use.
+Most roleplay apps are a text box wired to a model: you type, it answers, and by message forty it has forgotten your name, your history, and that it hated you an hour ago. Racter is meant to simulate a person instead: someone with a memory, a personality, a sense of humour, moods that carry over, and opinions about you that change with what you do, including the ones you will not enjoy. Each of those is a module of its own, built and tuned separately, and the work is turning all of it into an interface that a person who has never heard of a context window can use.
 
-Lore will have two modes:
+Racter will have two modes:
 
 - **Chat:** one to one. You and a character, the way most roleplay works. The MVP builds this one.
 - **Lore:** one to many. You become someone inside a universe with its own cast, and a story gets written around you, closer to a visual novel than to a chat. Images and voice exist for this mode: scenes you can see and characters you can hear.
@@ -21,7 +21,7 @@ None of this is designed yet beyond this section. It is recorded so the MVP does
 
 ## Now: the MVP
 
-The Chat mode, text only, that someone can open at `lore.coden.dev`, give a key, and play a story in. Done when all of this works:
+The Chat mode, text only, that someone can open at `racter.coden.dev`, give a key, and play a story in. Done when all of this works:
 
 - **Chats:** create, play, list, resume, and delete, as [Chats](specs/chats.md) describes.
 - **OpenRouter:** keys, the model list, and streamed replies, as [Providers](specs/providers.md) describes. First, because one OpenRouter key reaches most models.
@@ -48,15 +48,15 @@ Ideas worth keeping, with no promise attached:
 
 - **Export and import:** stories as a file, for backups and for moving between browsers. High on this list, since a cleared browser currently takes every story with it.
 - **Character library:** ready-made characters, universes, and scenarios, and sharing them as files.
-- **Getting past provider refusals:** presets or prompts that make a model refuse less. Lore ships none in the MVP and makes no promise either way; worth a look once the core works.
+- **Getting past provider refusals:** presets or prompts that make a model refuse less. Racter ships none in the MVP and makes no promise either way; worth a look once the core works.
 - **Branching** a story from any message.
-- **A site** for Lore, separate from the app.
+- **A site** for Racter, separate from the app.
 - **Offline use** through a service worker, for the parts that do not need a model, which is most of reading.
 
 ## Ruled out
 
-- **A paid service, or Lore holding keys for users.** Lore is free because it costs nothing to run: no server, no keys to guard, no bills to pay. Charging would mean all three, plus accounts and payments, and the old plan's "monetization preparation" phase goes with it.
+- **A paid service, or Racter holding keys for users.** Racter is free because it costs nothing to run: no server, no keys to guard, no bills to pay. Charging would mean all three, plus accounts and payments, and the old plan's "monetization preparation" phase goes with it.
 - **A server that proxies provider requests.** It would see every key and every story, and [Architecture](architecture.md#hosting) records why the browser talks to providers directly instead.
 - **Local models, for now.** Ollama, LM Studio, and the like need the user to run a model server and open it to requests from a web page, on hardware that runs a decent model. Reconsidered with the desktop app, which can reach a local server without the browser in the way.
-- **Content filtering by Lore.** The user's provider sets the rules, as [Content](specs/content.md#your-provider-your-rules) records.
+- **Content filtering by Racter.** The user's provider sets the rules, as [Content](specs/content.md#your-provider-your-rules) records.
 - **Accounts and sync.** Both need a server. Export and import cover moving stories.

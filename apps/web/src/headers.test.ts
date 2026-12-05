@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { PROVIDER_ORIGINS } from "@lore/app";
+import { PROVIDER_ORIGINS } from "@racter/app";
 import { describe, expect, it } from "vitest";
 
 const headers = readFileSync(new URL("public/_headers", import.meta.url), "utf8");

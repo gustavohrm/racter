@@ -1,10 +1,10 @@
-# @lore/web
+# @racter/web
 
-The browser host: a Vite build of [`@lore/app`](../../packages/app), served from an assets-only Cloudflare Worker at `lore.coden.dev`. No server code runs; Cloudflare hands out files and the browser does the rest.
+The browser host: a Vite build of [`@racter/app`](../../packages/app), served from an assets-only Cloudflare Worker at `racter.coden.dev`. No server code runs; Cloudflare hands out files and the browser does the rest.
 
 ## Scripts
 
-Run from the repository root with `pnpm --filter @lore/web <script>`:
+Run from the repository root with `pnpm --filter @racter/web <script>`:
 
 | Script           | Does                                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------------- |

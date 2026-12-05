@@ -1,6 +1,6 @@
 # Agent instructions
 
-Lore is a roleplay app that runs entirely in the browser: it calls the user's model provider directly with the user's own API key and stores chats and keys in the browser. There is no server, so a mistake here cannot be fixed on our side: a leaked key costs the user money, and a storage bug deletes stories that exist nowhere else. Read [`docs/architecture.md`](docs/architecture.md) before changing anything, and the spec in [`docs/specs/`](docs/specs/) for the area you touch.
+Racter is a roleplay app that runs entirely in the browser: it calls the user's model provider directly with the user's own API key and stores chats and keys in the browser. There is no server, so a mistake here cannot be fixed on our side: a leaked key costs the user money, and a storage bug deletes stories that exist nowhere else. Read [`docs/architecture.md`](docs/architecture.md) before changing anything, and the spec in [`docs/specs/`](docs/specs/) for the area you touch.
 
 This repository is docs-first. [`docs/README.md`](docs/README.md) indexes every document. [`CONTRIBUTING.md`](CONTRIBUTING.md) is the workflow every change follows, and [`docs/tooling.md`](docs/tooling.md) lists the commands. Before delivering a change, run the gate [`CONTRIBUTING.md`](CONTRIBUTING.md#validation) names, `pnpm verify` unless the project narrows it.
 

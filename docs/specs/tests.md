@@ -55,7 +55,7 @@ Behavior that no automated test reaches is listed here with how it is verified i
 
 - **Real provider APIs.** No test calls a provider: the network costs money and needs a key, and a provider's answer changes under the test. Adapters are tested against stubbed responses through the provider contract suite, and checked by hand against each provider with a real key before the release that adds or changes one.
 - **Real IndexedDB.** The `Storage` suite runs in Node against the in-memory implementation. The IndexedDB implementation runs the same suite in a browser suite once it exists.
-- **The deployed headers.** `headers.test.ts` checks the `_headers` file, not what Cloudflare serves. After a deploy, the response headers of `lore.coden.dev` are checked by hand.
+- **The deployed headers.** `headers.test.ts` checks the `_headers` file, not what Cloudflare serves. After a deploy, the response headers of `racter.coden.dev` are checked by hand.
 
 ## Conformance suites
 

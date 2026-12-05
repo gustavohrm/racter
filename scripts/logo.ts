@@ -1,4 +1,4 @@
-// The geometry of Lore's logo: the planchette mark, the wordmark lockup, and the app icon. Everything is
+// The geometry of Racter's logo: the planchette mark, the wordmark lockup, and the app icon. Everything is
 // built from circles and straight lines, so a change here is a change of numbers, not of drawing.
 // `docs/guidelines/brand.md` records why it looks this way.
 
@@ -151,7 +151,7 @@ export function mark(geometry: MarkGeometry, ink: Ink): Artwork {
 
 /**
  * The mark beside the wordmark. The mark stands 1.2 cap heights tall, centred on the capitals, with half a
- * cap height between its widest point and the L.
+ * cap height between its widest point and the R.
  */
 export function lockup(wordmark: Wordmark, ink: Ink): Artwork {
   const capHeight = -wordmark.y;

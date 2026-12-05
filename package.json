@@ -1,5 +1,5 @@
 {
-  "name": "lore",
+  "name": "racter",
   "version": "0.0.0",
   "private": true,
   "description": "A roleplay app for LLMs that runs in your browser on your own API keys: your characters, your bill, your problem.",

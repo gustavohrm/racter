@@ -1,11 +1,11 @@
-# @lore/app
+# @racter/app
 
-The Lore app itself: the React interface, the domain types, and the contracts it uses to reach the outside world. Hosts such as [`apps/web`](../../apps/web) render it; it never imports from them. Private to this workspace, never published.
+The Racter app itself: the React interface, the domain types, and the contracts it uses to reach the outside world. Hosts such as [`apps/web`](../../apps/web) render it; it never imports from them. Private to this workspace, never published.
 
 ## What is in it
 
 - `src/app.tsx`: the root component a host renders.
-- `src/style.css`: the stylesheet a host imports as `@lore/app/style.css`, built on `@codenhub/styles`.
+- `src/style.css`: the stylesheet a host imports as `@racter/app/style.css`, built on `@codenhub/styles`.
 - `src/ai/`: the `TextProvider` contract, `ProviderError`, the provider conformance suite, and the scripted provider that never touches the network.
 - `src/storage/`: the `Storage` contract, its conformance suite, and the in-memory storage.
 
@@ -14,8 +14,8 @@ The Lore app itself: the React interface, the domain types, and the contracts it
 ## Using it from a host
 
 ```tsx
-import { App } from "@lore/app";
-import "@lore/app/style.css";
+import { App } from "@racter/app";
+import "@racter/app/style.css";
 ```
 
 ## Testing an implementation

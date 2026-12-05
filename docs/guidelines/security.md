@@ -8,9 +8,9 @@ scope: How code keeps the project's security commitments, for anyone writing or 
 
 This document says how code handles secrets, untrusted input, and what leaves the process, so the same problem is solved the same way everywhere. Vulnerabilities are reported as [SECURITY.md](../../SECURITY.md) describes, never in a public issue.
 
-Lore has no server. What it protects lives in the user's browser: the user's API keys, which spend the user's money, and their chats, which exist nowhere else. The threats are a script that is not Lore's running in Lore's page, a key sent anywhere but its own provider, and a key or story leaking into something the user shares, such as a bug report or an export. [Architecture](../architecture.md) states the design this rests on, and [Providers](../specs/providers.md#keys) what users are promised about keys; where either disagrees with this document, they win and this one is fixed.
+Racter has no server. What it protects lives in the user's browser: the user's API keys, which spend the user's money, and their chats, which exist nowhere else. The threats are a script that is not Racter's running in Racter's page, a key sent anywhere but its own provider, and a key or story leaking into something the user shares, such as a bug report or an export. [Architecture](../architecture.md) states the design this rests on, and [Providers](../specs/providers.md#keys) what users are promised about keys; where either disagrees with this document, they win and this one is fixed.
 
-Sections that start with "When the project serves web requests" or that describe a server, such as sessions, authorization, and stored tokens the project issues, do not apply until Lore has a server, which the [roadmap](../roadmap.md#ruled-out) rules out.
+Sections that start with "When the project serves web requests" or that describe a server, such as sessions, authorization, and stored tokens the project issues, do not apply until Racter has a server, which the [roadmap](../roadmap.md#ruled-out) rules out.
 
 ## Secrets
 
@@ -68,19 +68,19 @@ When the project serves web requests:
 
 ## API keys
 
-A user's provider key is a recoverable secret: Lore must send it back to the provider with every request.
+A user's provider key is a recoverable secret: Racter must send it back to the provider with every request.
 
 - **Stored unencrypted, in IndexedDB, as an exception** to [Recoverable secrets](#secrets). It is scoped to provider keys in the browser. Encrypting it would need a key to encrypt with, and in the browser that key sits in the same origin as the ciphertext: any script able to read IndexedDB can read the key and call the same decrypt function. It would protect against nothing a same-origin script cannot undo, and it would make a guarantee look stronger than it is. A passphrase the user types on every visit would protect a stolen disk image, at the cost of typing it every visit; it is not planned, and a user who needs it can ask through an issue. The protection that counts is keeping foreign script out of the page, below.
 - **Sent to its own provider's origin only**, in the header that provider expects, never in a URL. `PROVIDER_ORIGINS` in `packages/app/src/ai/types.ts` is the list.
 - **Never in a log, an error, a model list, or an export.** The provider contract suite feeds a known key through every failure and asserts no `ProviderError` contains it (`packages/app/src/ai/provider-contract.ts`). An export of chats, when it exists, leaves keys out.
-- **Shown masked** once saved, such as `sk-or-…a3f9`, and never copied back to the clipboard by Lore.
+- **Shown masked** once saved, such as `sk-or-…a3f9`, and never copied back to the clipboard by Racter.
 - **Deleted on request**, from Settings, at once and for good.
 
 ## Foreign script
 
-A script that runs in Lore's page can read every key, so keeping one out is the main defense.
+A script that runs in Racter's page can read every key, so keeping one out is the main defense.
 
-- The content security policy in `apps/web/src/public/_headers` allows scripts from Lore's own origin only, with no inline script and no `eval`, and network requests to Lore's origin and the provider origins only. `apps/web/src/headers.test.ts` fails when `script-src` loosens or `connect-src` drifts from `PROVIDER_ORIGINS`.
+- The content security policy in `apps/web/src/public/_headers` allows scripts from Racter's own origin only, with no inline script and no `eval`, and network requests to Racter's origin and the provider origins only. `apps/web/src/headers.test.ts` fails when `script-src` loosens or `connect-src` drifts from `PROVIDER_ORIGINS`.
 - No third-party script, analytics, font, or widget loads at run time. Fonts and icons are bundled with the build.
 - Model output is untrusted input. A reply is rendered as Markdown with raw HTML disabled, never set as HTML, and links in it open with `rel="noopener noreferrer"`.
 - A dependency that ships code into the page is a trust decision, as [Outbound calls and dependencies](#outbound-calls-and-dependencies) says, held to it with extra care because it runs next to the keys.

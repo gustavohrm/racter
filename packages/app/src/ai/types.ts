@@ -1,6 +1,6 @@
 /**
- * The text providers Lore talks to. Each one is reached straight from the browser with the user's own key;
- * there is no Lore server in between. `docs/specs/providers.md` records why these four and not others.
+ * The text providers Racter talks to. Each one is reached straight from the browser with the user's own key;
+ * there is no Racter server in between. `docs/specs/providers.md` records why these four and not others.
  */
 export const PROVIDER_IDS = ["openrouter", "openai", "anthropic", "google"] as const;
 

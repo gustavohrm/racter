@@ -110,7 +110,7 @@ export interface MessageRepository extends Repository<Message> {
 }
 
 /**
- * Everything Lore keeps on the user's device. Preferences are not here: they are small, read on startup, and
+ * Everything Racter keeps on the user's device. Preferences are not here: they are small, read on startup, and
  * live in `localStorage` through `@codenhub/store`.
  */
 export interface Storage {
