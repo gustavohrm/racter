@@ -6,7 +6,7 @@ scope: How Racter is named, sounds, and looks, and why each choice was made.
 
 # Brand
 
-This guideline records Racter's brand decisions and how to apply them: the name, the voice, and the visual identity. The files that carry the brand, such as logos, icons, and fonts, do not exist yet. It is a draft until the visual identity is chosen; the name and the voice below are decided.
+This guideline records Racter's brand decisions and how to apply them: the name, the voice, and the visual identity.
 
 ## Name
 
