@@ -31,9 +31,6 @@ Talking to a real model needs a key from a provider [Providers](docs/specs/provi
 - Update affected documentation in the same change as behavior, public API, exports, conventions, or decisions. Each contract has one owning document; references point to that owner rather than repeat its requirements.
 - Do not commit secrets, `.env` files, build artifacts, or unrelated changes.
 
-- A new provider origin is added to `PROVIDER_ORIGINS` and to `connect-src` in `apps/web/src/public/_headers` in the same change; `apps/web/src/headers.test.ts` fails otherwise.
-- A rule added to the `TextProvider` or `Storage` contract is added to its conformance suite in the same change, as [Architecture](docs/architecture.md#contracts) records.
-
 ## Issues
 
 Defects and requests are tracked as GitHub issues, opened through the bug and feature forms. A vulnerability is the exception: report it as [`SECURITY.md`](SECURITY.md) describes.
