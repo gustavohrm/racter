@@ -73,7 +73,7 @@ The interface is English only until the first stable release, and translations l
 
 `apps/web` deploys as an assets-only Cloudflare Worker: Cloudflare serves the build, runs none of Racter's code, and answers an unknown path with `index.html`, since the app routes in the browser. `apps/web/wrangler.jsonc` holds the configuration and `apps/web/src/public/_headers` the security headers.
 
-The content security policy's `connect-src` lists exactly the provider origins in `PROVIDER_ORIGINS` (`packages/app/src/ai/types.ts`), and `apps/web/src/headers.test.ts` fails when the two lists disagree. Adding a provider means adding its origin in both places.
+The content security policy's `connect-src` lists exactly the origins of the providers [Providers](specs/providers.md#supported-providers) names, so adding a provider adds its origin there.
 
 Every provider Racter supports accepts requests straight from a browser. Anthropic's API requires the `anthropic-dangerous-direct-browser-access: true` header to do so; the name is a warning to apps that would ship their own key in the page. Racter ships no key, which is the case the header exists for.
 

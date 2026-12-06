@@ -47,11 +47,11 @@ This project adds no root scripts. The app's own scripts, `dev`, `preview`, `pre
 
 The TypeScript and Vitest configurations depend on how the project runs its checks; [Tooling](tooling.md) describes them.
 
-| File                           | Configures                                                                                                                                          |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/vite.config.ts`      | The web build: React and Tailwind plugins, `src/` as the root, and `dist/` as the output.                                                           |
-| `apps/web/wrangler.jsonc`      | The Cloudflare Worker that serves the build: assets only, single-page fallback, and the `racter.coden.dev` custom domain.                           |
-| `apps/web/src/public/_headers` | The security headers on every response, including the content security policy. `apps/web/src/headers.test.ts` checks it against `PROVIDER_ORIGINS`. |
+| File                           | Configures                                                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/vite.config.ts`      | The web build: React and Tailwind plugins, `src/` as the root, and `dist/` as the output.                                                                       |
+| `apps/web/wrangler.jsonc`      | The Cloudflare Worker that serves the build: assets only, single-page fallback, and the `racter.coden.dev` custom domain.                                       |
+| `apps/web/src/public/_headers` | The security headers on every response, including the content security policy. `apps/web/src/headers.test.ts` checks that it allows no inline or remote script. |
 
 ### Two formatters
 
