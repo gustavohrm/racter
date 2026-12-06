@@ -1,5 +1,4 @@
-# Security headers for every response. connect-src lists exactly the provider origins in
-# packages/app/src/ai/types.ts (PROVIDER_ORIGINS); headers.test.ts fails when the two disagree.
+# Security headers for every response. connect-src lists the provider origins docs/specs/providers.md names.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://openrouter.ai https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Referrer-Policy: no-referrer

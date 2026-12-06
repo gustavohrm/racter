@@ -1,7 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// The contracts and their reference implementations run anywhere, so the suite needs no DOM. A component test
-// that does will add `environment: "jsdom"` here along with the first component worth testing.
+// No test needs a DOM yet. The first component test adds `environment: "jsdom"` here.
 export default defineConfig({
   test: {
     name: "app",
