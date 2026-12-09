@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
+last_updated: 2026-12-09
 scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
 ---
 
@@ -40,7 +40,7 @@ The MVP is a preview. These land before anything is called stable:
 - **Images:** pictures of scenes and characters, inline in the story, with the user's image provider and key.
 - **Voice:** characters read aloud on request, with the user's speech provider and key, and voice settings that stick.
 - **Translations:** the interface in more languages than English. Which ones is decided then.
-- **Desktop app:** a desktop host for the same app, which can also sign in with a subscription (a ChatGPT or Claude plan) instead of an API key. Web pages cannot use those sign-in flows, which is why it waits for a desktop host.
+- **Desktop app:** a desktop host for the same app, built with Tauri, which can also sign in with a subscription instead of an API key where the provider's terms allow a third-party app to. Web pages cannot use those sign-in flows, which is why it waits for a desktop host, and [Architecture](architecture.md#signing-in-with-a-subscription) records why a Claude plan is not promised.
 
 ## Later: maybe
 

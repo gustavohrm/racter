@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
+last_updated: 2026-12-09
 scope: Which model providers Racter supports, how users add keys and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -17,12 +17,12 @@ Racter brings the interface; the user brings the model, the key, and the bill. T
 | Anthropic  | `anthropic`  | For users who already pay Anthropic directly.                                        |
 | Google     | `google`     | For users who already pay Google directly, through the Gemini API.                   |
 
-`PROVIDER_IDS` and `PROVIDER_ORIGINS` in `packages/app/src/ai/types.ts` are the list in code. [Architecture](../architecture.md#providers) records how they are reached and why through the AI SDK.
+The list in code lives with the provider contract in `packages/app/src/ai/`, once it exists. [Architecture](../architecture.md#providers) records how they are reached and why through the AI SDK.
 
 Not supported, on purpose:
 
 - **Local models** (Ollama, LM Studio, and the like). Out of scope until after the first stable release.
-- **Signing in with a subscription** (a ChatGPT or Claude plan instead of an API key). Those sign-in flows are built for desktop and command-line apps, not web pages, so this waits for the desktop host, as the [roadmap](../roadmap.md) records.
+- **Signing in with a subscription** (a ChatGPT or Claude plan instead of an API key). Those sign-in flows are built for desktop and command-line apps, not web pages, so this waits for the desktop host, as the [roadmap](../roadmap.md) records, and comes only where the provider's terms allow a third-party app to use it, as [Architecture](../architecture.md#signing-in-with-a-subscription) records.
 
 ## Keys
 
@@ -65,7 +65,7 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 
 ## Contract
 
-Every `TextProvider` implementation follows these rules, and `packages/app/src/ai/provider-contract.ts` tests each one:
+The provider contract, designed with the first chat feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
 
 - `listModels` returns each model id once, each with a non-empty name.
 - `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and an empty account with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.

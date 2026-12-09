@@ -12,10 +12,10 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 
 ## Overview
 
-| Document                        | Contains                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------- |
-| [Architecture](architecture.md) | What goes where, the boundaries, and the decisions behind providers, storage, and hosting.  |
-| [Roadmap](roadmap.md)           | The MVP, what lands before the first stable release, what may come, and what was ruled out. |
+| Document                        | Contains                                                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [Architecture](architecture.md) | What goes where, the boundaries, and the decisions behind providers, storage, errors, routing, hosting, and the desktop host. |
+| [Roadmap](roadmap.md)           | The MVP, what lands before the first stable release, what may come, and what was ruled out.                                   |
 
 ## Guidelines
 
