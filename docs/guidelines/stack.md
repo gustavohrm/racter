@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
+last_updated: 2026-12-09
 scope: TypeScript, JavaScript, and Node.js conventions, on top of the coding guidelines.
 ---
 
@@ -59,7 +59,7 @@ An export needed only to compose entrypoints SHOULD stay out of public entrypoin
 
 oxlint checks the structure of the tags.
 
-`packages/app` is private and has no published API, so these rules apply to what other modules in the workspace import, chiefly the contracts in `src/ai/types.ts` and `src/storage/types.ts`, whose TSDoc states the rules every implementation follows. No check fails on an undocumented export; review does.
+`packages/app` is private and has no published API, so these rules apply to what other modules in the workspace import, chiefly the contracts in `src/<area>/types.ts` once they exist, whose TSDoc states the rules every implementation follows. No check fails on an undocumented export; review does.
 
 ## Formatting, linting, and type checking
 
@@ -68,7 +68,7 @@ oxlint checks the structure of the tags.
 ## React
 
 - Function components and hooks only, written in `.tsx`, one exported component per file, named in PascalCase in a kebab-case file such as `chat-list.tsx`.
-- Components receive what they do with the outside world, such as a `TextProvider` or a `Storage`, through props or context, never by importing an implementation. Tests then pass a scripted provider or in-memory storage.
+- Components receive what they do with the outside world, such as the provider or storage contract, through props or context, never by importing an implementation. Tests then pass a scripted provider or storage on the store's memory driver.
 - State lives in the lowest component that needs it. A store library arrives with the first state that several distant components share, not before.
 - An effect that starts a request aborts it on cleanup, through the request's `AbortSignal`.
 

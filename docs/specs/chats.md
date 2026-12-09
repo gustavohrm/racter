@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
+last_updated: 2026-12-09
 scope: Creating, playing, listing, and deleting chats, what the model is sent for each reply, and what Racter stores and where.
 ---
 
@@ -61,11 +61,11 @@ Exporting and importing chats is planned, as the [roadmap](../roadmap.md) record
 
 ## Contract
 
-`Storage` in `packages/app/src/storage/types.ts` is the interface to everything above, and `packages/app/src/storage/storage-contract.ts` tests these rules for every implementation:
+The storage contract, designed with the first chat feature as [Architecture](../architecture.md#contracts) records, is the interface to everything above, and its conformance suite tests these rules for every implementation:
 
 - What goes in comes back equal, and changing a returned object does not change what is stored.
 - Chats list most recently played first; keys list oldest first.
 - A chat's messages list oldest first, ties broken by id, and never include another chat's.
 - Storing a record with an id already stored replaces it.
-- Deleting a chat deletes its messages with it and leaves other chats alone. An implementation does both in one transaction, so a failure leaves both or neither; the suite cannot provoke that failure, so it does not test it.
+- Deleting a chat deletes its messages with it and leaves other chats alone. It deletes the messages first and the chat last, so a failure in between leaves messages no chat points to, never a chat with messages missing, as [Architecture](../architecture.md#storage) records; the suite cannot provoke that failure, so it does not test it.
 - Getting or deleting what does not exist is not an error.
