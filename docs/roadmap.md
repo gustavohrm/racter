@@ -23,7 +23,7 @@ The Chat mode is designed in [Stories](specs/stories.md) and [Simulation](specs/
 
 The Chat mode, finished, text only, that someone can open at `racter.coden.dev`, connect a key, and play a story in, with a character who stays the same someone for a thousand messages. Not a plain chat with the person added later: a character without memory and personality is the text box the section above describes, and shipping that first would be shipping what Racter exists to replace. Done when all of this works:
 
-- **The evaluation:** long scripted stories with probes, scored by a judge model, built first, so that every part of the simulation is measured rather than argued, as [Simulation](specs/simulation.md#evaluation) describes.
+- **The evaluation:** long scripted stories with probes, scored by a judge model, built first, so that every part of the simulation is measured rather than argued, as [Evaluation](specs/evaluation.md) describes.
 - **Stories:** characters, personas, and stories, created, played, listed, resumed, and deleted, as [Stories](specs/stories.md) describes.
 - **The person simulation:** the reply pipeline, memory, personality, and emotions, as [Simulation](specs/simulation.md) describes.
 - **OpenRouter:** connecting a key, the model list with prices, and streamed replies, as [Providers](specs/providers.md) describes. One OpenRouter key reaches most models.

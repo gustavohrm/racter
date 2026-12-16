@@ -45,3 +45,4 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 | [Providers](specs/providers.md)     | Supported providers, keys, models, streamed replies, and what each failure tells the user.         |
 | [Content](specs/content.md)         | The age gate, the disclaimer, and where responsibility for content lies.                           |
 | [Simulation](specs/simulation.md)   | The reply pipeline, memory, personality, and emotions, and the evaluation that measures them.      |
+| [Evaluation](specs/evaluation.md)   | How versions of the reply pipeline are compared: stories, probes, the judge, and reports.          |

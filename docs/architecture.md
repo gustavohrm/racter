@@ -10,10 +10,11 @@ Racter runs entirely on the user's device. The browser talks straight to the mod
 
 ## Layout
 
-A pnpm workspace with one shared package and one host:
+A pnpm workspace with one shared package and its hosts:
 
 - `packages/app` (`@racter/app`): the product. React interface, domain types, the contracts the app reaches the outside world through, and everything that decides what Racter does.
 - `apps/web` (`@racter/web`): the browser host. A Vite build of the app, served by Cloudflare at `racter.coden.dev`.
+- `apps/eval` (`@racter/eval`), planned: a Node host that runs the app's reply pipeline against scripted stories to measure it, as [Evaluation](specs/evaluation.md) describes. It ships nothing to users.
 
 A desktop and mobile host is planned, as [Desktop and mobile](#desktop-and-mobile) describes, which is why the app is a package of its own rather than the web app's `src/`.
 

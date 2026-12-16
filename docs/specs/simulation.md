@@ -99,7 +99,7 @@ Through OpenRouter, OpenAI, Google, and DeepSeek models cache on their own, and 
 
 What each part above is worth is measured before it is built on: an evaluation of long scripted stories with probes, such as asking at message 400 about something from message 30, provoking the character to see whether they stay themselves, or insulting them once to see whether they swing and swing back. A judge model scores each probe. A step of the pipeline stays only while removing it lowers the scores, and the open questions below are settled by it.
 
-The evaluation calls real models, costs money, and needs a key, so it runs by hand, never in `pnpm verify` or CI, as [Tests](tests.md#not-covered-by-automated-tests) records. Its own spec records how it is built.
+The evaluation calls real models, costs money, and needs a key, so it runs by hand, never in `pnpm verify` or CI, as [Tests](tests.md#not-covered-by-automated-tests) records. [Evaluation](evaluation.md) records how it is built.
 
 ## Open questions
 
