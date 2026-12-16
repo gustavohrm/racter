@@ -63,9 +63,9 @@ Why IndexedDB for stories: a long roleplay is megabytes of text and embeddings, 
 
 The store is key-value, with no indexes and no transactions across keys, so the layout does without both:
 
-- Characters, personas, stories, and the key are stored one record per id. A story's messages and its memory entries are stored under prefixes of their own per story, one record each, with a key that sorts in the order they were written. Listing them lists the keys under the prefix and reads them together, which stands in for an index.
-- Deleting a story deletes its messages and memory first and the story last. A failure in between leaves records that no story points to, which the interface never shows and a later cleanup finds by their prefix, never a story with parts missing. That stands in for the transaction. Deleting a character deletes its stories the same way, and the character last.
-- Writes to the same key from two tabs overwrite each other, and the last one wins. With one record per message and per memory entry, that reaches only records that are rewritten whole, such as a story's own record or its emotional state.
+- Characters, personas, stories, and the key are stored one record per id. A story's messages and its memory versions are stored under prefixes of their own per story, one record each, with a key that sorts in the order they were written. Listing them lists the keys under the prefix and reads them together, which stands in for an index.
+- Deleting a story deletes the story's own record first and its messages and memory after. A failure in between leaves records that no story points to, which the interface never shows and a later cleanup finds by their prefix, never a story with parts missing. That stands in for the transaction. Deleting a character deletes its stories first, each the same way, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone.
+- Writes to the same key from two tabs overwrite each other, and the last one wins. With one record per message and per memory entry, that reaches only records that are rewritten whole, such as a story's own record. Memory is stored as versions that are added, never rewritten, as [Simulation](specs/simulation.md#memory) records.
 
 Every value read is checked against a schema written with `@codenhub/validation`, which the store accepts as a Standard Schema, because what an older version of Racter wrote, or someone edited by hand, can be wrong. Imports, once they exist, are checked with the same schemas.
 

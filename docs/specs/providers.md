@@ -34,8 +34,10 @@ There are two ways in:
 - **Paste a key**, for users who already have one. Before it is saved, Racter checks it with OpenRouter (`TextProvider.checkKey`), which costs nothing:
   - A key OpenRouter accepts is saved.
   - A key OpenRouter refuses is not saved, and the form says it was refused.
-  - A key whose account has no credit is saved, with a notice that replies will fail until the account is topped up. The key works; the wallet does not.
+  - A key whose own spending limit, set on OpenRouter, is used up is saved, with a notice that replies will fail until the limit is raised or resets. The key works; its allowance does not.
   - A check that cannot reach OpenRouter saves nothing, and the form says so and offers to try again.
+
+The check cannot see whether the account behind a key has credit: OpenRouter's free key check reports the key's own limit and spending, never the account's balance, and reading the balance needs a management key, which Racter does not ask for. An empty account shows on the first reply instead, as a `quota` failure that says to top it up.
 
 A key is stored only in this browser. [Security](../guidelines/security.md#api-keys) records how, what may and may not touch it, and why it is not encrypted. A key is sent only to its own provider's origin. No other request, log, error, or export ever contains it.
 
@@ -73,7 +75,7 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 The provider contract, designed with the first story feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
 
 - `listModels` returns each model id once, each with a non-empty name and its listed prices.
-- `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and an empty account with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.
+- `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
 - A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.

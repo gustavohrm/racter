@@ -103,8 +103,8 @@ The storage contract, designed with the first story feature as [Architecture](..
 - Stories list most recently played first; characters and personas by name.
 - A story's messages list oldest first, ties broken by id, and never include another story's. The same holds for its memory.
 - Storing a record with an id already stored replaces it.
-- Deleting a story deletes its messages and memory first and the story last, so a failure in between leaves records no story points to, never a story with parts missing, as [Architecture](../architecture.md#storage) records; the suite cannot provoke that failure, so it does not test it.
-- Deleting a character deletes its stories the same way, and the character last.
+- Deleting a story deletes the story first and its messages and memory after, so a failure in between leaves records no story points to, never a story with parts missing, as [Architecture](../architecture.md#storage) records; the suite cannot provoke that failure, so it does not test it.
+- Deleting a character deletes its stories first, each as above, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone. Deleting again finishes the job.
 - Deleting a persona that a story uses is refused.
-- Deleting a message deletes the memory entries written from it on, and leaves the story's other messages alone.
+- Deleting a message deletes the memory versions written from it on, and leaves the story's other messages alone.
 - Getting or deleting what does not exist is not an error.
