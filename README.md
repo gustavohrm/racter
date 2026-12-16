@@ -4,14 +4,14 @@ A roleplay app for LLMs that runs in your browser on your own API keys: your cha
 
 Build someone. Give them a past, a temper, a sense of humour, and opinions about you. Then talk to them, at 3 a.m., about the things you would never say to a real person, which is the whole point. They remember what you did, they hold grudges, and they never leave you on read. Fiction has standards, and they are lower than real life's.
 
-Racter is free and has no server: your browser talks straight to your provider with your key, and your stories stay in your browser. Nobody at Racter can read your chats, because there is nobody at Racter and nowhere for the chats to go. That is the privacy policy and the business model at once.
+Racter is free and has no server: your browser talks straight to your provider with your key, and your stories stay in your browser. Nobody at Racter can read your stories, because there is nobody at Racter and nowhere for the stories to go. That is the privacy policy and the business model at once.
 
-It is not built yet. The [roadmap](docs/roadmap.md) says what comes first: one-to-one chats now, and later whole universes where a story gets written around you, with pictures and voices. The holding page in the app says it with less patience.
+It is not built yet. The [roadmap](docs/roadmap.md) says what comes first: one-to-one stories with characters who remember you now, and later whole universes where a story gets written around you, with pictures and voices. The holding page in the app says it with less patience.
 
 ## How it works
 
 - **Bring your own key.** OpenRouter first, then OpenAI, Anthropic, and Google directly. The provider bills you; Racter never touches the money. A slow-burn romance is billed per word, so it is, technically, a subscription.
-- **Everything stays local.** Chats and keys live in your browser's storage. Clear your site data and they go with it. Export is on the roadmap; until it lands, a story lives exactly as long as your browser lets it.
+- **Everything stays local.** Stories and keys live in your browser's storage. Clear your site data and they go with it. Export is on the roadmap; until it lands, a story lives exactly as long as your browser lets it.
 - **Your provider, your rules.** Racter adds no filter of its own. Whatever your provider allows is what you get, and what you generate is your responsibility. Adults only.
 
 ## Repository

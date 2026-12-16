@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-05
+last_updated: 2026-12-16
 scope: How Racter is named, sounds, and looks, and why each choice was made.
 ---
 
@@ -72,15 +72,15 @@ Each with the same sentence in Racter's voice and in a nearby wrong one.
 
 **Roast the situation everyone shares, never the story one person wrote.** Jokes are about what users in general do, never about what this user typed. Racter never quotes a user's chat back at them, never comments on what they asked for, and never guesses at it. The joke is "we all know", never "we saw that".
 
-> Right: "No chats yet. Somewhere, a character is waiting for you with infinite patience and no opinion about your browser history."
+> Right: "No stories yet. Somewhere, a character is waiting for you with infinite patience and no opinion about your browser history."
 >
 > Wrong: "Back for more of that, huh?"
 
 **Fact first, then the knife.** A reader who misses the joke, or reads through a translator, still gets everything.
 
-> Right: "Your chats live only in this browser. Clear your site data and they are gone, which is more closure than most of your exes gave you."
+> Right: "Your stories live only in this browser. Clear your site data and they are gone, which is more closure than most of your exes gave you."
 >
-> Wrong: "Your chats live in the void now. Spooky!"
+> Wrong: "Your stories live in the void now. Spooky!"
 
 **Deadpan, specific, short.** Understatement beats exclamation; a concrete detail beats a general one.
 
@@ -211,7 +211,7 @@ Phosphor, through `@codenhub/icons`, at regular weight, in the text colour. Icon
 
 ## Graphic element
 
-The cursor. While a reply streams, a lamp-red bar blinks at the end of the text, the same bar as in the mark: the planchette is moving. It is the only place the brand appears inside a chat.
+The cursor. While a reply streams, a lamp-red bar blinks at the end of the text, the same bar as in the mark: the planchette is moving. It is the only place the brand appears inside a story.
 
 ## Motion
 

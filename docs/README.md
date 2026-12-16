@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-03
+last_updated: 2026-12-16
 scope: Index of the project documentation.
 ---
 
@@ -12,10 +12,10 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 
 ## Overview
 
-| Document                        | Contains                                                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| [Architecture](architecture.md) | What goes where, the boundaries, and the decisions behind providers, storage, errors, routing, hosting, and the desktop host. |
-| [Roadmap](roadmap.md)           | The MVP, what lands before the first stable release, what may come, and what was ruled out.                                   |
+| Document                        | Contains                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [Architecture](architecture.md) | What goes where, the boundaries, and the decisions behind providers, storage, embeddings, errors, routing, hosting, and the desktop host. |
+| [Roadmap](roadmap.md)           | The MVP, what lands before the first stable release, what may come, and what was ruled out.                                               |
 
 ## Guidelines
 
@@ -37,11 +37,11 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 
 ## Specifications
 
-| Document                            | Contains                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Tests](specs/tests.md)             | Test categories, where each lives, and coverage.                                           |
-| [Stack tests](specs/stack-tests.md) | The stack's runners, file names, configuration, scripts, and commands.                     |
-| [Chats](specs/chats.md)             | Creating, playing, and deleting chats, what the model is sent, and what is stored where.   |
-| [Providers](specs/providers.md)     | Supported providers, keys, models, streamed replies, and what each failure tells the user. |
-| [Content](specs/content.md)         | The age gate, the disclaimer, and where responsibility for content lies.                   |
-| [Context](specs/context.md)         | Draft: remembering a story beyond the context window, and tracking emotions.               |
+| Document                            | Contains                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Tests](specs/tests.md)             | Test categories, where each lives, and coverage.                                                   |
+| [Stack tests](specs/stack-tests.md) | The stack's runners, file names, configuration, scripts, and commands.                             |
+| [Stories](specs/stories.md)         | Characters, personas, and stories: creating, playing, and deleting them, and what is stored where. |
+| [Providers](specs/providers.md)     | Supported providers, keys, models, streamed replies, and what each failure tells the user.         |
+| [Content](specs/content.md)         | The age gate, the disclaimer, and where responsibility for content lies.                           |
+| [Simulation](specs/simulation.md)   | The reply pipeline, memory, personality, and emotions, and the evaluation that measures them.      |

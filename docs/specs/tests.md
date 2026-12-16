@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-09
+last_updated: 2026-12-16
 scope: Test categories, where each lives, and coverage expectations.
 ---
 
@@ -53,12 +53,13 @@ The coverage script writes a report, as [stack tests](stack-tests.md#coverage) d
 
 Behavior that no automated test reaches is listed here with how it is verified instead, usually by hand, and why a suite was not added. A gap that is written down can be judged; a gap nobody recorded is found by a user.
 
-- **Real provider APIs.** No test calls a provider: the network costs money and needs a key, and a provider's answer changes under the test. Adapters are tested against stubbed responses through the provider contract suite, and checked by hand against each provider with a real key before the release that adds or changes one.
+- **Real provider APIs.** No test calls a provider, and neither does `pnpm verify` or CI: the network costs money and needs a key, and a provider's answer changes under the test. Adapters are tested against stubbed responses through the provider contract suite, and checked by hand against each provider with a real key before the release that adds or changes one.
+- **How well characters play.** Whether a character remembers, stays in character, and changes mood believably is judged by the [evaluation](simulation.md#evaluation), which runs by hand with a key, since it calls real models and costs money.
 - **Real IndexedDB.** The storage contract's suite runs in Node against storage on the store's memory driver, and against its IndexedDB driver in a browser suite, once the contract exists.
 - **The deployed headers.** `headers.test.ts` checks the `_headers` file, not what Cloudflare serves. After a deploy, the response headers of `racter.coden.dev` are checked by hand.
 
 ## Conformance suites
 
-A contract the app defines ships with a suite that every implementation of it runs, as [Architecture](../architecture.md#contracts) records. No contract exists yet; the provider and storage contracts arrive with the first chat feature, each with its suite.
+A contract the app defines ships with a suite that every implementation of it runs, as [Architecture](../architecture.md#contracts) records. No contract exists yet; the provider and storage contracts arrive with the first story feature, each with its suite.
 
 A suite file exports a `describe…Contract` function and holds no tests of its own; the implementation's test file calls it, so the suite's tests are reported under that implementation.

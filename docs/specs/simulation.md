@@ -1,0 +1,116 @@
+---
+status: APPROVED
+last_updated: 2026-12-16
+scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, what the user sees of them, and how their cost is kept down.
+---
+
+# Simulation
+
+A model keeps nothing between replies. For every reply, Racter sends it text, it writes the next message from that text alone, and it forgets. A character who is still angry ten messages later is angry only because the text Racter sent said so. Memory, mood, and opinions are notes Racter keeps for the character and gives back to the model, and this spec is how those notes are written, found, and used so that a character stays the same someone for a thousand messages.
+
+It targets the three ways roleplay apps fail, each traced to its cause:
+
+- **Mood whiplash and recency bias.** One request remembers, decides how the character feels, decides what they do, and writes the prose, while streaming. The model takes the easy path and continues the tone of the last few messages. The [pipeline](#a-reply) separates deciding from writing, and [emotions](#emotions) change by bounded steps with a stated cause.
+- **Personality drift.** The character is a paragraph at the start of a long prompt, and models attend most to the start and the end of what they are sent. Deep into a story the definition sits in the low-attention middle, and the character slides toward the model's default voice. The [personality](#personality) is structured, read explicitly by the step that decides, and repeated right before the reply.
+- **Forgetting what matters.** Memory found by matching words misses what a person would never miss: asked for a loan, a character should remember being robbed by the asker, though no word is shared. [Recall](#recall) searches by meaning, and ranks by importance as well as relevance.
+
+Nobody has shown that any design fixes these, so none of this is taken on faith: the [evaluation](#evaluation) measures each part, and a part stays only while it earns its place.
+
+## A reply
+
+Each reply runs these steps, in order:
+
+1. **Recall.** Given the character, the recent messages, and the user's new message, the model writes what the character would think of in this moment, as short queries such as "has this person lied to me about money?". Racter searches the story's memory with them, as [Recall](#recall) describes.
+2. **Appraise.** A private step, in character: given the personality, the scene, the current emotional state, open intentions, and what was recalled, what the character notices, how they feel about it and why, what they want, and what they do. Its output is the character's inner state for this reply and a proposed change to their emotions, with its cause.
+3. **Check.** A critic reads the appraisal against the personality, the scene, the facts in memory, and the emotional state, before a word of the reply is written. A contradiction, such as a change of mood the story gives no cause for, a decision the character's limits rule out, or a fact the character has wrong, sends the appraisal back once with the critic's note.
+4. **Speak.** The model writes the reply from the appraisal: it puts a decision already made into the character's voice. The personality's voice and limits are repeated right before the reply. This is the step that streams to the user.
+5. **Reflect.** In the background, after the reply: new episodes and facts, the emotional state, and, every so often, new or revised beliefs, as [Memory](#memory) describes.
+
+Every step uses the story's model. A failed step before Speak fails the reply, which keeps the user's message and offers to try again, as [Providers](providers.md#replies) describes. A failed Reflect leaves the reply as it is: the next reflection catches up from the last one that succeeded, and the details panel says memory is behind.
+
+Recall, Appraise, and Check run before the first word of the reply, so the reply starts a few seconds later than a single request would. The story shows that the character is thinking meanwhile.
+
+Rejected: **one request per reply, with the notes in the prompt**, which is what most roleplay apps do and what the first draft of this spec did. It is the cause of the whiplash and the drift above. Rejected: **the reply also writes the state update**, as structured output after the prose. It is one request instead of several, but it splits the model's attention between being the character and analysing them, which flattens the prose, and many roleplay models do not produce structured output reliably. Rejected: **checking the finished reply** instead of the appraisal. The reply streams as it is written, so a rewrite would replace words the user has already read, and holding the reply back until it passes would cost the streaming. The mood and the decision, where whiplash and out-of-character choices start, are settled in the appraisal; whether a check of the finished text catches enough more to be worth either cost is the [evaluation](#evaluation)'s to show.
+
+## Memory
+
+A story's memory has layers, like a person's. The recent messages and what Recall brings up for a reply are its working memory, what the character holds in mind while answering; the rest is long-term memory, split the way people's is: what happened, what is true, what they concluded, and what they mean to do.
+
+- **Recent messages:** the last stretch of the conversation, sent as it is.
+- **Scene:** where they are, who is present, the time and how much has passed, and the physical situation, such as an injury, the weather, or a locked door. Models lose these inside prose, which is how a character sits down twice or someone who left the room speaks, so the scene is kept apart and sent with every step.
+- **Summary:** the story so far, in a paragraph or a few, covering what has left the recent messages.
+- **Episodes:** what happened, one entry each, such as "Mara burned her brother's letter after you read it aloud", with the messages it came from, when in the story it happened, how important it was to the character, and how strongly it affected them.
+- **Facts:** what is true, about the user's character, the world, and other people, such as "Mara's sister is called Ana" or "you are afraid of deep water". A fact that changes is updated, not duplicated.
+- **Beliefs:** what the character has concluded, especially about the user's character, such as "they keep their promises, even when it costs them". Beliefs are formed from episodes over time, cite the episodes behind them, and are revised when new episodes contradict them. They are the opinions about you that change with what you do.
+- **Intentions:** plans, promises, and goals, the character's own and those made to them, such as "confront my brother at the harbour" or "you promised not to tell the crew", each open, kept, or broken. They are what makes a character follow through and want something beyond the next message, and a promise broken is an episode that beliefs are formed from.
+
+Reflect writes the scene, episodes, facts, and intentions after every reply. It writes and revises beliefs every few replies, from the episodes since the last time. It rewrites the summary only when messages are about to leave the recent messages, and then retires a large block at once, so the start of the prompt changes rarely, which [Cost](#cost) depends on.
+
+Every memory entry records the message it was written after. When a message is edited or deleted, or the latest reply regenerated, as [Stories](stories.md#playing) describes, everything Reflect wrote from that message on is discarded, and Reflect runs again over each reply that follows, in order. The character then remembers the story as it now reads, never a version the user took back. Corrections the user made by hand to entries that are discarded are lost with them.
+
+### Recall
+
+The scene and the open intentions go to Appraise with every reply. Each recall query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter.
+
+A model that supports tool calls can also ask, during Appraise, for messages by words or by stretch of the story, or for episodes of a kind. A model without tool calls works from what Recall found.
+
+Embeddings are computed in the browser by a small model, downloaded once and kept by the browser, so search by meaning costs nothing per query, needs no second key, and sends no story text anywhere. [Architecture](../architecture.md#embeddings) records how. Rejected: an embedding API, which is better at the margins but is one more request per search, one more key or origin, and story text sent to one more party.
+
+## Personality
+
+The personality is the character's definition written for the steps that read it, kept on the character as [Stories](stories.md#characters) describes:
+
+- **Traits:** how they come across, such as guarded, dry, quick to anger.
+- **Values:** what they will defend, and what they despise.
+- **Fears and wants:** what drives them, on the surface and underneath.
+- **Voice:** how they talk: register, rhythm, favourite words, what they never say.
+- **Limits:** what they would never do, whatever the user asks of them.
+- **Under stress:** how they react when threatened, cornered, embarrassed, or hurt.
+- **Temperament:** the emotional state they return to when nothing is happening, in the terms of [Emotions](#emotions).
+
+Appraise and Check read all of it. Speak reads the voice and the limits. Rejected: **a free-text description alone**, which is what the model drifts away from: nothing in it tells a step which parts must hold.
+
+## Emotions
+
+The emotional state is written by Reflect and read by Appraise:
+
+- **Mood:** a few sentences on how the character feels right now and why, such as "shaken, and angry at you for reading the letter, though relieved it is gone".
+- **Relationship:** a few levels toward the user's character, such as trust, affection, and tension, each on a short named scale.
+
+Change is bounded in code, not left to the model. Appraise proposes a change with its cause; Racter applies it at most one step per level per reply, and with nothing pushing them, the levels drift back toward the character's temperament over the story. One rude line can sour a mood; it cannot flip trust from its top to its bottom.
+
+Rejected: **six emotions as numbers from 0 to 100**, which the first draft of this spec had. Models do not keep numbers consistent, so a score jumps from 20 to 85 and back on one sentence, and a single "liking" number cannot hold "trusts you but is furious with you".
+
+## What the user sees
+
+The story's details panel, closed by default, shows the scene, the mood and the relationship, the intentions, the beliefs, the facts, the episodes, and the summary. The user can correct or delete any of them, and the next reply uses the correction. It also shows the last reply's appraisal, the character's inner state behind what they said, and what Recall found for it.
+
+## Cost
+
+A reply is several requests instead of one, so the steps are built for prompt caching, which providers bill at a fraction of the normal price when a request starts with the same text as a recent one:
+
+- Every step's request starts with the same text, in this order: the character and personality, the persona, the scenario, the summary, and the messages. A story only grows at its end, so each reply reuses nearly everything the last one sent, and the steps of one reply reuse each other's.
+- What changes goes last: the scene, recalled memories and open intentions, the emotional state, the appraisal, and the step's own instruction.
+- The summary, which changes the start, is rewritten rarely and in large blocks, as [Memory](#memory) describes.
+
+Through OpenRouter, OpenAI, Google, and DeepSeek models cache on their own, and Anthropic models cache where the request marks it, which Racter does. A model served without caching costs the full price for each step. Racter shows no estimate of what a reply costs, as [Providers](providers.md#models) records.
+
+## Evaluation
+
+What each part above is worth is measured before it is built on: an evaluation of long scripted stories with probes, such as asking at message 400 about something from message 30, provoking the character to see whether they stay themselves, or insulting them once to see whether they swing and swing back. A judge model scores each probe. A step of the pipeline stays only while removing it lowers the scores, and the open questions below are settled by it.
+
+The evaluation calls real models, costs money, and needs a key, so it runs by hand, never in `pnpm verify` or CI, as [Tests](tests.md#not-covered-by-automated-tests) records. Its own spec records how it is built.
+
+## Open questions
+
+Settled by the evaluation, and recorded here when they are:
+
+- How many recent messages to send, and whether that is fixed or computed from the model's context window.
+- How often beliefs are revised, and how many recalled memories reach Appraise.
+- Which relationship levels a character has, and their scales.
+- Whether Check earns its latency on every reply, and whether a check of the finished reply catches enough more to be worth revising text the user is reading.
+- Whether a cheaper model can take Recall or Reflect without lowering the scores.
+
+## Contract
+
+The pipeline needs the provider contract to carry tool calls and structured output, which the AI SDK supports, as [Architecture](../architecture.md#providers) records. Each comes with its rules in the provider contract suite, in the change that first uses it.
