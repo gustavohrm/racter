@@ -68,7 +68,7 @@ Before the judge's results count, it is calibrated: the maintainer judges about 
 - A difference counts only when the interval lies entirely on one side of 50%. Anything else is no difference.
 - The full pipeline must beat the baseline before ablations mean anything.
 - A part of the pipeline stays while the ablation without it loses to the full pipeline. A part whose ablation does not lose is removed from Simulation, or kept with a stated reason, such as a probe kind the transcripts do not yet cover.
-- Exact checks report accuracy per version and model, with the same interval. They count toward the rule above as paired results: on each exact probe, a version that answers correctly where the other does not wins it, and two right or two wrong answers tie. A full pipeline that recalls every planted fact against an ablation that recalls none wins every exact probe, and the ablation loses.
+- Exact checks report accuracy per version and model, with the same interval. They count toward the rule above as paired results: on each exact probe, a version that answers correctly where the other does not wins it, and two right or two wrong answers tie. A full pipeline that recalls every planted fact against an ablation that recalls none wins every exact probe, and with four or more such probes the interval lies entirely above 50% and the ablation loses. With three, the interval still reaches below 50%, and the result is no difference.
 
 ## Cost
 
