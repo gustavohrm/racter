@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-09
-scope: Which model providers Racter supports, how users add keys and pick models, how replies stream, and what each failure tells the user.
+last_updated: 2026-12-16
+scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
 # Providers
@@ -10,66 +10,75 @@ Racter brings the interface; the user brings the model, the key, and the bill. T
 
 ## Supported providers
 
-| Provider   | Id           | Why                                                                                  |
-| ---------- | ------------ | ------------------------------------------------------------------------------------ |
-| OpenRouter | `openrouter` | One key and one bill for most models from most labs. The default, and first to ship. |
-| OpenAI     | `openai`     | For users who already pay OpenAI directly.                                           |
-| Anthropic  | `anthropic`  | For users who already pay Anthropic directly.                                        |
-| Google     | `google`     | For users who already pay Google directly, through the Gemini API.                   |
+| Provider   | Id           | Why                                                                                                     |
+| ---------- | ------------ | ------------------------------------------------------------------------------------------------------- |
+| OpenRouter | `openrouter` | One key and one bill for most models from most labs, each with its price listed. The only one, for now. |
 
-The list in code lives with the provider contract in `packages/app/src/ai/`, once it exists. [Architecture](../architecture.md#providers) records how they are reached and why through the AI SDK.
+OpenAI, Anthropic, and Google directly come after the first release, behind the same contract, as the [roadmap](../roadmap.md) records. They do not change what a story feels like, and every model they serve is also reachable through OpenRouter, so they wait while the stories are built. Rejected: all four in the first release, which the first version of this spec had: four key checks, four sets of failures, and four providers to check by hand before each release, for no story that plays better.
+
+The list in code lives with the provider contract in `packages/app/src/ai/`, once it exists. [Architecture](../architecture.md#providers) records how providers are reached and why through the AI SDK.
 
 Not supported, on purpose:
 
 - **Local models** (Ollama, LM Studio, and the like). Out of scope until after the first stable release.
-- **Signing in with a subscription** (a ChatGPT or Claude plan instead of an API key). Those sign-in flows are built for desktop and command-line apps, not web pages, so this waits for the desktop host, as the [roadmap](../roadmap.md) records, and comes only where the provider's terms allow a third-party app to use it, as [Architecture](../architecture.md#signing-in-with-a-subscription) records.
+- **A custom endpoint**, any URL that speaks OpenAI's API. The content security policy lists exactly the origins Racter talks to, as [Architecture](../architecture.md#hosting) records; an endpoint the user types would mean allowing every origin, which is the protection a stolen key would otherwise have to get past.
+- **Signing in with a subscription** (a ChatGPT or Claude plan instead of an API key). Those sign-in flows are built for desktop and command-line apps, not web pages, so this waits for the desktop host, and comes only where the provider's terms allow a third-party app to use it, as [Architecture](../architecture.md#signing-in-with-a-subscription) records.
 
 ## Keys
 
-- A user adds a key for a provider in Settings, with a label of their choosing. A provider can hold several keys, and exactly one of them is active; adding the first one makes it active.
-- Before a key is saved, Racter checks it with the provider (`TextProvider.checkKey`), which costs nothing or close to it:
-  - A key the provider accepts is saved.
-  - A key the provider refuses is not saved, and the form says the provider refused it.
-  - A key whose account has no credit is saved, with a notice that replies will fail until the account is topped up. The key works; the wallet does not.
-  - A check that cannot reach the provider saves nothing, and the form says so and offers to try again.
-- A key is stored only in this browser. [Security](../guidelines/security.md#api-keys) records how, what may and may not touch it, and why it is not encrypted.
-- A key is sent only to its own provider's origin. No other request, log, error, or export ever contains it.
+A provider has one key. Settings shows whether one is saved, never the key itself, with Replace and Remove. Rejected: several labelled keys per provider with one active, which the first version of this spec had. It served people who split a work and a personal account, a case nobody has asked for, at the cost of a list, labels, and an "active" state on every key.
+
+There are two ways in:
+
+- **Connect OpenRouter**, the main one. It goes to openrouter.ai, where the user signs in and approves, and comes back with a key, which is saved. It is OpenRouter's browser sign-in flow (OAuth with PKCE): no secret is kept in the page, and the user never has to find, copy, or paste a key. The way there is a link, not a form, so the content security policy's `form-action` stays `'self'`.
+- **Paste a key**, for users who already have one. Before it is saved, Racter checks it with OpenRouter (`TextProvider.checkKey`), which costs nothing:
+  - A key OpenRouter accepts is saved.
+  - A key OpenRouter refuses is not saved, and the form says it was refused.
+  - A key whose own spending limit, set on OpenRouter, is used up is saved, with a notice that replies will fail until the limit is raised or resets. The key works; its allowance does not.
+  - A check that cannot reach OpenRouter saves nothing, and the form says so and offers to try again.
+
+The check cannot see whether the account behind a key has credit: OpenRouter's free key check reports the key's own limit and spending, never the account's balance, and reading the balance needs a management key, which Racter does not ask for. An empty account shows on the first reply instead, as a `quota` failure that says to top it up.
+
+A key is stored only in this browser. [Security](../guidelines/security.md#api-keys) records how, what may and may not touch it, and why it is not encrypted. A key is sent only to its own provider's origin. No other request, log, error, or export ever contains it.
 
 ## Models
 
-- The model list comes from the provider (`TextProvider.listModels`), for the active key, when Settings opens and when the user asks to refresh it. Racter keeps no model list of its own, because it would be wrong by next Tuesday.
-- Each chat has its own provider and model. A new chat starts with the ones the last chat was created or switched to, and the user can switch them in the chat at any time: the next reply comes from the new model, and the story so far goes along unchanged. A long horror story on a cheap model and a slow-burn romance on an expensive one can live side by side.
-- Keys are not per chat: each provider has one active key, which every chat on that provider uses.
+- The model list comes from the provider (`TextProvider.listModels`) when the model picker opens, and can be searched. Racter keeps no model list of its own, because it would be wrong by next Tuesday.
+- Each model shows its price as the provider lists it, per million tokens of input and of output. Racter shows those prices and never estimates what a reply or a story costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Details such as the context window show once a model is picked. Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare.
+- Each story has its own model. A new story starts with the one the last story was created or switched to, and the user can switch it at any time: the next reply comes from the new model, and the story so far goes along unchanged. The first story asks the user to pick one.
+- Every request uses the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
 
 ## Replies
 
-- A reply streams in as the model writes it.
-- While a reply streams, the send button becomes a stop button. Stopping keeps the text received so far as the character's message.
-- A failed reply never loses the user's message: it stays in the chat, and the error offers to try again.
-- Racter shows no prices and estimates no costs. Interface text says plainly that the provider bills the user.
+- A reply streams in as the model writes it, after the steps that come before it, as [Simulation](simulation.md#a-reply) describes.
+- While a reply is on its way, the send button becomes a stop button. Stopping keeps the text received so far as the character's message.
+- A failed reply never loses the user's message: it stays in the story, and the error offers to try again.
+- Interface text says plainly that the provider bills the user.
 
 ## Failures
 
 Every failure a provider reports is a `ProviderError` with one of these kinds, and each kind tells the user one thing they can do:
 
-| Kind              | What the user is told                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `auth`            | The provider refused the key. Check it, or add another, in Settings.                                                                 |
-| `quota`           | The account behind the key is out of credit or over its limit. Top it up with the provider.                                          |
-| `rate-limit`      | Too many requests. Try again in a moment, or after the wait the provider gave, when it gave one.                                     |
-| `network`         | The provider could not be reached. Check the connection and try again.                                                               |
-| `unavailable`     | The provider or the model is down or overloaded. Try again later, or pick another model.                                             |
-| `invalid-request` | The provider refused the request, such as an unknown model or a chat too long for the model. Pick another model or shorten the chat. |
-| `aborted`         | Nothing: the user stopped it.                                                                                                        |
-| `unknown`         | Something failed that Racter could not classify. Try again; the details are in the console.                                          |
+| Kind              | What the user is told                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `auth`            | The provider refused the key. Connect again, or paste another key, in Settings.                                   |
+| `quota`           | The account behind the key is out of credit or over its limit. Top it up with the provider.                       |
+| `rate-limit`      | Too many requests. Try again in a moment, or after the wait the provider gave, when it gave one.                  |
+| `network`         | The provider could not be reached. Check the connection and try again.                                            |
+| `unavailable`     | The provider or the model is down or overloaded. Try again later, or pick another model.                          |
+| `invalid-request` | The provider refused the request, such as an unknown model or a story too long for the model. Pick another model. |
+| `aborted`         | Nothing: the user stopped it.                                                                                     |
+| `unknown`         | Something failed that Racter could not classify. Try again; the details are in the console.                       |
 
 ## Contract
 
-The provider contract, designed with the first chat feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
+The provider contract, designed with the first story feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
 
-- `listModels` returns each model id once, each with a non-empty name.
-- `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and an empty account with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.
+- `listModels` returns each model id once, each with a non-empty name and its listed prices.
+- `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
 - A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.
 - Every failure is a `ProviderError` naming the provider, and no error ever contains the key, in its message, stack, or cause.
+
+Tool calls and structured output join the contract with the pipeline that uses them, as [Simulation](simulation.md#contract) records.

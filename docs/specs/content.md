@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
-scope: Who may use Racter, what Racter says about content before the first chat, and where responsibility for content lies.
+last_updated: 2026-12-16
+scope: Who may use Racter, what Racter says about content before the first story, and where responsibility for content lies.
 ---
 
 # Content

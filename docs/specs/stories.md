@@ -1,0 +1,110 @@
+---
+status: APPROVED
+last_updated: 2026-12-16
+scope: Characters, personas, and stories in the Chat mode, the screens that create, play, list, and delete them, what the model is sent, and what Racter stores and where.
+---
+
+# Stories
+
+The Chat mode is you and one character. Three things make it up:
+
+- A **character** is who the model plays: a definition, saved once and used by as many stories as you like.
+- A **persona** is who you play, saved the same way.
+- A **story** is one run of a character with a persona: the conversation, and everything the character comes to remember, feel, and believe in it, as [Simulation](simulation.md) describes.
+
+A character is who someone is when a story starts; a story is what happened. That split is why memory, emotions, and opinions about you belong to the story, never to the character: Mara can fall for you in one story and despise you in another, and neither leaks into the other. Something that changes her inside one story, such as getting married, is that story's memory, not an edit to her definition.
+
+The mode is called Chat; the thing you open, play, and resume is a story, in this mode and in the Lore mode the [roadmap](../roadmap.md) plans, where a story has a cast instead of one character.
+
+## Characters
+
+A character holds:
+
+| Field            | Required | What it is                                                                                                                                  |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name             | Yes      | What the character is called.                                                                                                               |
+| Description      | Yes      | Free text: who they are, their past, how they come across. What the author writes.                                                          |
+| Personality      | Yes      | The structured profile [Simulation](simulation.md#personality) reads: traits, values, fears, wants, voice, limits, and reactions to stress. |
+| Picture          | No       | Shown in lists and beside the character's messages.                                                                                         |
+| Default scenario | No       | Where and when a new story starts, and what is going on. A new story copies it and can change it.                                           |
+| Opening message  | No       | What the character says first. A new story copies it and can change it.                                                                     |
+| Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                             |
+
+- The personality is drafted by the model from the description when the character is saved, and shown for the author to correct. Writing a character stays writing a description; the structure is there for the model, and the author has the last word on it. Drafting it needs a connected key, so creating a character does too, as playing does; without one, the editor points to Settings.
+- Editing a character reaches every story that uses it, from the next reply. What happened inside a story is that story's memory, so an edit fixes who the character is without rewriting anyone's history.
+- Deleting a character deletes every story that uses it, after one confirmation that names the character and says how many stories go with it. It cannot be undone.
+
+Rejected: **a copy of the character in each story**, which the first version of this spec had. Reusing a character meant typing it again, a typo fixed in one story stayed in the others, and the character library and the Lore mode's cast need characters that exist on their own.
+
+## Personas
+
+A persona holds a name, a description, and an optional picture. You can keep several, and one is the default for new stories.
+
+- A story's persona is chosen when it starts and does not change. Who you are is part of what happened; to change details, edit the persona.
+- Editing a persona reaches every story that uses it, from the next reply.
+- A persona that a story uses cannot be deleted. The confirmation lists those stories instead, to delete them first. Losing a persona must never delete a story.
+
+## Stories
+
+A story holds its character, its persona, a title, a scenario, the model it plays on, its messages, and its memory.
+
+- **Starting:** from a character, or from New story, which asks for a character first. The persona is preselected with the default, and the scenario and opening message come prefilled from the character, editable. The title is optional; left empty, it is the character's name. The model is prefilled with the one the last story used, as [Providers](providers.md#models) describes.
+- **The opening:** the opening message, when there is one, is the character's first message, and the user writes next. Without one, the user writes first or asks the character to open the scene.
+- A story's `updatedAt` moves with every message, so the most recently played story is on top.
+
+## Playing
+
+- Messages show oldest first, the user's and the character's set apart at a glance.
+- Messages are Markdown. Text between single asterisks, such as `*closes the door*`, is an action or narration, and shows as one.
+- Sending a message runs the reply pipeline [Simulation](simulation.md#a-reply) describes, and streams the character's reply as [Providers](providers.md#replies) describes, including stopping a reply and retrying a failed one. While the steps before the reply run, the story shows that the character is thinking.
+- Any message can be edited or deleted, and the latest reply regenerated, which replaces it. The character's memory is then rebuilt from that message on, as [Simulation](simulation.md#memory) describes, so the character remembers the story as it now reads. Rebuilding runs a reflection for each reply after the change, which costs requests on a change far back in a long story, so a change with replies after it first says how many replies will be reflected again.
+- The story's details panel, closed by default, shows the scenario, the model, and the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes.
+
+## Screens
+
+- **Home:** stories, most recently played first, each with its title, the character's name and picture, and when it was last played. Opening one resumes it where it stopped. Characters and personas are one step away. Empty, it points to creating a character.
+- **Characters:** every character, and for each, its details and its stories, with New story.
+- **A story:** the conversation, with the details panel.
+- **Settings:** the provider key, as [Providers](providers.md#keys) describes, personas, and the notice about where everything is stored.
+
+Each screen and each story has its own path, so reloading or going back lands where the user was, as [Architecture](../architecture.md#routing) records.
+
+## What the model sees
+
+For each reply, the model is sent the character, the persona, which it MUST NOT play, the story's scenario, the story's memory, and its messages. Which of these each step of the reply receives, and in what order, is [Simulation](simulation.md#a-reply)'s.
+
+## What is stored
+
+Everything stays in the browser that created it. Racter has no server and no account, so nothing is synced, backed up, or recoverable anywhere else.
+
+| What        | Where          | Contains                                                                                                                 |
+| ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Characters  | IndexedDB      | Every field above, the picture as an image of at most 512 pixels on its longer side, and when it was created and edited. |
+| Personas    | IndexedDB      | Name, description, picture, and whether it is the default.                                                               |
+| Stories     | IndexedDB      | Title, scenario, the character and persona it uses, the model, and when it was created and last played.                  |
+| Messages    | IndexedDB      | The story it belongs to, who wrote it, its text, and when.                                                               |
+| Memory      | IndexedDB      | Each story's memory and state, with their embeddings, as [Simulation](simulation.md#memory) describes.                   |
+| API key     | IndexedDB      | The provider's key and when it was added.                                                                                |
+| Preferences | `localStorage` | The model for the next new story, and interface settings.                                                                |
+
+A picture is scaled down in the browser before it is stored, because a phone photo is several megabytes and nobody needs that many pixels in a list.
+
+The only data that leaves the browser is a request to the user's provider, sent with the key. What the provider keeps, logs, or trains on is between the user and the provider, under the provider's terms.
+
+The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so where it matters, in plain words: on the first story, and in Settings, next to the key. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
+
+Exporting and importing is planned, as the [roadmap](../roadmap.md) records. Until then, a story lives exactly as long as the browser's storage does.
+
+## Contract
+
+The storage contract, designed with the first story feature as [Architecture](../architecture.md#contracts) records, is the interface to everything above, and its conformance suite tests these rules for every implementation:
+
+- What goes in comes back equal, and changing a returned object does not change what is stored.
+- Stories list most recently played first; characters and personas by name.
+- A story's messages list oldest first, ties broken by id, and never include another story's. The same holds for its memory.
+- Storing a record with an id already stored replaces it.
+- Deleting a story deletes the story first and its messages and memory after, so a failure in between leaves records no story points to, never a story with parts missing, as [Architecture](../architecture.md#storage) records; the suite cannot provoke that failure, so it does not test it.
+- Deleting a character deletes its stories first, each as above, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone. Deleting again finishes the job.
+- Deleting a persona that a story uses is refused.
+- Deleting a message deletes the memory versions written from it on, and leaves the story's other messages alone.
+- Getting or deleting what does not exist is not an error.

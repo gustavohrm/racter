@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-09
+last_updated: 2026-12-16
 scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
 ---
 
@@ -17,15 +17,16 @@ Racter will have two modes:
 - **Chat:** one to one. You and a character, the way most roleplay works. The MVP builds this one.
 - **Lore:** one to many. You become someone inside a universe with its own cast, and a story gets written around you, closer to a visual novel than to a chat. Images and voice exist for this mode: scenes you can see and characters you can hear.
 
-None of this is designed yet beyond this section. It is recorded so the MVP does not paint the product into a corner: chats, storage, and the provider contract are built knowing these are coming.
+The Chat mode is designed in [Stories](specs/stories.md) and [Simulation](specs/simulation.md); the Lore mode is not designed yet beyond this section. It is recorded so the MVP does not paint the product into a corner: stories, storage, and the provider contract are built knowing it is coming.
 
 ## Now: the MVP
 
-The Chat mode, text only, that someone can open at `racter.coden.dev`, give a key, and play a story in. Done when all of this works:
+The Chat mode, finished, text only, that someone can open at `racter.coden.dev`, connect a key, and play a story in, with a character who stays the same someone for a thousand messages. Not a plain chat with the person added later: a character without memory and personality is the text box the section above describes, and shipping that first would be shipping what Racter exists to replace. Done when all of this works:
 
-- **Chats:** create, play, list, resume, and delete, as [Chats](specs/chats.md) describes.
-- **OpenRouter:** keys, the model list, and streamed replies, as [Providers](specs/providers.md) describes. First, because one OpenRouter key reaches most models.
-- **Direct providers:** OpenAI, Anthropic, and Google, behind the same contract, right after OpenRouter.
+- **The evaluation:** long scripted stories with probes, scored by a judge model, built first, so that every part of the simulation is measured rather than argued, as [Evaluation](specs/evaluation.md) describes.
+- **Stories:** characters, personas, and stories, created, played, listed, resumed, and deleted, as [Stories](specs/stories.md) describes.
+- **The person simulation:** the reply pipeline, memory, personality, and emotions, as [Simulation](specs/simulation.md) describes.
+- **OpenRouter:** connecting a key, the model list with prices, and streamed replies, as [Providers](specs/providers.md) describes. One OpenRouter key reaches most models.
 - **The age gate and the disclaimer**, as [Content](specs/content.md) describes, before any of the rest is reachable.
 - **The visual identity** in the app: the logo, the icons, and the theme the [brand guidelines](guidelines/brand.md) record.
 
@@ -35,7 +36,8 @@ English only. Every interface string still goes through `@codenhub/i18n`, as [Ar
 
 The MVP is a preview. These land before anything is called stable:
 
-- **The person simulation:** memory, personality, humour, and emotions as separate modules, starting from the [Context](specs/context.md) draft, so a character stays the same someone for a thousand messages.
+- **Direct providers:** OpenAI, Anthropic, and Google, behind the same contract as OpenRouter.
+- **Humour, and the rest of the person:** the modules [Simulation](specs/simulation.md) does not cover yet, each with its own spec, and each measured by the evaluation.
 - **The Lore mode:** one to many, with a universe, a cast, and a story written around the user.
 - **Images:** pictures of scenes and characters, inline in the story, with the user's image provider and key.
 - **Voice:** characters read aloud on request, with the user's speech provider and key, and voice settings that stick.
