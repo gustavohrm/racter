@@ -48,6 +48,8 @@ export interface RecordedRequest {
   operation: "object" | "stream";
   /** The step's name for structured requests, `speak` for the streamed reply. */
   name: StepName | "speak";
+  /** The model the request was sent to. */
+  modelId: string;
   instructions: string;
   messages: readonly PromptMessage[];
   toolNames: readonly string[];
@@ -117,6 +119,7 @@ function record(operation: RecordedRequest["operation"], name: RecordedRequest["
   return {
     operation,
     name,
+    modelId: request.model.id,
     instructions: request.instructions,
     messages: request.messages.map((message) => ({ ...message })),
     toolNames: ((request as Partial<ObjectRequest<unknown>>).tools ?? []).map((tool) => tool.name),

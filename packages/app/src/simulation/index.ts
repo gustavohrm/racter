@@ -13,7 +13,14 @@ export {
 } from "./engine";
 export { SIMULATION_ERROR_CODES, SimulationError, type SimulationErrorCode } from "./errors";
 export { STARTING_VALUES, type SimulationValues } from "./constants";
-export { HIGHEST_STEP, LOWEST_STEP, RELATIONSHIP_STEP_NAMES, nameRelationshipStep, type Emotions } from "./emotions";
+export {
+  HIGHEST_STEP,
+  LOWEST_STEP,
+  RELATIONSHIP_STEP_NAMES,
+  createInitialEmotions,
+  nameRelationshipStep,
+  type Emotions,
+} from "./emotions";
 export type { CurrentEntry, CurrentMemory } from "./fold";
 export { parseAppraisal, type PipelineSteps, type ThinkingStep } from "./pipeline";
 export type { Appraisal } from "./schemas";

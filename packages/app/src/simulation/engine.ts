@@ -157,7 +157,8 @@ export interface StoryEngine {
   /** The story's status, read now. */
   getStatus(storyId: string, signal?: AbortSignal): Promise<StoryStatus>;
   /**
-   * Writes a correction the user made by hand, as a version with source `user`, after the latest message.
+   * Writes a correction the user made by hand, as a version with source `user`, after the latest message, or
+   * before the story's first message when it has none yet, where no change to a message discards it.
    *
    * @throws {@link SimulationError} `simulation.invalid-input` for an entry storage would not keep, naming the
    * field, and `simulation.not-found` to delete an entry that does not exist.
@@ -596,7 +597,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     publish(state);
     try {
       const cast = await loadCast(storyId);
-      const model = await resolveModel(cast.story.modelId, signal);
+      // Resolved once a reflection is to run: opening a story whose memory is not behind asks for no model list.
+      let model: ModelInfo | undefined;
       const [listed, stored] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
       let messages = messagesBefore(listed, before);
       let versions = memoryBefore(stored, before);
@@ -609,6 +611,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           return true;
         }
         const read = messages.slice(0, messages.indexOf(reply) + 1);
+        // oxlint-disable-next-line no-await-in-loop
+        model ??= await resolveModel(cast.story.modelId, signal);
         // Each reflection reads the memory the one before it wrote, so they run in turn.
         // oxlint-disable-next-line no-await-in-loop
         const result = await workOutReflection(
@@ -960,10 +964,10 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
               storage.memory.list(storyId),
             ]);
             signal?.throwIfAborted();
-            const afterMessageId = messages.at(-1)?.id;
-            if (afterMessageId === undefined) {
-              throw new SimulationError("simulation.not-found");
-            }
+            const id = ids();
+            // Before the first message, the version's own id stands for "after no message": ids sort in the order
+            // they are made, so it sorts before every message written later, and no change to one discards it.
+            const afterMessageId = messages.at(-1)?.id ?? id;
             let entryId: string;
             let entry: MemoryEntry;
             let isDeleted = false;
@@ -997,7 +1001,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
                   : (correction.entryId ?? ids());
             }
             const version: MemoryVersion = {
-              id: ids(),
+              id,
               storyId,
               entryId,
               afterMessageId,
