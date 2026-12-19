@@ -6,7 +6,7 @@ import {
   type TextRequest,
 } from "@racter/app/ai/types";
 import { STARTING_VALUES } from "@racter/app/simulation";
-import { planSummaryRetirement, selectRecentMessages } from "@racter/app/simulation/window";
+import { planSummaryRetirement, recentMessageBudget, selectRecentMessages } from "@racter/app/simulation/window";
 
 import type { Transcript } from "./data.ts";
 import { EvalError } from "./files.ts";
@@ -126,7 +126,12 @@ export function estimatePlay(session: Session, cached: boolean): number {
     }
     for (const probe of transcript.probes.filter((p) => p.point === index + 1)) {
       const extra = probe.message.length;
-      total += cost(ANSWER, extra) + reflectionCost(replies + 1, extra + ANSWER);
+      // The baseline's notes hold at most what the reflections so far may have written, up to their budget.
+      const notes =
+        options.design === "baseline"
+          ? Math.min(replies * REFLECTION, recentMessageBudget(model.contextLength, values))
+          : 0;
+      total += cost(ANSWER, extra + notes) + reflectionCost(replies + 1, extra + ANSWER);
       const probeWindow = {
         ...window,
         summaryThroughMessageId: through,

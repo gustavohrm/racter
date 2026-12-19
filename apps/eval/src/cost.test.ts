@@ -1,8 +1,11 @@
 import { createScriptedProvider } from "@racter/app/ai/scripted";
+import { createFakeEmbedder } from "@racter/app/memory/fake";
+import { PIPELINE_VERSIONS } from "@racter/app/simulation";
 import { expect, it } from "vitest";
 
-import { meter, price } from "./cost.ts";
-import { models } from "./fixtures.ts";
+import { estimatePlay, meter, price } from "./cost.ts";
+import { loadTranscript } from "./data.ts";
+import { models, temporary } from "./fixtures.ts";
 it("rounds prompt and answer separately at four characters per token", () => {
   expect(price(models[0]!, { input: 5, output: 4 })).toBeCloseTo(0.000004, 10);
 });
@@ -38,4 +41,22 @@ it("meters each provider call, even within a single reply", async () => {
   expect(wallet.spent()).toBeCloseTo(0.000003, 10);
   await expect(consume()).rejects.toMatchObject({ kind: "aborted" });
   expect(provider.log).toHaveLength(1);
+});
+it("allows the baseline's notes the memory Reflect may have written by each probe, up to their budget", async () => {
+  const transcript = await loadTranscript(await temporary(), "harbour");
+  const baseline = (recentMessagesContextShare: number) => ({
+    transcript,
+    model: models[0]!,
+    options: { ...PIPELINE_VERSIONS.baseline, values: { recentMessagesContextShare } },
+    provider: createScriptedProvider(),
+    embedder: createFakeEmbedder(),
+  });
+
+  // A 16,000-token window gives notes 1,000 characters at a share of 1/64, and 64,000 at a share of 1. The probes
+  // follow one and two replies, whose reflections may write 2,000 characters each: capped, the notes hold 1,000
+  // and 1,000; open, 2,000 and 4,000. The 4,000 characters between them cost USD 0.001 at USD 1 per million tokens.
+  const capped = estimatePlay(baseline(1 / 64), true);
+  const open = estimatePlay(baseline(1), true);
+
+  expect(open - capped).toBeCloseTo(0.001, 10);
 });

@@ -65,6 +65,17 @@ function scripted(cached = false) {
   });
 }
 
+it("states the baseline's note budget on each panel model, with the run's overrides", async () => {
+  const options = await setup();
+  // Half of a 16,000-token window, at four characters per token.
+  const values = { baseline: { recentMessagesContextShare: 0.5 } };
+
+  const result = await run({ ...options, config: parseConfig({ ...config, values }) });
+
+  const report = await readFile(result!.report, "utf8");
+  expect(report).toContain("- Baseline notes: up to 32000 characters on a/cheap, 32000 on b/mid, 32000 on c/strong.");
+});
+
 it("writes paired results, raw evidence and hashes without leaking the environment key", async () => {
   const marker = randomUUID();
   vi.stubEnv("OPENROUTER_API_KEY", marker);

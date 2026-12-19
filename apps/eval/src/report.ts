@@ -26,6 +26,8 @@ interface Report {
   source: string;
   embedder: string;
   transcripts: Transcript[];
+  // How many characters of memory the baseline's notes may hold, on each panel model.
+  noteBudgets?: { model: string; characters: number }[];
   estimate?: number;
   spent: number;
   spending?: Spending;
@@ -71,6 +73,15 @@ export function renderReport(input: Report): string {
     "- Versions: " + config.versions.join(", "),
     "- Overrides: `" + JSON.stringify(config.values ?? {}) + "`",
     "- Panel: " + config.panel.join(", "),
+    ...(input.noteBudgets?.length
+      ? [
+          "- Baseline notes: up to " +
+            input.noteBudgets
+              .map(({ model, characters }, index) => characters + (index ? "" : " characters") + " on " + model)
+              .join(", ") +
+            ".",
+        ]
+      : []),
     "- Judge: " + config.judge,
     "- Seed: " + seed,
     "- Embedding model: " + input.embedder,

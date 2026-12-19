@@ -69,7 +69,7 @@ Include `baseline` and `full`. Optional versions are `without-recall`, `without-
 
 Choose three distinct panel models across price tiers and a judge from a different vendor prefix (before the slash) than all three. A missing price blocks the run. The optional unsigned 32-bit `seed` fixes A/B presentation order. The report records the generated seed if omitted. Provider replies can still vary.
 
-The budget is a positive USD amount. `--budget` overrides the file. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and judge calls. It includes requested ablations even if they later get skipped. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
+The budget is a positive USD amount. `--budget` overrides the file. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and judge calls. The baseline's notes count as everything the reflections before each probe may have written, up to the notes' budget. It includes requested ablations even if they later get skipped. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
 
 The host checks both the running estimate and OpenRouter's reported spending. It reads the key's cumulative usage before paid work, between batches of 20 model requests and at the end of each command. The difference from the initial reading includes **all activity on that key**, so use a dedicated key for attributable results. The request count includes retries and tool exchanges. Draft and calibration print the measured cost. The run report records both figures.
 
@@ -86,6 +86,8 @@ Each probe starts in a fresh memory store with just the history and versions thr
 Run `pnpm eval clean` to remove all generated memory snapshots, including stale ones. It needs no key and keeps calibrations, raw replies and reports. The next run pays to rebuild memory.
 
 Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. If preflight fails, the budget runs out or an error ends the run, the report gives the reason and lists completed work. A provider failure still exits with an error.
+
+The baseline's notes hold as much memory as fits a budget equal to the recent-message window's: the scene and mood, then facts and open intentions, beliefs and episodes, each kind newest first. The report states that budget in characters for each panel model. With today's million-token models the whole memory fits.
 
 Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates by story, model and probe kind with 95% Wilson intervals. A difference counts only when the interval excludes 50%. Ablations run against the same full replies only if full beats baseline over the complete pooled panel. The judge sees filtered and stopped replies exactly as saved, even if empty. The report counts each outcome by version and model.
 
