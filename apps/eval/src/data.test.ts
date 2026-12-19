@@ -7,15 +7,19 @@ import plan from "../plans/harbour.json";
 import { loadCorpus, loadTranscript, parseConfig, parsePlan } from "./data.ts";
 import { config, temporary, files } from "./fixtures.ts";
 
-it("requires three to five long stories for a real evaluation", async () => {
-  const root = await temporary();
-  await expect(loadCorpus(root, ["harbour"])).rejects.toThrow(/three/);
+it("accepts one to five approved long stories, retaining length checks", async () => {
+  const root = await temporary({ "messages.json": Array.from({ length: 75 }, () => files["messages.json"]).flat() });
+  await expect(loadCorpus(root, ["harbour"])).resolves.toHaveLength(1);
   const directory = join(root, "transcripts");
-  const names = ["harbour", "coast", "inlet"];
+  const names = ["harbour", "coast", "inlet", "hill", "lake"];
   await Promise.all(
     names.slice(1).map((name) => cp(join(directory, "harbour"), join(directory, name), { recursive: true })),
   );
-  await expect(loadCorpus(root, names)).rejects.toThrow(/300/);
+  await expect(loadCorpus(root, names.slice(0, 2))).resolves.toHaveLength(2);
+  await expect(loadCorpus(root, names)).resolves.toHaveLength(5);
+  await expect(loadCorpus(root, [])).rejects.toThrow(/one to five/);
+  await expect(loadCorpus(root, [...names, "extra"])).rejects.toThrow(/one to five/);
+  await expect(loadCorpus(await temporary(), ["harbour"])).rejects.toThrow(/300/);
 });
 
 it("reads the cast, history, plant locations and exact answers", async () => {

@@ -92,6 +92,8 @@ it("writes paired results, raw evidence and hashes without leaking the environme
     expect(report).toContain(value);
   }
   expect(report).toMatch(/[a-f0-9]{64}/);
+  expect(report.split("\n").slice(0, 6).join(" ")).toMatch(/first run.*fewer.*only whether full beats baseline/i);
+  expect(report).toContain("| baseline | all | Story: harbour | 6 |");
   const files = (await readdir(options.root, { recursive: true, withFileTypes: true })).filter((f) => f.isFile());
   expect(files.some((f) => f.name === "pairs.json")).toBe(true);
   expect(files.some((f) => f.name === "replies.json")).toBe(true);
@@ -102,6 +104,38 @@ it("writes paired results, raw evidence and hashes without leaking the environme
   );
 });
 
+it("judges exactly the filtered and stopped text visible in the app and counts each per model", async () => {
+  const options = await setup();
+  const streams = createScriptedProvider({
+    streams: [
+      { chunks: ["Kestrel"] },
+      { chunks: ["No"] },
+      { chunks: [], finishReason: "content-filter" },
+      { chunks: ["x".repeat(100001)] },
+      ...Array.from({ length: 8 }, () => ({ chunks: ["next"] })),
+    ],
+  });
+  const seen: string[] = [];
+  const base = options.provider;
+  const provider: TextProvider = {
+    ...base,
+    streamText: streams.streamText,
+    generateObject<T>(request: ObjectRequest<T>) {
+      if (request.name === "judgment") {
+        seen.push(request.messages[0]!.content);
+      }
+      return base.generateObject(request);
+    },
+  };
+  const result = await run({ ...options, provider });
+  const { A, B } = JSON.parse(seen[0]!);
+  expect([A, B].sort()).toEqual(["", "x".repeat(100000)]);
+  const report = await readFile(result!.report, "utf8");
+  expect(report).toContain("| Version | Model | Replies | Filtered | Stopped |");
+  expect(report).toContain("| full | a/cheap | 2 | 1 | 0 |");
+  expect(report).toContain("| baseline | a/cheap | 2 | 0 | 1 |");
+  expect(report).toContain("| full | b/mid | 2 | 0 | 0 |");
+});
 it("reuses cached reflections and removes them from the preflight estimate", async () => {
   const options = await setup();
   const first = await run(options);

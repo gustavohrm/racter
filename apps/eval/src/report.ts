@@ -11,6 +11,8 @@ interface Observation {
 export interface Reply extends Observation {
   version: Version;
   text: string;
+  isFiltered: boolean;
+  isStopped: boolean;
   correct?: boolean;
 }
 export interface Comparison extends Observation {
@@ -60,6 +62,12 @@ export function renderReport(input: Report): string {
     "",
     stopped ? "**Budget reached. Partial results follow.**" : "Completed.",
     "",
+    ...(transcripts.length < 3
+      ? [
+          "This first run uses fewer transcripts than Evaluation requires. Under the roadmap it can settle only whether full beats baseline.",
+          "",
+        ]
+      : []),
     "- Versions: " + config.versions.join(", "),
     "- Overrides: `" + JSON.stringify(config.values ?? {}) + "`",
     "- Panel: " + config.panel.join(", "),
@@ -84,7 +92,7 @@ export function renderReport(input: Report): string {
     "",
     "Ties count half. A difference counts only if the 95% Wilson interval excludes 50%.",
     "",
-    "| Opponent | Model | Kind | Pairs | Full | Opponent wins | Winner |",
+    "| Opponent | Model | Kind or story | Pairs | Full | Opponent wins | Winner |",
     "| --- | --- | --- | ---: | --- | --- | --- |",
   ];
   for (const opponent of new Set(comparisons.map((c) => c.opponent))) {
@@ -94,8 +102,17 @@ export function renderReport(input: Report): string {
       if (!rows.length) {
         continue;
       }
-      for (const kind of ["all", ...new Set(rows.map((r) => r.kind))]) {
-        const points = rows.filter((c) => kind === "all" || c.kind === kind).map((c) => c.point);
+      const groups = new Map<string, Comparison[]>([["all", rows]]);
+      for (const row of rows) {
+        const labels = model === "all" ? [row.kind, "Story: " + row.story] : [row.kind];
+        for (const label of labels) {
+          const entries = groups.get(label) ?? [];
+          entries.push(row);
+          groups.set(label, entries);
+        }
+      }
+      for (const [kind, entries] of groups) {
+        const points = entries.map((c) => c.point);
         const full = score(points);
         const winner = full.winner === "first" ? "full" : full.winner === "second" ? opponent : "No difference";
         lines.push(
@@ -106,6 +123,25 @@ export function renderReport(input: Report): string {
   }
   if (!ablations && config.versions.length > 2) {
     lines.push("", "Ablations skipped. Full must first beat baseline across the complete panel.");
+  }
+  if (replies.length) {
+    lines.push(
+      "",
+      "## Reply outcomes",
+      "",
+      "| Version | Model | Replies | Filtered | Stopped |",
+      "| --- | --- | ---: | ---: | ---: |",
+    );
+    for (const version of config.versions) {
+      for (const model of config.panel) {
+        const rows = replies.filter((r) => r.version === version && r.model === model);
+        if (rows.length) {
+          lines.push(
+            `| ${version} | ${model} | ${rows.length} | ${rows.filter((r) => r.isFiltered).length} | ${rows.filter((r) => r.isStopped).length} |`,
+          );
+        }
+      }
+    }
   }
   const exact = replies.filter((r) => r.correct !== undefined);
   if (exact.length) {

@@ -77,6 +77,10 @@ it("rotates blind pairs across story, model and kind using the run seed", async 
   });
   expect(await readJson(join(root, ".out", "calibration", hash(model.id) + ".json"))).toMatchObject({ seed: 10 });
 });
+it("keeps a fully filtered reply in the blind calibration sample", () => {
+  const record = { story: "harbour", model: "a/cheap", kind: "scene", pair: { ...pair, A: "" } };
+  expect(sampleRun({ seed: 0, pairs: Array(30).fill(record) }).pairs[0]?.A).toBe("");
+});
 it("ignores human ties only and passes at exactly 80 percent", () => {
   expect(agreement(["A", "A", "B", "B", "A", "tie"], ["A", "A", "B", "B", "tie", "A"])).toEqual({
     matched: 4,

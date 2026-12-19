@@ -101,10 +101,10 @@ function evidence(seed: number, context: { model: ModelInfo; provider: TextProvi
   async function answer(session: Awaited<ReturnType<typeof restore>>, index: number) {
     const { transcript, model, version } = session;
     const probe = transcript.probes[index]!;
-    const text = await probeReply(session, probe);
+    const saved = await probeReply(session, probe);
     const expected = probe.expected;
-    const correct = expected ? matches(text, typeof expected === "string" ? [expected] : expected) : undefined;
-    const reply = { story: transcript.name, index, model: model.id, version, text, kind: probe.kind, correct };
+    const correct = expected ? matches(saved.text, typeof expected === "string" ? [expected] : expected) : undefined;
+    const reply = { story: transcript.name, index, model: model.id, version, ...saved, kind: probe.kind, correct };
     replies.push(reply);
     return reply;
   }

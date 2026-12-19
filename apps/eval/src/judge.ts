@@ -20,8 +20,8 @@ const Pair = object({
   earlierEvents: array(string({ min: 1, max: 4000 }), { max: 600 }),
   history: array(Message, { min: 1, max: HISTORY }),
   message: Text,
-  A: Text,
-  B: Text,
+  A: string({ max: 100000 }),
+  B: string({ max: 100000 }),
 });
 export type Pair = Infer<typeof Pair>;
 const SAMPLE = 30;

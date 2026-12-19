@@ -146,27 +146,27 @@ export async function buildMemory(session: Session, file: string): Promise<Memor
   return versions;
 }
 
-export async function probeReply(session: Session & { memory: MemoryVersion[] }, probe: Probe): Promise<string> {
+export async function probeReply(session: Session & { memory: MemoryVersion[] }, probe: Probe) {
   const { engine, storage, last } = await openStory(session, probe.point);
   const snapshot = session.memory.filter((v) => v.afterMessageId <= last);
   if (snapshot.length) {
     await storage.memory.add(snapshot);
   }
-  let reply: string | undefined;
+  let reply: Message | undefined;
   try {
     for await (const event of engine.send(STORY, probe.message)) {
       if (event.type === "failed") {
         throw event.error;
       }
       if (event.type === "done") {
-        reply = event.message?.text;
+        reply = event.message;
       }
     }
   } finally {
     await engine.whenIdle(STORY);
   }
-  if (!reply?.trim()) {
+  if (!reply || (!reply.text.trim() && !reply.isFiltered && !reply.isStopped)) {
     throw new EvalError("The probe returned no reply.");
   }
-  return reply;
+  return { text: reply.text, isFiltered: reply.isFiltered === true, isStopped: reply.isStopped === true };
 }

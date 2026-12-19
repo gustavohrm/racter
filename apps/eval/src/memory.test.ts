@@ -99,7 +99,11 @@ it("restores the early snapshot from disk without future facts, messages or anot
   const memory = await readCache(file, transcript);
   expect(memory).toBeDefined();
   const run = { ...session, memory: memory! };
-  expect(await probeReply(run, transcript.probes[0]!)).toBe("First probe reply");
+  expect(await probeReply(run, transcript.probes[0]!)).toEqual({
+    text: "First probe reply",
+    isFiltered: false,
+    isStopped: false,
+  });
   await probeReply(run, transcript.probes[0]!);
   await probeReply(run, transcript.probes[1]!);
   expect(prompts[0]).toContain("Kestrel");

@@ -102,8 +102,8 @@ export function parseConfig(input: unknown): RunConfig {
 
 export type Transcript = Awaited<ReturnType<typeof loadTranscript>>;
 export async function loadCorpus(root: string, names: string[]): Promise<Transcript[]> {
-  if (names.length < 3 || names.length > 5) {
-    throw new EvalError("Choose three to five transcripts for the evaluation.");
+  if (names.length < 1 || names.length > 5) {
+    throw new EvalError("Choose one to five transcripts for the evaluation.");
   }
   const transcripts = await Promise.all(names.map((name) => loadTranscript(root, name)));
   if (transcripts.some((t) => t.messages.length < 300)) {

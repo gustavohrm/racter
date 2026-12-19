@@ -39,7 +39,7 @@ For example, a manifest and two probes might read as follows.
 ]
 ```
 
-Set `approved` to `true` by hand only after reviewing the story and its probes. A run requires three to five approved transcripts of 300 to 600 messages each.
+Set `approved` to `true` by hand only after reviewing the story and its probes. A run accepts one to five approved transcripts of 300 to 600 messages each. The [roadmap](../../docs/roadmap.md) allows a first run on one or two stories to settle only whether full beats baseline. Use three to five for the broader evaluation.
 
 ## Calibrate the judge
 
@@ -83,6 +83,6 @@ Run `pnpm eval clean` to remove all generated memory snapshots, including stale 
 
 Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. A budget stop leaves a partial report.
 
-Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates with 95% Wilson intervals. A difference counts only when the interval excludes 50%. Ablations run against the same full replies only if full beats baseline over the complete pooled panel.
+Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates by story, model and probe kind with 95% Wilson intervals. A difference counts only when the interval excludes 50%. Ablations run against the same full replies only if full beats baseline over the complete pooled panel. The judge sees filtered and stopped replies exactly as saved, even if empty. The report counts each outcome by version and model.
 
 Node strips TypeScript directly. [The launcher](start.ts) supplies missing TypeScript extensions and JSON import attributes only for the app's relative imports. The host uses Node-safe subpaths so loading the CLI does not load React or the app's test suites.
