@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, and the desktop host.
 ---
 
@@ -28,7 +28,15 @@ Dependencies point one way: a host depends on `@racter/app`, and the app never i
 
 ## Contracts
 
-The app defines no contracts yet. The provider and storage contracts are designed with the first story feature, now that how characters work, remember, and interact is designed in [Stories](specs/stories.md) and [Simulation](specs/simulation.md). [Providers](specs/providers.md#contract) and [Stories](specs/stories.md#contract) hold the rules each one starts from.
+The app defines three contracts, each with the first feature that uses it:
+
+| Contract   | Where                  | Rules                                    | Implemented by                                                                                       |
+| ---------- | ---------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Provider   | `src/ai/types.ts`      | [Providers](specs/providers.md#contract) | OpenRouter, and a scripted provider with no network for tests and the evaluation's own tests.        |
+| Storage    | `src/storage/types.ts` | [Stories](specs/stories.md#contract)     | `@codenhub/store`, on its IndexedDB driver in the browser and its memory driver in tests and Node.   |
+| Embeddings | `src/memory/types.ts`  | [Embeddings](#embeddings), below         | The embedding model, in a Web Worker in the browser and in-process in Node, and a fake one in tests. |
+
+The app implements all three itself, and a host chooses and configures an implementation, such as which storage driver or where the model's files are, and passes it in. A host implements a contract only for what the app cannot reach from every host, as [Boundaries](#boundaries) requires.
 
 Each contract lives in `packages/app/src/<area>/types.ts`, with a conformance suite next to it that turns its rules into tests, and a reference implementation that proves the suite passes for something that follows it, such as a scripted provider with no network. A new implementation's test file calls the suite with a harness that builds it. A rule added to a contract is added to its suite in the same change, so every implementation is held to it at once.
 
@@ -39,6 +47,8 @@ Providers are reached through the [AI SDK](https://ai-sdk.dev) (`ai`, major vers
 Why the AI SDK: streaming, tool calls, and structured output are the three things the [reply pipeline](specs/simulation.md#a-reply) needs (a model asking for a memory is a tool call, an appraisal or a reflection is structured output), and the SDK gives all three across every provider Racter supports, in the browser, with one API.
 
 Why behind a contract: the SDK breaks its API between majors, as it did from 4 to 5. Keeping it inside `src/ai/` means a major upgrade touches those files and nothing else, and the conformance suite says when the upgrade is done.
+
+The AI SDK and OpenRouter's provider both need `zod` at run time. It stays inside `src/ai/` with them: the app's own schemas are written with `@codenhub/validation`, which hands the SDK a JSON Schema directly, so a second schema library never spreads past the files that need it.
 
 Models are always passed as provider instances, such as `openrouter("…")`, never as a bare model id string, which the SDK resolves through Vercel's AI Gateway. The gateway is a proxy holding a Vercel key, the design [Hosting](#hosting) rules out. `ai` depends on `@ai-sdk/gateway` regardless; nothing in Racter configures it, and the content security policy does not allow its origin.
 
@@ -79,9 +89,23 @@ The browser can clear any of it: clearing site data, a private window, or storag
 
 [Simulation](specs/simulation.md#recall) searches a story's memory by meaning, with embeddings computed in the browser by a small embedding model, so a search costs nothing, needs no second key, and sends no story text anywhere. Only `packages/app/src/memory/` touches the model; everything else asks it for vectors through a contract, like the provider's.
 
-The model's files are served from Racter's own origin, as part of the build, and the browser keeps them after the first download. That keeps the content security policy's `connect-src` to the providers, and keeps a third-party model host out of what the page trusts. Running the model needs WebAssembly, which the policy allows with `'wasm-unsafe-eval'` in `script-src`: it permits compiling WebAssembly, not JavaScript's `eval`. Which model and which runtime are chosen with the [evaluation](specs/simulation.md#evaluation), within Cloudflare's limit of 25 MiB per served file.
+The model's files are served from Racter's own origin, as part of the build, and the browser keeps them after the first download. That keeps the content security policy's `connect-src` to the providers, and keeps a third-party model host out of what the page trusts. Running the model needs WebAssembly, which the policy allows with `'wasm-unsafe-eval'` in `script-src`: it permits compiling WebAssembly, not JavaScript's `eval`. Every served file stays within Cloudflare's limit of 25 MiB.
 
-Rejected: an embedding API through a provider, as [Simulation](specs/simulation.md#recall) records. Rejected: loading the model from Hugging Face's servers, which is the libraries' default: one more origin the page trusts, and one more party that sees each visitor.
+The model is `all-MiniLM-L6-v2`, quantized to 8 bits, about 23 MB, run with [Transformers.js](https://huggingface.co/docs/transformers.js) (`@huggingface/transformers`) on ONNX Runtime's plain WebAssembly build, about 14 MB. Transformers.js runs the same model in a browser and in Node, which the evaluation needs, as [Evaluation](specs/evaluation.md#where-it-lives) records. In the browser it runs in a Web Worker, so computing vectors never holds up typing or scrolling. Its defaults load the runtime from jsDelivr and the model from Hugging Face; Racter sets both paths to its own origin, and turns remote models off.
+
+The runtime's files come from the `onnxruntime-web` package Transformers.js installs. The model's files are downloaded from Hugging Face when the app is built, at a pinned revision, and each is checked against a SHA-256 hash committed with the code: a file that does not match fails the build, so a changed upload on Hugging Face cannot reach users unnoticed. They are kept in a git-ignored cache, so a build downloads them once, and the evaluation reads the same files. Rejected: committing them to git, which every clone of the repository would download for good, whatever replaces the model later.
+
+The embeddings contract's suite tests these rules for every implementation:
+
+- Embedding a list of texts returns one vector per text, in the same order, each with the model's dimension and a length of 1, so comparing two vectors is a dot product.
+- The same text gives the same vector, within rounding.
+- An empty list returns an empty list without loading the model.
+- The implementation names its model, and a vector stored with a story records that name.
+- Aborting the request's signal rejects it, and a failure to load the model rejects every request with an error that says the model could not be loaded, never a vector of zeros.
+
+The model is trained on English. A story in another language still finds names and exact words through the search by words [Recall](specs/simulation.md#recall) runs beside it, but its search by meaning is weaker, which the [evaluation](specs/simulation.md#open-questions) is to measure. The contract keeps the model replaceable: a vector records which model computed it, and a change of model computes a story's vectors again the next time it opens.
+
+Rejected: an embedding API through a provider, as [Simulation](specs/simulation.md#recall) records. Rejected: loading the model from Hugging Face's servers, which is the libraries' default: one more origin the page trusts, and one more party that sees each visitor. Rejected for now: `multilingual-e5-small`, which covers other languages but is about 118 MB, five times the download, and over the per-file limit unless split. Rejected: ONNX Runtime's default build, at 27 MB over the per-file limit, and its WebGPU build, which is larger still and buys speed a sentence-sized model does not need. Rejected: static embeddings such as Model2Vec, smaller and instant, but noticeably worse at finding by meaning, which is the reason to embed at all.
 
 ## Errors
 
@@ -100,6 +124,10 @@ Rejected: keeping the current screen in component state, which loses it on every
 The app's stylesheet, `@racter/app/style.css`, imports `@codenhub/styles/tw`, which brings Tailwind CSS v4 with CodenHub's tokens, reset, layout helpers, and component classes. The stylesheet MUST NOT also import `tailwindcss`, which would emit Tailwind's base styles twice. It declares its own folder with `@source`, because a host reaches the package through `node_modules`, where Tailwind does not scan on its own.
 
 Components use the `@codenhub/styles` component classes (`.btn`, `.card`, `.ipt`, and the rest) wherever one fits, and Tailwind utilities for layout. Further CodenHub packages arrive with the first feature that needs them: `@codenhub/theme` for light and dark, `@codenhub/toaster` for toasts and confirmations, `@codenhub/icons` for icons, and `@codenhub/i18n` for interface text.
+
+- Icons come through `@codenhub/icons/tw`, so Tailwind emits only the icons the app names; the plain stylesheet would ship every Phosphor icon, over a megabyte.
+- The theme's pre-paint script, which sets light or dark before the first paint, is served as a file from Racter's own origin, not inlined, so `script-src` stays `'self'` with no hash or nonce to keep in step.
+- Messages are rendered from Markdown by `react-markdown`, which builds React elements and never sets HTML; raw HTML in a message is dropped, as [Security](guidelines/security.md#foreign-script) requires. Rejected: a renderer of our own, which is a parser for text a model writes, the input most worth getting right, written by hand.
 
 ### Interface languages
 

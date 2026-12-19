@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -31,6 +31,10 @@ A provider has one key. Settings shows whether one is saved, never the key itsel
 There are two ways in:
 
 - **Connect OpenRouter**, the main one. It goes to openrouter.ai, where the user signs in and approves, and comes back with a key, which is saved. It is OpenRouter's browser sign-in flow (OAuth with PKCE): no secret is kept in the page, and the user never has to find, copy, or paste a key. The way there is a link, not a form, so the content security policy's `form-action` stays `'self'`.
+  - Before leaving, Racter makes a random verifier with `crypto.getRandomValues` and keeps it in `sessionStorage`, which only this tab can read and which the browser drops when the tab closes. The link carries only the verifier's SHA-256 digest (`S256`).
+  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and goes to Settings, which says whether the key was saved.
+  - A return without a code, or with a code but no verifier in this tab, such as a link opened in another tab, saves nothing and says to connect again.
+  - Connecting replaces a saved key only once the new one has been received.
 - **Paste a key**, for users who already have one. Before it is saved, Racter checks it with OpenRouter (`TextProvider.checkKey`), which costs nothing:
   - A key OpenRouter accepts is saved.
   - A key OpenRouter refuses is not saved, and the form says it was refused.
@@ -46,6 +50,7 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
 - The model list comes from the provider (`TextProvider.listModels`) when the model picker opens, and can be searched. Racter keeps no model list of its own, because it would be wrong by next Tuesday.
 - Each model shows its price as the provider lists it, per million tokens of input and of output. Racter shows those prices and never estimates what a reply or a story costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Details such as the context window show once a model is picked. Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare.
 - Each story has its own model. A new story starts with the one the last story was created or switched to, and the user can switch it at any time: the next reply comes from the new model, and the story so far goes along unchanged. The first story asks the user to pick one.
+- Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The picker does not filter on them: every listed model can play.
 - Every request uses the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
 
 ## Replies
@@ -74,7 +79,7 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 
 The provider contract, designed with the first story feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
 
-- `listModels` returns each model id once, each with a non-empty name and its listed prices.
+- `listModels` returns each model id once, each with a non-empty name, its listed prices, its context window, and what it supports.
 - `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
