@@ -48,7 +48,7 @@ describe("the screens", () => {
     ["/stories/s1", "Story"],
     ["/characters", "Characters"],
     ["/characters/new", "New character"],
-    ["/characters/c1", "Character"],
+    ["/characters/c1", "Character not found"],
     ["/personas", "Personas"],
     ["/settings", "Settings"],
     ["/connect/openrouter", "Connecting to OpenRouter"],

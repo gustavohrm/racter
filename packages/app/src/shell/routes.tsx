@@ -1,5 +1,6 @@
 import { Route, Routes, useLocation } from "react-router";
 
+import { CharacterPage, CharactersPage } from "../characters";
 import { ScreenErrorBoundary } from "../errors";
 import { useT } from "../i18n";
 import { PersonasPage } from "../personas";
@@ -17,9 +18,9 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<PlaceholderPage title={t("pages.home.title")} />} />
         <Route path="/stories/:storyId" element={<PlaceholderPage title={t("pages.story.title")} />} />
-        <Route path="/characters" element={<PlaceholderPage title={t("pages.characters.title")} />} />
-        <Route path="/characters/new" element={<PlaceholderPage title={t("pages.newCharacter.title")} />} />
-        <Route path="/characters/:characterId" element={<PlaceholderPage title={t("pages.character.title")} />} />
+        <Route path="/characters" element={<CharactersPage />} />
+        <Route path="/characters/new" element={<CharacterPage />} />
+        <Route path="/characters/:characterId" element={<CharacterPage />} />
         <Route path="/personas" element={<PersonasPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/connect/openrouter" element={<ConnectPage />} />
