@@ -14,6 +14,7 @@
     "lint:fix": "oxlint --fix",
     "prepare": "git config core.hooksPath .githooks || echo Skipped git hook setup",
     "test": "vitest run",
+    "test:browser": "pnpm -r --if-present run test:browser",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
