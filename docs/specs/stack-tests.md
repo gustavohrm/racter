@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-03
+last_updated: 2026-12-19
 scope: How the test categories run with Vitest and Playwright: file names, configuration, scripts, coverage reports, and commands.
 ---
 
@@ -15,6 +15,8 @@ The [testing specification](tests.md) defines the categories, where they live, a
 | Unit        | [Vitest](https://vitest.dev/)         | `src/<file>.test.ts` or `.tsx`, next to `src/<file>.ts` | `pnpm test`         |
 | Integration | Vitest                                | `<package>/tests/integration/`                          | `pnpm test`         |
 | Browser     | [Playwright](https://playwright.dev/) | `<package>/tests/e2e/` or `<package>/tests/browser/`    | `pnpm test:browser` |
+
+Where a suite exercises one module's code in a real browser and not a user's journey, it runs under Vitest's browser mode with Playwright as its provider (`@vitest/browser-playwright`), in `<package>/tests/browser/`, with a `vitest.browser.config.ts` apart from the unit configuration. A journey through the built app runs under Playwright's own runner, in `<package>/tests/e2e/`. Both are browser suites for every rule below. Vitest's browser mode owns its retries, so the retry rule applies in its `retry` option.
 
 ## Configuration
 
