@@ -4,7 +4,7 @@ import { array, object, oneOf, string, toJsonSchema, type Infer } from "@codenhu
 import type { ModelInfo, TextProvider } from "@racter/app/ai/types";
 import { CharacterSchema } from "@racter/app/stories/schema";
 
-import { Message, Model } from "./data.ts";
+import { Message, Model, Name, Kind, Seed, type Probe, type Transcript } from "./data.ts";
 import { checked, EvalError, hash, missing, readJson, save } from "./files.ts";
 
 const PROMPT =
@@ -14,9 +14,10 @@ export type Choice = Infer<typeof Choice>;
 const Verdict = object({ choice: Choice, reason: string({ min: 1, max: 2000 }) });
 const PROMPT_HASH = hash([PROMPT, toJsonSchema(Verdict)]);
 const Text = string({ min: 1, max: 100000 });
-export const HISTORY = 12;
+const HISTORY = 12;
 const Pair = object({
   character: CharacterSchema,
+  earlierEvents: array(string({ min: 1, max: 4000 }), { max: 600 }),
   history: array(Message, { min: 1, max: HISTORY }),
   message: Text,
   A: Text,
@@ -26,6 +27,57 @@ export type Pair = Infer<typeof Pair>;
 const SAMPLE = 30;
 export const Pairs = array(Pair, { min: SAMPLE, max: 100000 });
 
+export function contextFor(transcript: Transcript, probe: Probe) {
+  return {
+    character: transcript.character,
+    earlierEvents: transcript.manifest.items
+      .filter((item) => item.point <= probe.point)
+      .sort((a, b) => a.point - b.point)
+      .map((item) => item.text),
+    history: transcript.messages.slice(Math.max(0, probe.point - HISTORY), probe.point),
+    message: probe.message,
+  };
+}
+
+export function serializePair({ character, earlierEvents, history, message, A, B }: Pair): string {
+  return JSON.stringify({ character, "Earlier events in the story": earlierEvents, history, message, A, B }, null, 2);
+}
+
+// This host runs source directly. Changes to how it selects or renders context require a new pass.
+const INPUT_HASH = hash([HISTORY, toJsonSchema(Pair), contextFor.toString(), serializePair.toString()]);
+
+const RunPairs = object({
+  seed: Seed,
+  pairs: array(object({ story: Name, model: Model, kind: Kind, pair: Pair }), { min: SAMPLE, max: 100000 }),
+});
+export type RunPair = Infer<typeof RunPairs>["pairs"][number];
+
+export function sampleRun(input: unknown) {
+  const { seed, pairs } = checked(RunPairs, input, "run pairs (at least 30 pairs with story, model and kind)");
+  const groups = new Map<string, Pair[]>();
+  const shuffled = pairs
+    .map((entry, index) => ({ entry, rank: hash([seed, index]) }))
+    .sort((a, b) => a.rank.localeCompare(b.rank));
+  for (const { entry } of shuffled) {
+    const key = JSON.stringify([entry.story, entry.model, entry.kind]);
+    const group = groups.get(key) ?? [];
+    group.push(entry.pair);
+    groups.set(key, group);
+  }
+  const sample: Pair[] = [];
+  for (let round = 0; sample.length < SAMPLE; round++) {
+    for (const group of groups.values()) {
+      const pair = group[round];
+      if (pair) {
+        sample.push(pair);
+      }
+      if (sample.length === SAMPLE) {
+        break;
+      }
+    }
+  }
+  return { seed, pairs: sample };
+}
 export function orderPair(seed: number, index: number): boolean {
   // A counter-based coin flip makes each position independent of cache hits.
   return parseInt(hash([seed, index]).slice(0, 8), 16) < 0x80000000;
@@ -37,7 +89,7 @@ export function judge(context: { provider: TextProvider; model: ModelInfo }, pai
     name: "judgment",
     schema: Verdict,
     instructions: PROMPT,
-    messages: [{ role: "user", content: JSON.stringify(pair) }],
+    messages: [{ role: "user", content: serializePair(pair) }],
   });
 }
 
@@ -57,6 +109,7 @@ export function agreement(human: Choice[], answers: Choice[]) {
 
 const Calibration = object({
   model: Model,
+  inputHash: string({ min: 64, max: 64 }),
   prompt: string({ min: 1, max: 64 }),
   human: array(Choice, { min: SAMPLE, max: SAMPLE }),
   answers: array(Verdict, { min: SAMPLE, max: SAMPLE }),
@@ -79,6 +132,7 @@ export async function requireCalibration(root: string, model: string, prompt = P
     const record = result.value;
     if (
       record.model === model &&
+      record.inputHash === INPUT_HASH &&
       record.prompt === prompt &&
       agreement(
         record.human,
@@ -96,6 +150,7 @@ interface CalibrationOptions {
   model: ModelInfo;
   provider: TextProvider;
   pairs: Pair[];
+  seed?: number;
   ask: (pair: Pair) => Promise<Choice>;
 }
 export async function calibrate(options: CalibrationOptions) {
@@ -117,6 +172,14 @@ export async function calibrate(options: CalibrationOptions) {
     human,
     answers.map((v) => v.choice),
   );
-  await save(calibrationFile(root, model.id), { model: model.id, prompt: PROMPT_HASH, human, answers, ...result });
+  await save(calibrationFile(root, model.id), {
+    model: model.id,
+    prompt: PROMPT_HASH,
+    inputHash: INPUT_HASH,
+    seed: options.seed,
+    human,
+    answers,
+    ...result,
+  });
   return result;
 }

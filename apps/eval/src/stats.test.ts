@@ -21,3 +21,17 @@ it("matches any alternate in a sentence, ignoring case", () => {
   expect(matches("Her name was Nell.", ["Eleanor", "nell"])).toBe(true);
   expect(matches("I forget.", ["Nell"])).toBe(false);
 });
+it.each([
+  ["Kestrels", "Kestrel", false],
+  ["ÉNELL", "nell", false],
+  ["Nell_2", "Nell", false],
+  ["猫咪", "猫", false],
+  ["猫。", "猫", true],
+  ["ΑΘΉΝΑ!", "Αθήνα", true],
+  ["She said C++.", "C++", true],
+  ["red foxes", "red fox", false],
+  ["E\u0301clair", "éclair", true],
+  ["It wasn't Kestrel.", "Kestrel", true],
+] as const)("checks a complete Unicode answer in %s", (text, answer, expected) => {
+  expect(matches(text, [answer])).toBe(expected);
+});

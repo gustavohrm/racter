@@ -18,7 +18,9 @@ import { CharacterSchema, PersonaSchema, MESSAGE_AUTHORS } from "@racter/app/sto
 
 import { checked, EvalError, hash, readJson } from "./files.ts";
 
-const Name = string({ max: 80 }, pattern(/^[a-z0-9][a-z0-9-]*$/));
+export const Name = string({ max: 80 }, pattern(/^[a-z0-9][a-z0-9-]*$/));
+export const Seed = number({ int: true, min: 0, max: 0xffffffff });
+export const Kind = oneOf(["recall", "relevance", "intentions", "mood-inertia", "pressure", "voice", "scene"]);
 export const RunName = string({ max: 100 }, pattern(/^\d{4}-\d\d-\d\d-[a-z0-9-]+-[a-f0-9]{8}$/));
 export const Model = string({ max: 200 }, pattern(/^[\w.-]+\/[\w.:~-]+$/));
 const Text = string({ trim: true, min: 1, max: 100000 });
@@ -34,7 +36,7 @@ const Manifest = object({ approved: boolean(), items: Items });
 const Probe = object({
   point: Point,
   message: Text,
-  kind: oneOf(["recall", "relevance", "intentions", "mood-inertia", "pressure", "voice", "scene"]),
+  kind: Kind,
   expected: optional(union([Text, array(Text, { min: 1, max: 100 })])),
 });
 export type Probe = Infer<typeof Probe>;
@@ -75,7 +77,7 @@ const Config = object({
   judge: Model,
   transcripts: array(Name, { min: 1, max: 5 }),
   budget: number({ min: Number.MIN_VALUE, max: Number.MAX_SAFE_INTEGER }),
-  seed: optional(number({ int: true, min: 0, max: 0xffffffff })),
+  seed: optional(Seed),
 });
 export type RunConfig = Infer<typeof Config>;
 export function parseConfig(input: unknown): RunConfig {

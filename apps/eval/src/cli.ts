@@ -8,7 +8,7 @@ import { createTransformersEmbedder } from "@racter/app/memory/transformers";
 import { Model, RunName, parseConfig, loadCorpus } from "./data.ts";
 import { draft } from "./draft.ts";
 import { checked, EvalError, missing, readJson, safe } from "./files.ts";
-import { calibrate, Pairs, type Choice, type Pair } from "./judge.ts";
+import { calibrate, Pairs, sampleRun, serializePair, type Choice, type Pair } from "./judge.ts";
 import { findModel, run } from "./run.ts";
 import { trackSpend, describeSpending } from "./spend.ts";
 
@@ -53,7 +53,12 @@ function argumentsFor(args: string[]) {
       values.run === undefined
         ? required(values.pairs, "pairs")
         : resolve(ROOT, ".out", checked(RunName, values.run, "run name"), "pairs.json");
-    return { command, model: checked(Model, required(values.judge, "judge"), "judge"), pairs } as const;
+    return {
+      command,
+      model: checked(Model, required(values.judge, "judge"), "judge"),
+      pairs,
+      fromRun: values.run !== undefined,
+    } as const;
   }
   if (command === "draft") {
     const { values } = parseArgs({ args: rest, options: { model: value, plan: value } });
@@ -84,7 +89,7 @@ async function execute(args: string[]) {
     return (await terminal.question(text)).trim().toLowerCase();
   }
   async function ask(pair: Pair): Promise<Choice> {
-    print(JSON.stringify(pair, null, 2));
+    print(serializePair(pair));
     for (;;) {
       // Wait for a valid choice before showing the next pair.
       // oxlint-disable-next-line no-await-in-loop
@@ -129,9 +134,10 @@ async function execute(args: string[]) {
         print("Draft saved. Review the manifest, write probes and approve the transcript before running.");
         return;
       }
-      const pairs = checked(Pairs, await readJson(input.pairs), "pairs file (at least 30 pairs)");
+      const raw = await readJson(input.pairs);
+      const sample = input.fromRun ? sampleRun(raw) : { pairs: checked(Pairs, raw, "pairs file (at least 30 pairs)") };
       const model = findModel(await provider.listModels(), input.model);
-      const result = await calibrate({ root: ROOT, provider, model, pairs, ask });
+      const result = await calibrate({ root: ROOT, provider, model, ...sample, ask });
       print(
         `Agreement ${result.matched}/${result.total} excluding human ties. Calibration ${result.passed ? "passed" : "failed"}.`,
       );

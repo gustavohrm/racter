@@ -10,7 +10,7 @@ import { planSummaryRetirement, selectRecentMessages } from "@racter/app/simulat
 
 import type { Transcript } from "./data.ts";
 import { EvalError } from "./files.ts";
-import { HISTORY } from "./judge.ts";
+import { contextFor, serializePair } from "./judge.ts";
 import { messagesFor, type Session } from "./memory.ts";
 
 export function price(model: ModelInfo, chars: { input: number; output: number }): number {
@@ -147,8 +147,7 @@ export function estimateJudgments(model: ModelInfo, transcript: Transcript): num
   return transcript.probes
     .filter((p) => !p.expected)
     .reduce((sum, probe) => {
-      const history = transcript.messages.slice(Math.max(0, probe.point - HISTORY), probe.point);
-      const input = JSON.stringify([transcript.character, history, probe.message]).length + 2 * ANSWER + VERDICT;
+      const input = serializePair({ ...contextFor(transcript, probe), A: "", B: "" }).length + 2 * ANSWER + VERDICT;
       return sum + price(model, { input, output: VERDICT });
     }, 0);
 }

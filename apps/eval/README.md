@@ -21,7 +21,7 @@ Review the five files in `apps/eval/transcripts/<name>/`. All message numbers st
 - `character.json` and `persona.json` hold one record each, following the [app schemas](../../packages/app/src/stories/schema.ts). Use IDs without colons. The character's scenario sets the scene.
 - `messages.json` is an ordered array of objects like `{"author":"user","text":"Who owns the ferry?"}`. Authors are `user` and `character`. Include any opening line in the history. Text is nonblank and at most 100,000 characters.
 - `manifest.json` lists one to 600 planted items. Check each against the actual line. Kinds are `fact`, `promise`, `mood-turn`, `scene-change` and `old-event`. Item descriptions hold up to 4,000 characters.
-- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single string or any of up to 100 alternatives matches as a case-insensitive substring. Leave it out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure` and `voice`.
+- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single answer or any of up to 100 alternatives matches a whole word or phrase, ignoring case and using Unicode word boundaries. “Kestrels” fails for “Kestrel”. Negation is ignored, so “it wasn't Kestrel” still passes. Leave `expected` out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure` and `voice`.
 
 For example, a manifest and two probes might read as follows.
 
@@ -43,16 +43,20 @@ Set `approved` to `true` by hand only after reviewing the story and its probes. 
 
 ## Calibrate the judge
 
-For the first calibration, prepare a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `history` (one to twelve messages in transcript format), `message` (the new user line), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order. For later calibrations, use `pnpm eval calibrate --judge judge-vendor/model --run SLUG` where `SLUG` is a previous report's full filename without `.md`. This reads the blind pairs saved alongside its raw replies.
+For the first calibration, prepare a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `earlierEvents` (all manifest descriptions through this point in story order, or an empty array), `history` (one to twelve messages in transcript format), `message` (the new user line), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order. For later calibrations, use `pnpm eval calibrate --judge judge-vendor/model --run SLUG` where `SLUG` is a previous report's full filename without `.md`. This uses the recorded run seed to sample 30 pairs round-robin across groups of story, model and probe kind. Only the sampler sees those labels.
 
-Choose A, B or tie for each of the first 30 pairs. Only then does the judge see those same pairs. Human ties drop out. A judge tie against a human preference counts as a disagreement. At least one human preference and 80% agreement are required. The latest result, choices, judge ID and prompt hash stay in `.out/calibration/`. A different model or changed judge instruction or answer schema needs a new pass.
+Choose A, B or tie for each sampled pair (the first 30 for `--pairs`). Only then does the judge see those same pairs. Human ties drop out. A judge tie against a human preference counts as a disagreement. At least one human preference and 80% agreement are required. The latest result, choices, judge ID, sampling seed for `--run` and prompt and input hashes stay in `.out/calibration/`. A different model, instruction, history window, input format, serialization or answer schema needs a new pass.
 
 ## Run configuration
 
 ```json
 {
   "versions": ["full", "baseline", "without-check"],
-  "values": { "full": { "minRecentMessages": 16 }, "without-check": { "minRecentMessages": 16 } },
+  "values": {
+    "baseline": { "minRecentMessages": 16 },
+    "full": { "minRecentMessages": 16 },
+    "without-check": { "minRecentMessages": 16 }
+  },
   "panel": ["vendor-a/cheap", "vendor-b/mid", "vendor-c/strong"],
   "judge": "judge-vendor/model",
   "transcripts": ["harbour", "orchard", "observatory"],
@@ -73,7 +77,7 @@ A run stops when either figure reaches the budget. The estimate counts instructi
 
 ## Reading the result
 
-The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, model ID and simulation source hash. Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
+The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, model ID and simulation source hash. Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
 
 Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. A budget stop leaves a partial report.
 

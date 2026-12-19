@@ -20,6 +20,10 @@ export function exactWin(first: boolean, second: boolean): number {
   return first === second ? 0.5 : Number(first);
 }
 export function matches(text: string, answers: readonly string[]): boolean {
-  const lower = text.toLowerCase();
-  return answers.some((answer) => lower.includes(answer.toLowerCase()));
+  const normalized = text.normalize();
+  const word = String.raw`[\p{L}\p{M}\p{N}\p{Pc}]`;
+  return answers.some((answer) => {
+    const literal = answer.normalize().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    return new RegExp(`(?<!${word})${literal}(?!${word})`, "iu").test(normalized);
+  });
 }

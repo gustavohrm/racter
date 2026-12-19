@@ -38,7 +38,14 @@ export const files = {
     { kind: "voice", point: 4, message: "What now?" },
   ],
 };
-export const pair = { character: plan.character, history: messages, message: "What now?", A: "Row!", B: "We wait." };
+export const pair = {
+  character: plan.character,
+  earlierEvents: ["The ferry is called Kestrel."],
+  history: messages,
+  message: "What now?",
+  A: "Row!",
+  B: "We wait.",
+};
 export const reflection = {
   scene: { place: "harbour", present: [], time: "dawn", situation: "fog" },
   episodes: [],

@@ -8,7 +8,7 @@ import { PIPELINE_VERSIONS, type StoryEngineOptions } from "@racter/app/simulati
 import { estimateJudgments, estimatePlay, meter, price } from "./cost.ts";
 import type { RunConfig, Transcript, Version } from "./data.ts";
 import { EvalError, save } from "./files.ts";
-import { HISTORY, judge, orderPair, requireCalibration, type Pair } from "./judge.ts";
+import { contextFor, judge, orderPair, requireCalibration, type RunPair } from "./judge.ts";
 import { buildMemory, cacheFile, probeReply, readCache, simulationHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison } from "./report.ts";
 import type { SpendTracker } from "./spend.ts";
@@ -94,7 +94,7 @@ async function restore(play: Play) {
 function evidence(seed: number, context: { model: ModelInfo; provider: TextProvider }) {
   const replies: Reply[] = [];
   const comparisons: Comparison[] = [];
-  const pairs: Pair[] = [];
+  const pairs: RunPair[] = [];
   const judgments: { swapped: boolean; answer: Awaited<ReturnType<typeof judge>> }[] = [];
   const completed: string[] = [];
   async function answer(session: Awaited<ReturnType<typeof restore>>, index: number) {
@@ -116,13 +116,11 @@ function evidence(seed: number, context: { model: ModelInfo; provider: TextProvi
     } else {
       const swapped = orderPair(seed, pairs.length);
       const pair = {
-        character: transcript.character,
-        history: transcript.messages.slice(Math.max(0, probe.point - HISTORY), probe.point),
-        message: probe.message,
+        ...contextFor(transcript, probe),
         A: swapped ? other.text : full.text,
         B: swapped ? full.text : other.text,
       };
-      pairs.push(pair);
+      pairs.push({ story, model, kind, pair });
       const answer = await judge(context, pair);
       judgments.push({ swapped, answer });
       point = answer.choice === "tie" ? 0.5 : Number((answer.choice === "A") !== swapped);
@@ -197,7 +195,7 @@ export async function run(options: RunOptions) {
     spending = await spend.finish();
     await Promise.all([
       save(join(raw, "replies.json"), data.replies),
-      save(join(raw, "pairs.json"), data.pairs),
+      save(join(raw, "pairs.json"), { seed, pairs: data.pairs }),
       save(join(raw, "judgments.json"), data.judgments),
       save(join(raw, "comparisons.json"), data.comparisons),
     ]);
