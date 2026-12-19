@@ -358,8 +358,8 @@ describe("Reflect", () => {
     ]);
   });
 
-  it("moves the relationship at most one step, however much the reflection proposes", async () => {
-    const playground = await createPlayground();
+  it("moves the relationship at most one step, however much the reflection proposes without an appraisal", async () => {
+    const playground = await createPlayground({ options: PIPELINE_VERSIONS["without-appraise"] });
     playground.provider.answer(
       "reflection",
       reflection({ relationshipChange: { trust: -3, affection: 2, tension: 0 }, mood: "Hurt" }),

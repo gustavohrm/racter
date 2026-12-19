@@ -11,7 +11,7 @@ import {
   RECALLED_SOURCE_CHARACTERS,
   type SimulationValues,
 } from "./constants";
-import { createInitialEmotions, type Emotions } from "./emotions";
+import { boundChange, createInitialEmotions, type Emotions } from "./emotions";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
 import {
   composePrompt,
@@ -309,6 +309,14 @@ export async function* runPipeline(
           // oxlint-disable-next-line no-await-in-loop
           appraisal = await appraise({ appraisal, note: verdict.note });
         }
+      }
+      if (steps.boundedEmotions) {
+        // Speak writes to the change that will apply, and Reflect applies this same change from the thoughts, so
+        // what the character says and what memory keeps never disagree.
+        appraisal = {
+          ...appraisal,
+          relationshipChange: boundChange(appraisal.relationshipChange, values.maxRelationshipChange),
+        };
       }
     }
     speakNotes = { ...recallNotes, appraisal };

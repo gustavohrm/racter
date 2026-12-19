@@ -23,6 +23,7 @@ import {
 import type { StoryCast } from "./prompts";
 import { usableEmbedding } from "./recall";
 import { embedVersions, toStoredEmbedding, workOutReflection } from "./reflect";
+import { memoryAtReply, planReflectionWrites } from "./reflection-writes";
 import { listReplies, listUnreflectedReplies } from "./replies";
 
 /** A failure a story operation reports; none carries story text. */
@@ -359,10 +360,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     try {
       const cast = await loadCast(storyId);
       const model = await resolveModel(cast.story.modelId, signal);
+      let [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
       for (;;) {
-        // Each reflection reads the memory the one before it wrote, so they run in turn.
-        // oxlint-disable-next-line no-await-in-loop
-        const [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
         const unreflected = listUnreflectedReplies(messages, versions);
         state.unreflectedReplies = unreflected.length;
         publish(state);
@@ -371,6 +370,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           return true;
         }
         const read = messages.slice(0, messages.indexOf(reply) + 1);
+        // Each reflection reads the memory the one before it wrote, so they run in turn.
         // oxlint-disable-next-line no-await-in-loop
         const result = await workOutReflection(
           { provider, embedder, ids, now },
@@ -378,19 +378,26 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             cast,
             model,
             messages: read,
-            versions,
+            versions: memoryAtReply(versions, reply.id),
             values: settings.values,
             isBounded: settings.steps.boundedEmotions,
             signal,
           },
         );
         // oxlint-disable-next-line no-await-in-loop
-        if (!isSamePrefix(read, await storage.messages.list(storyId))) {
+        const current = await storage.messages.list(storyId);
+        if (!isSamePrefix(read, current)) {
           return false;
         }
         signal.throwIfAborted();
-        // oxlint-disable-next-line no-await-in-loop
-        await storage.memory.add(result.versions);
+        const writes = planReflectionWrites({ versions, replyId: reply.id, written: result.versions, ids, now });
+        for (const batch of writes) {
+          // In order: the emotional state marks the reply reflected, so it is stored only once the rest is.
+          // oxlint-disable-next-line no-await-in-loop
+          await storage.memory.add(batch);
+          versions = [...versions, ...batch];
+        }
+        messages = current;
         if (result.versions.some(({ embedding }) => embedding) || result.hasEmbedderFailed) {
           state.isEmbedderFailing = result.hasEmbedderFailed;
         }
@@ -618,7 +625,11 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         // Memory first, as deleting a message does: a failure in between leaves memory behind the story,
         // which a catch-up repairs, never memory of text the user took back.
         await storage.memory.discardFrom(storyId, messageId);
-        await storage.messages.put({ ...message, text });
+        // A reply's thoughts are how it was decided; once the user rewrites it, they no longer describe it, and
+        // its reflection falls back to proposing the emotional change itself.
+        const rewritten: Message = { ...message, text };
+        delete rewritten.thoughts;
+        await storage.messages.put(rewritten);
       } finally {
         release();
         scheduleCatchUp(storyId);

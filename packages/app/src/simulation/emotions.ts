@@ -49,6 +49,19 @@ function clampStep(step: number): number {
   return Math.min(HIGHEST_STEP, Math.max(LOWEST_STEP, Math.trunc(step)));
 }
 
+/** A proposed change with each level moved at most `maxChange` steps, as the spec bounds it. */
+export function boundChange(
+  change: Readonly<Record<RelationshipLevel, number>>,
+  maxChange: number,
+): Record<RelationshipLevel, number> {
+  const bounded = { trust: 0, affection: 0, tension: 0 };
+  for (const level of RELATIONSHIP_LEVELS) {
+    const proposed = Math.trunc(change[level]);
+    bounded[level] = Math.sign(proposed) * Math.min(Math.abs(proposed), maxChange);
+  }
+  return bounded;
+}
+
 /** The state a story starts in: the character's temperament, with nothing yet pushing it. */
 export function createInitialEmotions(personality: Personality): Emotions {
   return {
@@ -82,10 +95,11 @@ export function applyEmotionProposal(
 ): Emotions {
   const relationship = { ...current.relationship };
   const quietReplies = { ...current.quietReplies };
+  const bounded = boundChange(proposal.change, rules.maxChange);
   for (const level of RELATIONSHIP_LEVELS) {
     const proposed = Math.trunc(proposal.change[level]);
     if (proposed !== 0) {
-      const step = rules.isBounded ? Math.sign(proposed) * Math.min(Math.abs(proposed), rules.maxChange) : proposed;
+      const step = rules.isBounded ? bounded[level] : proposed;
       relationship[level] = clampStep(current.relationship[level] + step);
       quietReplies[level] = 0;
       continue;

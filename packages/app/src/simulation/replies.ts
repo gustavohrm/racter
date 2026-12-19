@@ -1,13 +1,15 @@
-import type { MemoryVersion } from "../memory/schema";
+import { SINGLE_ENTRY_IDS, type MemoryVersion } from "../memory/schema";
 import type { Message } from "../stories/schema";
 
 /*
  * Which messages are replies, and which replies memory has caught up with.
  *
  * A reply is a character's message with a user's message somewhere before it; an opening message is not one,
- * and its content reaches memory through the first reply's reflection. Every reflection writes at least the
- * emotional state, after its reply, so the latest message a reflection wrote after is how far memory reaches,
- * with nothing else to keep in step.
+ * and its content reaches memory through the first reply's reflection. Every reflection writes the emotional
+ * state after its reply, and writes it last, once everything else it wrote is stored, so the latest reply a
+ * reflection wrote the emotional state after is how far memory reaches, with nothing else to keep in step. A
+ * reflection cut short, such as by a full disk, wrote no emotional state, so it counts as not done; doing it
+ * again replaces what it had written, as ./reflection-writes.ts describes.
  */
 
 /** The story's replies, oldest first. */
@@ -16,11 +18,16 @@ export function listReplies(messages: readonly Message[]): Message[] {
   return firstUser < 0 ? [] : messages.slice(firstUser + 1).filter(({ author }) => author === "character");
 }
 
-/** The latest message a reflection wrote after, or `undefined` when none has run. */
+/** The latest message a reflection finished after, or `undefined` when none has. */
 export function findReflectedThrough(versions: readonly MemoryVersion[]): string | undefined {
   let latest: string | undefined;
   for (const version of versions) {
-    if (version.source === "reflect" && (latest === undefined || version.afterMessageId > latest)) {
+    if (
+      version.source === "reflect" &&
+      version.entryId === SINGLE_ENTRY_IDS.emotions &&
+      version.entry.kind === "emotions" &&
+      (latest === undefined || version.afterMessageId > latest)
+    ) {
       latest = version.afterMessageId;
     }
   }

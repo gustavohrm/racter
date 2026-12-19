@@ -5,8 +5,9 @@ import { SINGLE_ENTRY_IDS } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
 import type { Message } from "../stories/schema";
 import { MAX_ENTRIES_SHOWN, type SimulationValues } from "./constants";
-import { applyEmotionProposal, createInitialEmotions } from "./emotions";
+import { applyEmotionProposal, createInitialEmotions, type EmotionProposal } from "./emotions";
 import { foldMemory, type CurrentMemory } from "./fold";
+import { parseAppraisal } from "./pipeline";
 import {
   composePrompt,
   writeBeliefTask,
@@ -23,13 +24,18 @@ import {
   type BeliefRevision,
   type Reflection,
 } from "./schemas";
+import { createTermIndex } from "./text-search";
 import { clip } from "./tools";
 import { planSummaryRetirement, selectRecentMessages } from "./window";
 
 /*
  * Reflect, as docs/specs/simulation.md#memory describes: after a reply, what it changed in memory, written as
  * new versions after that reply. This module works out the versions; the engine decides whether they may be
- * written, since the story may have changed while they were worked out.
+ * written, since the story may have changed while they were worked out, and writes them as
+ * ./reflection-writes.ts plans.
+ *
+ * The emotional state is always the last version of a reflection: it is how far memory reaches, as
+ * ./replies.ts reads it, so writing it last means a reflection cut short counts as not done, and is done again.
  */
 
 /** What storage keeps of each kind of text; anything longer is cut to fit rather than lost. */
@@ -64,6 +70,9 @@ export interface ReflectionResult {
   /** True when the embedder failed, and the versions were kept without vectors, for words-only search. */
   hasEmbedderFailed: boolean;
 }
+
+/** Of the entries Reflect may revise, this share at most are chosen for their relevance to the exchange. */
+const RELEVANT_SHARE = 0.5;
 
 function refsFor<T>(prefix: string, items: readonly T[]): Map<string, T> {
   return new Map(items.map((item, index) => [`${prefix}${index + 1}`, item]));
@@ -111,6 +120,51 @@ export async function embedVersions(
     }
     throw error;
   }
+}
+
+/**
+ * The entries Reflect is offered to revise, at most `limit`: those the exchange's words point to, then those
+ * changed most recently, in the order they were first written so their references read in story order.
+ */
+function selectRevisable<T extends { entry: { text: string }; version: { id: string } }>(
+  entries: readonly T[],
+  exchange: readonly Message[],
+  limit: number,
+): T[] {
+  if (entries.length <= limit) {
+    return [...entries];
+  }
+  const scores = createTermIndex(entries.map(({ entry }) => entry.text)).score(
+    exchange.map(({ text }) => text).join("\n"),
+  );
+  const chosen = new Set(
+    scores
+      .map((score, index) => ({ score, index }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(0, Math.floor(limit * RELEVANT_SHARE))
+      .map(({ index }) => index),
+  );
+  const byChange = entries
+    .map((item, index) => ({ id: item.version.id, index }))
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  for (const { index } of byChange) {
+    if (chosen.size >= limit) {
+      break;
+    }
+    chosen.add(index);
+  }
+  return entries.filter((_, index) => chosen.has(index));
+}
+
+/**
+ * The change Speak was told about, kept in the reply's thoughts, or `undefined` when the reply has no valid
+ * appraisal: an edited reply, whose thoughts the edit dropped, an imported one, or one from a run without
+ * Appraise. Reflect then proposes the change itself.
+ */
+function storedProposal(reply: Message): EmotionProposal | undefined {
+  const appraisal = parseAppraisal(reply.thoughts);
+  return appraisal ? { change: appraisal.relationshipChange, mood: appraisal.mood } : undefined;
 }
 
 function fitScene(scene: Reflection["scene"]): MemoryEntryOf<"scene"> {
@@ -176,8 +230,12 @@ function writeFacts(
     if (!text || known.has(text)) {
       continue;
     }
-    known.add(text);
     const existing = factRefs.get(ref.trim());
+    if (ref.trim() && !existing) {
+      // A reference Reflect was never given is a mistake, not a new fact.
+      continue;
+    }
+    known.add(text);
     writer.write(existing?.entryId ?? ids(), { kind: "fact", text });
   }
 }
@@ -193,6 +251,7 @@ function writeIntentions(
     const existing = intentionRefs.get(ref.trim());
     if (
       !text ||
+      (ref.trim() && !existing) ||
       (existing && existing.entry.text === text && existing.entry.status === status && existing.entry.holder === holder)
     ) {
       continue;
@@ -212,18 +271,18 @@ function writeBeliefs(
   for (const { ref, text: proposed, episodeRefs: cited } of revision.beliefs) {
     const text = clip(proposed.trim(), STORED_TEXT);
     const existing = beliefRefs.get(ref.trim());
-    if (!text || existing?.entry.text === text) {
+    if (!text || (ref.trim() && !existing) || existing?.entry.text === text) {
       continue;
     }
-    const episodeIds = [
-      ...new Set([
-        ...(existing?.entry.episodeIds ?? []),
-        ...cited.flatMap((episodeRef) => {
-          const id = episodeRefs.get(episodeRef.trim());
-          return id ? [id] : [];
-        }),
-      ]),
-    ].slice(-STORED_IDS);
+    const citedIds = cited.flatMap((episodeRef) => {
+      const id = episodeRefs.get(episodeRef.trim());
+      return id ? [id] : [];
+    });
+    if (!existing && citedIds.length === 0) {
+      // Beliefs are formed from episodes: a new one that cites none it was given has nothing behind it.
+      continue;
+    }
+    const episodeIds = [...new Set([...(existing?.entry.episodeIds ?? []), ...citedIds])].slice(-STORED_IDS);
     writer.write(existing?.entryId ?? ids(), { kind: "belief", text, episodeIds });
   }
 }
@@ -234,8 +293,10 @@ function writeBeliefs(
  * the recent ones.
  *
  * @remarks
- * Every version records the reply as the message it was written after. Episodes, facts, and beliefs carry a
- * vector from the embedder, or none when it failed. Nothing is written here.
+ * Every version records the reply as the message it was written after, and the emotional state comes last.
+ * The emotional state moves by the change the reply's appraisal proposed, which Speak wrote to, or by Reflect's
+ * own proposal when the reply keeps no appraisal. Episodes, facts, and beliefs carry a vector from the
+ * embedder, or none when it failed. Nothing is written here.
  *
  * @throws {@link ProviderError} when a step fails, and the signal's reason when it is aborted.
  */
@@ -258,13 +319,17 @@ export async function workOutReflection(
     kind: "emotions" as const,
     ...createInitialEmotions(cast.character.personality),
   };
-  const factRefs = refsFor("F", memory.facts.slice(-MAX_ENTRIES_SHOWN));
+  const exchange = listExchange(messages, messages.length - 1);
+  const factRefs = refsFor("F", selectRevisable(memory.facts, exchange, MAX_ENTRIES_SHOWN));
   const intentionRefs = refsFor(
     "I",
-    memory.intentions.filter(({ entry }) => entry.status === "open").slice(-MAX_ENTRIES_SHOWN),
+    selectRevisable(
+      memory.intentions.filter(({ entry }) => entry.status === "open"),
+      exchange,
+      MAX_ENTRIES_SHOWN,
+    ),
   );
   const writer = createVersionWriter(deps, cast.story.id, reply.id);
-  const exchange = listExchange(messages, messages.length - 1);
 
   const reflect = async () => {
     const { reference, task } = writeReflectTask(cast, {
@@ -292,7 +357,7 @@ export async function workOutReflection(
       return undefined;
     }
     const { reference, task } = writeSummaryTask(cast, { retiring });
-    const prompt = composePrompt({ cast, summary, recent, notes: { reference }, task });
+    const prompt = composePrompt({ cast, summary, recent, notes: { scene: memory.scene?.entry, reference }, task });
     const answer = await deps.provider.generateObject({
       model,
       name: "summary",
@@ -324,13 +389,13 @@ export async function workOutReflection(
   }
   writeFacts(memory, factRefs, answer, writer, deps.ids);
   writeIntentions(intentionRefs, answer, writer, deps.ids);
+  const proposal = storedProposal(reply) ?? { change: answer.relationshipChange, mood: answer.mood };
   const nextEmotions = applyEmotionProposal(
     emotions,
-    { change: answer.relationshipChange, mood: clip(answer.mood, STORED_TEXT) },
+    { change: proposal.change, mood: clip(proposal.mood, STORED_TEXT) },
     cast.character.personality.temperament.relationship,
     { maxChange: values.maxRelationshipChange, driftAfterQuietReplies: values.driftAfterQuietReplies, isBounded },
   );
-  writer.write(SINGLE_ENTRY_IDS.emotions, { kind: "emotions", ...nextEmotions });
   if (newSummary) {
     writer.write(SINGLE_ENTRY_IDS.summary, { kind: "summary", ...newSummary });
   }
@@ -349,7 +414,13 @@ export async function workOutReflection(
         beliefs: referenced(refsFor("B", memory.beliefs)),
         episodes: referenced(episodeRefs),
       });
-      const prompt = composePrompt({ cast, summary, recent, notes: { reference }, task });
+      const prompt = composePrompt({
+        cast,
+        summary,
+        recent,
+        notes: { scene, reference },
+        task,
+      });
       const revision = await deps.provider.generateObject({
         model,
         name: "beliefs",
@@ -367,6 +438,7 @@ export async function workOutReflection(
     }
   }
 
+  writer.write(SINGLE_ENTRY_IDS.emotions, { kind: "emotions", ...nextEmotions });
   const hasEmbedderFailed = await embedVersions(deps.embedder, writer.versions, signal);
   return { versions: writer.versions, hasEmbedderFailed };
 }
