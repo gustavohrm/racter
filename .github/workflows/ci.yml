@@ -35,6 +35,9 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
 
+      - name: Restore the embedding model
+        uses: ./.github/actions/models
+
       # The same command a contributor runs: format, lint, build, typecheck and test, stopping at the first
       # failure. A step only CI can run is a step nobody can reproduce before pushing.
       - name: Verify
@@ -51,3 +54,29 @@ jobs:
             exit 1
           fi
         shell: bash
+
+  browsers:
+    name: Browsers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Restore the embedding model
+        uses: ./.github/actions/models
+
+      # The version comes from the workspace's pinned Playwright, so the browsers match the driver that runs them.
+      - name: Install the browsers
+        run: pnpm --filter @racter/app exec playwright install --with-deps chromium firefox webkit
+
+      # Storage and embeddings in Chromium, Firefox and WebKit: the code that keeps stories, run where it runs.
+      - name: Browser tests
+        run: pnpm test:browser
+
+      # The built site against a stubbed OpenRouter: sign the age gate, add a key, start a story, get a reply.
+      - name: End-to-end smoke test
+        run: pnpm --filter @racter/web test:e2e
