@@ -62,8 +62,8 @@ describe("toAppError", () => {
     },
   );
 
-  it("marks a store write as not safe to repeat, since it may have happened", () => {
-    expect(toAppError(new StoreError("store.write_failed")).isRetryable).toBe(false);
+  it("marks a store write as safe to repeat, since every write replaces a whole record", () => {
+    expect(toAppError(new StoreError("store.write_failed")).isRetryable).toBe(true);
   });
 
   it("gives an embedder failure its own message", () => {

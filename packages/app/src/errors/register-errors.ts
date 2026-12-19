@@ -8,9 +8,10 @@ import { t } from "../i18n";
 
 /*
  * Whether repeating the failed call is safe, which is what `isRetryable` means: it says nothing about whether
- * a retry will work. A reply that failed is only text and a bill, so asking again is safe for every provider
- * failure except two. `aborted` is the user's own stop, which nobody retries, and `unknown` may have run.
- * A write to the browser's storage may or may not have happened, and a full storage fails the same way again.
+ * a retry will work. A reply that failed is only text and a bill, even one that may have run, so asking again
+ * is safe for every provider failure but `aborted`, the user's own stop, which nobody retries. Every write to
+ * the browser's storage replaces a whole record, so repeating one is safe; a full storage fails the same way
+ * again, and an invalid value stays invalid.
  */
 const PROVIDER_FAILURES: Record<ProviderErrorKind, { message: () => string; isRetryable: boolean }> = {
   auth: { message: () => t("errors.provider.auth"), isRetryable: true },
@@ -21,13 +22,13 @@ const PROVIDER_FAILURES: Record<ProviderErrorKind, { message: () => string; isRe
   "invalid-request": { message: () => t("errors.provider.invalidRequest"), isRetryable: true },
   "invalid-output": { message: () => t("errors.provider.invalidOutput"), isRetryable: true },
   aborted: { message: () => t("errors.provider.aborted"), isRetryable: false },
-  unknown: { message: () => t("errors.provider.providerUnknown"), isRetryable: false },
+  unknown: { message: () => t("errors.provider.providerUnknown"), isRetryable: true },
 };
 
 /** The store's codes, by what the browser did. A code the store adds later keeps the package's own message. */
 const STORE_FAILURES: Record<string, { message: () => string; isRetryable: boolean }> = {
   "store.read_failed": { message: () => t("errors.store.readFailed"), isRetryable: true },
-  "store.write_failed": { message: () => t("errors.store.writeFailed"), isRetryable: false },
+  "store.write_failed": { message: () => t("errors.store.writeFailed"), isRetryable: true },
   "store.quota_exceeded": { message: () => t("errors.store.quotaExceeded"), isRetryable: false },
   "store.invalid_value": { message: () => t("errors.store.invalidValue"), isRetryable: false },
 };
