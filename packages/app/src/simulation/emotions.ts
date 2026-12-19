@@ -1,0 +1,103 @@
+import type { MemoryEntryOf } from "../memory/schema";
+import { RELATIONSHIP_LEVELS, type Personality, type Relationship, type RelationshipLevel } from "../stories/schema";
+
+/** The emotional state docs/specs/simulation.md#emotions describes, as Reflect stores it. */
+export type Emotions = Omit<MemoryEntryOf<"emotions">, "kind">;
+
+/** The lowest and highest step of every relationship level; 0 is the middle, neutral one. */
+export const LOWEST_STEP = -3;
+export const HIGHEST_STEP = 3;
+
+type StepNames = readonly [string, string, string, string, string, string, string];
+
+/**
+ * The names of each level's seven steps, from the lowest (-3) to the highest (3).
+ *
+ * @remarks
+ * Appraise and Reflect see these names, and the interface shows the same ones, so what the model reads and what
+ * the user reads never disagree. The middle name is the neutral step.
+ */
+export const RELATIONSHIP_STEP_NAMES: Readonly<Record<RelationshipLevel, StepNames>> = Object.freeze({
+  trust: ["deep distrust", "distrust", "wary", "neutral", "inclined to trust", "trusting", "complete trust"],
+  affection: ["loathing", "dislike", "cool", "neutral", "warm", "fond", "devoted"],
+  tension: ["completely at ease", "relaxed", "calm", "neutral", "uneasy", "tense", "on the edge of conflict"],
+});
+
+/** The name of a step on a level's scale, such as `wary` for trust at -1. */
+export function nameRelationshipStep(level: RelationshipLevel, step: number): string {
+  return RELATIONSHIP_STEP_NAMES[level][clampStep(step) - LOWEST_STEP]!;
+}
+
+/** A change Appraise or Reflect proposes: how many steps each level should move, and the mood that results. */
+export interface EmotionProposal {
+  change: Readonly<Record<RelationshipLevel, number>>;
+  mood: string;
+}
+
+/** How a proposal is applied; the spec's rules hold when `isBounded` is true. */
+export interface EmotionRules {
+  maxChange: number;
+  driftAfterQuietReplies: number;
+  /**
+   * False only for the evaluation's ablation without bounded emotions: the whole proposed change applies,
+   * within the scale, and nothing drifts.
+   */
+  isBounded: boolean;
+}
+
+function clampStep(step: number): number {
+  return Math.min(HIGHEST_STEP, Math.max(LOWEST_STEP, Math.trunc(step)));
+}
+
+/** The state a story starts in: the character's temperament, with nothing yet pushing it. */
+export function createInitialEmotions(personality: Personality): Emotions {
+  return {
+    mood: personality.temperament.mood,
+    relationship: { ...personality.temperament.relationship },
+    quietReplies: { trust: 0, affection: 0, tension: 0 },
+  };
+}
+
+/**
+ * Applies one reply's proposed change to the emotional state, by the rules docs/specs/simulation.md#emotions
+ * sets in code rather than leaving to the model.
+ *
+ * @remarks
+ * A level moves at most `maxChange` steps toward the proposal, and never past the ends of its scale. A level
+ * with no change proposed counts one more quiet reply; once it has `driftAfterQuietReplies` in a row, it moves
+ * one step toward the temperament and the count starts again. Proposing any change, even one the scale's end
+ * stops, ends the quiet stretch.
+ *
+ * @param current - The state after the previous reply.
+ * @param proposal - What this reply proposes.
+ * @param temperament - Where each level rests, from the character's personality.
+ * @param rules - The bounds to apply.
+ * @returns The new state; `current` is not changed.
+ */
+export function applyEmotionProposal(
+  current: Emotions,
+  proposal: EmotionProposal,
+  temperament: Relationship,
+  rules: EmotionRules,
+): Emotions {
+  const relationship = { ...current.relationship };
+  const quietReplies = { ...current.quietReplies };
+  for (const level of RELATIONSHIP_LEVELS) {
+    const proposed = Math.trunc(proposal.change[level]);
+    if (proposed !== 0) {
+      const step = rules.isBounded ? Math.sign(proposed) * Math.min(Math.abs(proposed), rules.maxChange) : proposed;
+      relationship[level] = clampStep(current.relationship[level] + step);
+      quietReplies[level] = 0;
+      continue;
+    }
+    if (!rules.isBounded) {
+      continue;
+    }
+    quietReplies[level] = current.quietReplies[level] + 1;
+    if (quietReplies[level] >= rules.driftAfterQuietReplies) {
+      relationship[level] = current.relationship[level] + Math.sign(temperament[level] - current.relationship[level]);
+      quietReplies[level] = 0;
+    }
+  }
+  return { mood: proposal.mood.trim() || current.mood, relationship, quietReplies };
+}
