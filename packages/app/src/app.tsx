@@ -1,22 +1,31 @@
-import { Mark } from "./brand/mark";
+import { webStorageDriver } from "@codenhub/store";
+import { useMemo } from "react";
+import { BrowserRouter } from "react-router";
 
+import { ConsentGate } from "./consent";
+import { AppFrame } from "./shell/app-frame";
+import { AppRoutes } from "./shell/routes";
+import { Started } from "./shell/started";
+
+/**
+ * Racter: the age gate first, then the screens, routed in the browser.
+ *
+ * @remarks It starts what it needs itself, the interface's language, the error messages, and the theme, and
+ * renders nothing until they are ready. It takes no configuration yet: a host will pass in its
+ * implementations of the contracts, as docs/architecture.md#boundaries describes, when the first one is used.
+ */
 export function App() {
+  const consentDriver = useMemo(() => webStorageDriver(), []);
+
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <div className="flex max-w-md flex-col items-start gap-6">
-        <Mark className="size-10" />
-        <div className="flex flex-col gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Racter is not open yet.</h1>
-          <p className="text-text-secondary">
-            Roleplay with language models, in your browser, on your own API keys. Somebody who remembers you, laughs at
-            your jokes, and never leaves you on read, because it cannot.
-          </p>
-          <p className="text-text-secondary">
-            The characters are still being written. Go outside in the meantime. Talk to a real person. It is the last
-            time anyone here will suggest it.
-          </p>
-        </div>
-      </div>
-    </main>
+    <Started>
+      <ConsentGate driver={consentDriver}>
+        <BrowserRouter>
+          <AppFrame>
+            <AppRoutes />
+          </AppFrame>
+        </BrowserRouter>
+      </ConsentGate>
+    </Started>
   );
 }
