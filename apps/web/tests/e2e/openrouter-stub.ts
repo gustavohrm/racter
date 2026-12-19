@@ -12,6 +12,7 @@ const CORS = {
 };
 
 export const STUB_MODEL = { id: "stub/model", name: "Stub Model" };
+export const OTHER_STUB_MODEL = { id: "stub/other", name: "Other Stub" };
 
 /** What the model answers for a step that asks for structured output, by the step's name. */
 const ANSWERS: Record<string, unknown> = {
@@ -73,14 +74,21 @@ function stream(chunks: readonly string[]): string {
   return [...parts.map((part) => `data: ${JSON.stringify(part)}`), "data: [DONE]", ""].join("\n\n");
 }
 
+/** A chat request, by the step it was for, with `speak` for the streamed reply, and the model it named. */
+export interface StubbedChat {
+  step: string;
+  model: string | undefined;
+}
+
 /**
  * Answers every request the page makes to OpenRouter, and records what was asked for.
  *
- * @returns What was requested, in order: `models`, `key`, or the name of the step a chat request was for, with
- * `speak` for the streamed reply.
+ * @returns What was requested, in order: `paths` has `models`, `key`, or the step name of each chat request,
+ * and `chats` has each chat request with the model it named.
  */
-export async function stubOpenRouter(page: Page): Promise<string[]> {
+export async function stubOpenRouter(page: Page): Promise<{ paths: string[]; chats: StubbedChat[] }> {
   const paths: string[] = [];
+  const chats: StubbedChat[] = [];
   await page.route("https://openrouter.ai/**", async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
@@ -91,14 +99,12 @@ export async function stubOpenRouter(page: Page): Promise<string[]> {
     if (pathname === "/api/v1/models") {
       paths.push("models");
       await json(route, {
-        data: [
-          {
-            ...STUB_MODEL,
-            context_length: 32_000,
-            pricing: { prompt: "0", completion: "0" },
-            supported_parameters: ["tools", "structured_outputs", "response_format"],
-          },
-        ],
+        data: [STUB_MODEL, OTHER_STUB_MODEL].map((model) => ({
+          ...model,
+          context_length: 32_000,
+          pricing: { prompt: "0", completion: "0" },
+          supported_parameters: ["tools", "structured_outputs", "response_format"],
+        })),
       });
       return;
     }
@@ -109,11 +115,13 @@ export async function stubOpenRouter(page: Page): Promise<string[]> {
     }
     if (pathname === "/api/v1/chat/completions") {
       const body = request.postDataJSON() as {
+        model?: string;
         stream?: boolean;
         response_format?: { json_schema?: { name?: string } };
       };
       const step = body.stream ? "speak" : (body.response_format?.json_schema?.name ?? "");
       paths.push(step);
+      chats.push({ step, model: body.model });
       if (body.stream) {
         await route.fulfill({
           status: 200,
@@ -127,5 +135,5 @@ export async function stubOpenRouter(page: Page): Promise<string[]> {
     }
     await route.fulfill({ status: 404, headers: CORS, json: { error: { code: 404, message: "not stubbed" } } });
   });
-  return paths;
+  return { paths, chats };
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { useServices } from "../services";
+import { SimulationError } from "../simulation";
 import type { ThinkingStep } from "../simulation";
 import type { Character, Message, Persona, Story } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
@@ -16,6 +17,13 @@ import { StoryNotices } from "./story-notices";
 import { useFollowBottom } from "./use-follow-bottom";
 import { useMediaQuery } from "./use-media-query";
 import { useStorySession } from "./use-story-session";
+
+/** The failures whose message tells the user to pick another model, so the card offers the picker. */
+const MODEL_FAILURES: ReadonlySet<string | undefined> = new Set([
+  "provider.invalid-request",
+  "provider.unavailable",
+  "provider.invalid-output",
+]);
 
 const THINKING_LABELS = {
   "catch-up": "story.thinking.catchUp",
@@ -45,12 +53,21 @@ export interface StoryScreenProps {
  * story left behind by a failed reflection mends itself without the user asking. Everything that changes
  * messages goes through the engine, which rebuilds the memory the change affects.
  */
-export function StoryScreen({ story, character, persona, initialMessages, showStorageNotice }: StoryScreenProps) {
+export function StoryScreen({
+  story: opened,
+  character,
+  persona,
+  initialMessages,
+  showStorageNotice,
+}: StoryScreenProps) {
   const t = useT();
-  const { engine, preferences } = useServices();
+  const { engine, preferences, storage } = useServices();
+  const [modelId, setModelId] = useState(opened.modelId);
+  const story = modelId === opened.modelId ? opened : { ...opened, modelId };
   const session = useStorySession(story.id, initialMessages);
-  const { messages, reply, failure, status } = session;
+  const { messages, reply, failure, failureCode, status } = session;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isModelOpen, setIsModelOpen] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [detailsNotice, setDetailsNotice] = useState("");
   const [isNoticeShown, setIsNoticeShown] = useState(showStorageNotice);
@@ -95,14 +112,14 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
   // Focus moves into the panel when it opens, and back to the button that opened it when it closes.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (isDetailsOpen && !wasOpen.current) {
+    if (isDetailsOpen && !wasOpen.current && !isModelOpen) {
       detailsHeading.current?.focus();
     }
     if (!isDetailsOpen && wasOpen.current) {
       detailsToggle.current?.focus();
     }
     wasOpen.current = isDetailsOpen;
-  }, [isDetailsOpen]);
+  }, [isDetailsOpen, isModelOpen]);
 
   useEffect(() => {
     if (!isDetailsOpen) {
@@ -209,6 +226,14 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
     await withComposerFocus(() => session.regenerate());
   }
 
+  async function readModel() {
+    const stored = await storage.stories.get(story.id);
+    if (!stored) {
+      throw new SimulationError("simulation.story-missing");
+    }
+    setModelId(stored.modelId);
+  }
+
   async function catchUp() {
     setProblem(undefined);
     setIsCatchingUp(true);
@@ -301,7 +326,21 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
         <output className="visually-hidden">{announcement}</output>
 
         {failure ? (
-          <ErrorAlert message={failure} onRetry={needsRetry ? () => void session.retry() : undefined} />
+          <ErrorAlert
+            message={failure}
+            onRetry={needsRetry ? () => void session.retry() : undefined}
+            action={
+              MODEL_FAILURES.has(failureCode)
+                ? {
+                    label: t("story.model.pick"),
+                    onClick: () => {
+                      setIsDetailsOpen(true);
+                      setIsModelOpen(true);
+                    },
+                  }
+                : undefined
+            }
+          />
         ) : null}
         {!failure && needsRetry ? (
           <div className="stack tight">
@@ -365,6 +404,10 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
             onChanged={(done) => {
               setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
             }}
+            isReplying={isReplying}
+            isModelOpen={isModelOpen}
+            onModelOpenChange={setIsModelOpen}
+            onModelSwitched={readModel}
           />
         </aside>
       ) : null}

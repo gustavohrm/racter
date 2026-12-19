@@ -176,6 +176,18 @@ export const en = {
     notice: {
       dismiss: "Got it",
     },
+    model: {
+      change: "Change model",
+      formLabel: "Change the model of this story",
+      use: "Use this model",
+      switchingButton: "Switching",
+      switching: "Changing the model.",
+      waiting: "A reply is being written. It finishes on the model it began with, and the change follows it.",
+      billing:
+        "The next reply comes from the model you pick, and the story so far goes along unchanged. Your provider bills it at that model's prices.",
+      done: "The next reply comes from {name}.",
+      pick: "Pick another model",
+    },
     details: {
       toggle: "Details",
       close: "Close details",

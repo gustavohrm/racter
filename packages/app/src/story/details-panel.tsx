@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import type { MemoryEntry } from "../memory/schema";
-import { useModels } from "../models";
 import { useServices } from "../services";
 import type { CurrentMemory, StoryStatus } from "../simulation";
 import { parseAppraisal } from "../simulation";
@@ -14,6 +13,7 @@ import { RELATIONSHIP_LEVELS } from "../stories/schema";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { MemoryEntryRow } from "./memory-entry";
+import { ModelSwitcher } from "./model-switcher";
 
 /** An entry of the story's memory as the panel needs it, whatever its kind. */
 interface StoredEntry {
@@ -30,6 +30,13 @@ export interface DetailsPanelProps {
   activity: StoryStatus["activity"] | undefined;
   /** Called with what the panel did, for the screen to announce. */
   onChanged: (done: "saved" | "deleted") => void;
+  /** Whether a reply is being written, which a change of model waits for. */
+  isReplying: boolean;
+  /** Whether the model picker is open, which the screen sets so the error card can open it. */
+  isModelOpen: boolean;
+  onModelOpenChange: (isOpen: boolean) => void;
+  /** Called once the story's model changed, for the screen to read the story again. */
+  onModelSwitched: () => Promise<void>;
 }
 
 /**
@@ -38,16 +45,22 @@ export interface DetailsPanelProps {
  * @remarks A correction is written as the user's own version of that memory, after the latest message, and the
  * next reply reads it; replies already written do not change.
  */
-export function DetailsPanel({ story, character, messages, activity, onChanged }: DetailsPanelProps) {
+export function DetailsPanel({
+  story,
+  character,
+  messages,
+  activity,
+  onChanged,
+  isReplying,
+  isModelOpen,
+  onModelOpenChange,
+  onModelSwitched,
+}: DetailsPanelProps) {
   const t = useT();
   const { engine } = useServices();
   const [memory, setMemory] = useState<CurrentMemory | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
-  const [models] = useModels();
   const storyId = story.id;
-  const modelName =
-    (models.status === "ready" ? models.value.find((model) => model.id === story.modelId)?.name : undefined) ??
-    story.modelId;
   const [round, setRound] = useState(0);
 
   useEffect(() => {
@@ -130,7 +143,13 @@ export function DetailsPanel({ story, character, messages, activity, onChanged }
         <p>{story.scenario || t("story.details.noScenario")}</p>
       </Section>
       <Section title={t("story.details.model")}>
-        <p>{modelName}</p>
+        <ModelSwitcher
+          story={story}
+          isReplying={isReplying}
+          isOpen={isModelOpen}
+          onOpenChange={onModelOpenChange}
+          onSwitched={onModelSwitched}
+        />
       </Section>
 
       <Section title={t("story.details.scene")}>

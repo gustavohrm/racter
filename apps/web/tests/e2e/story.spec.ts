@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-import { REPLY_TEXT, STUB_MODEL, stubOpenRouter } from "./openrouter-stub";
+import { OTHER_STUB_MODEL, REPLY_TEXT, STUB_MODEL, stubOpenRouter } from "./openrouter-stub";
 
 // Obviously not a key any provider issued.
 const FAKE_KEY = "sk-fake-key-for-the-smoke-test-0000";
 
-test("a new user connects a key, makes a persona and a character, and gets a streamed reply", async ({ page }) => {
-  const asked = await stubOpenRouter(page);
+test("a new user connects a key, makes a persona and a character, gets a streamed reply, and switches the model", async ({
+  page,
+}) => {
+  const { paths: asked, chats } = await stubOpenRouter(page);
 
   await page.goto("/");
   await page.getByRole("button", { name: /accept/ }).click();
@@ -56,4 +58,19 @@ test("a new user connects a key, makes a persona and a character, and gets a str
   await expect
     .poll(() => asked)
     .toEqual(expect.arrayContaining(["recall", "appraisal", "check", "speak", "reflection"]));
+
+  // The story plays on the model it started with until the user changes it, and the next reply comes from the new one.
+  expect(chats.filter(({ step }) => step === "speak").map(({ model }) => model)).toEqual([STUB_MODEL.id]);
+  await page.getByRole("button", { name: "Details" }).click();
+  await page.getByRole("button", { name: "Change model" }).click();
+  await page.getByRole("radio", { name: new RegExp(OTHER_STUB_MODEL.name) }).check();
+  await page.getByRole("button", { name: "Use this model" }).click();
+  await expect(page.getByText(`The next reply comes from ${OTHER_STUB_MODEL.name}.`)).toBeVisible();
+
+  await box.fill("Where is it going?");
+  await box.press("Enter");
+  await expect(log).toContainText("Where is it going?");
+  await expect
+    .poll(() => chats.filter(({ step }) => step === "speak").map(({ model }) => model))
+    .toEqual([STUB_MODEL.id, OTHER_STUB_MODEL.id]);
 });

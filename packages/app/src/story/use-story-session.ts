@@ -18,6 +18,8 @@ export interface StorySession {
   reply: ReplyInProgress | undefined;
   /** The registered message for the reply that failed last, until the next reply starts. */
   failure: string | undefined;
+  /** The registered code of that failure, such as `provider.invalid-request`, for what the screen offers. */
+  failureCode: string | undefined;
   status: StoryStatus | undefined;
   /** Replies to a new message. `onUnsent` runs when the message could not even be saved, to give its text back. */
   send(text: string, onUnsent: () => void): Promise<void>;
@@ -29,6 +31,11 @@ export interface StorySession {
   stop(): void;
   /** Reads the messages from storage again, after a change made outside a reply. */
   reload(): Promise<void>;
+}
+
+function describe(caught: unknown) {
+  const { message, code } = toAppError(caught);
+  return { message, code };
 }
 
 /**
@@ -47,7 +54,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
   const { engine, storage } = useServices();
   const [messages, setMessages] = useState(initialMessages);
   const [reply, setReply] = useState<ReplyInProgress | undefined>(undefined);
-  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const [failed, setFailed] = useState<{ message: string; code: string | null } | undefined>(undefined);
   const [status, setStatus] = useState<StoryStatus | undefined>(undefined);
   const controller = useRef<AbortController | undefined>(undefined);
 
@@ -68,7 +75,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
     async (start: (signal: AbortSignal) => AsyncIterable<ReplyEvent>, onUnsent?: () => void) => {
       const own = new AbortController();
       controller.current = own;
-      setFailure(undefined);
+      setFailed(undefined);
       setReply({ step: undefined, text: "" });
       let isSent = false;
       let text = "";
@@ -87,7 +94,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
               setReply({ step: undefined, text });
               break;
             case "failed":
-              setFailure(toAppError(event.error).message);
+              setFailed(describe(event.error));
               if (!isSent) {
                 onUnsent?.();
               }
@@ -97,7 +104,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
           }
         }
       } catch (error) {
-        setFailure(toAppError(error).message);
+        setFailed(describe(error));
       } finally {
         if (controller.current === own) {
           controller.current = undefined;
@@ -107,7 +114,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
           const saved = await storage.messages.list(storyId);
           setMessages(saved);
         } catch (error) {
-          setFailure(toAppError(error).message);
+          setFailed(describe(error));
         }
         setReply(undefined);
       }
@@ -118,7 +125,8 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
   return {
     messages,
     reply,
-    failure,
+    failure: failed?.message,
+    failureCode: failed?.code ?? undefined,
     status,
     send: (text, onUnsent) => play((signal) => engine.send(storyId, text, signal), onUnsent),
     retry: () => play((signal) => engine.retry(storyId, signal)),
