@@ -168,10 +168,9 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
     try {
       const count = await engine.countReflectionsAfter(story.id, { kind: "delete", messageId: message.id });
       if (
-        count > 0 &&
         !(await confirmDeletion({
           title: t("story.confirm.deleteTitle"),
-          message: t("story.confirm.deleteBody", { count }),
+          message: count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
           confirmLabel: t("story.confirm.deleteConfirm"),
         }))
       ) {
@@ -345,7 +344,7 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
       {isDetailsOpen ? (
         <aside id="story-details" className="story-details" aria-labelledby="story-details-heading">
           <div className="cluster between">
-            <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1} className="text-subtitle font-bold">
+            <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1} className="text-title-sm">
               {t("story.details.heading")}
             </h2>
             <button

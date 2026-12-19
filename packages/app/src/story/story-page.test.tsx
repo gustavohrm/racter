@@ -336,7 +336,7 @@ describe("changing a message", () => {
     expect(await savedTexts(services)).toContain("Who sails it?");
   });
 
-  it("deletes a message nothing has replied to without asking", async () => {
+  it("asks before deleting a message nothing has replied to, and says nothing follows it", async () => {
     const { services } = await setup({ messages: WAITING_FOR_A_REPLY });
     renderStory(services);
 
@@ -345,8 +345,24 @@ describe("changing a message", () => {
     await waitFor(() => {
       expect(screen.queryByText("Who sails it?")).not.toBeInTheDocument();
     });
-    expect(dialogs.confirm).not.toHaveBeenCalled();
+    expect(dialogs.confirm).toHaveBeenCalledTimes(1);
+    expect(dialogs.confirm.mock.calls[0]![0]).toMatch(/No reply follows it/);
+    expect(dialogs.confirm.mock.calls[0]![1]).toMatchObject({ type: "error" });
     expect(await savedTexts(services)).toEqual(["See that sail?"]);
+  });
+
+  it("keeps a message nothing has replied to when the user declines the deletion", async () => {
+    dialogs.confirm.mockResolvedValue(false);
+    const { services } = await setup({ messages: WAITING_FOR_A_REPLY });
+    renderStory(services);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Delete the message from Sailor" }));
+
+    await waitFor(() => {
+      expect(dialogs.confirm).toHaveBeenCalled();
+    });
+    expect(screen.getByText("Who sails it?")).toBeVisible();
+    expect(await savedTexts(services)).toContain("Who sails it?");
   });
 
   it("replaces the latest reply when it is written again", async () => {

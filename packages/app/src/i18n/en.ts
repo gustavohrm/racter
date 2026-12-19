@@ -157,6 +157,7 @@ export const en = {
       deleteTitle: "Delete this message?",
       deleteBody:
         "{count, plural, one {1 reply follows it and its memory is built again.} other {# replies follow it and their memory is built again.}} That costs requests, which your provider bills. It cannot be undone.",
+      deleteAloneBody: "The message is deleted from this browser. No reply follows it. It cannot be undone.",
       deleteConfirm: "Delete message",
       regenerateTitle: "Write this reply again?",
       regenerateBody:
