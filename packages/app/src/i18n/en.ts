@@ -108,6 +108,7 @@ export const en = {
     },
     unknownPersona: "You",
     log: "The story so far",
+    empty: "Nothing has been said yet. Write the first line, or ask {name} to open the scene.",
     reading: "Opening the story.",
     message: {
       edit: "Edit",
@@ -174,6 +175,7 @@ export const en = {
       failing: "Remembering by meaning is not working in this browser, so recall falls back to matching words.",
     },
     notice: {
+      more: "More",
       dismiss: "Got it",
     },
     model: {
@@ -398,7 +400,8 @@ export const en = {
     },
     storage: {
       heading: "Where everything lives",
-      body: "Your characters, stories, personas, and key are kept in this browser, and nowhere else. Racter has no server, so there is no copy to restore.",
+      body: "Your characters, stories, personas, and key are kept in this browser, and nowhere else.",
+      noServer: "Racter has no server, so there is no copy to restore.",
       loss: "Clearing this site's data, or the browser's, deletes all of it for good. The browser may also clear it when space runs low, and Racter asks it not to, which is a request, not a promise.",
       joke: "Your stories have exactly one home. Treat it kindly.",
     },

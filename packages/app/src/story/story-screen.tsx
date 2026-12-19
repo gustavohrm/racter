@@ -323,6 +323,7 @@ export function StoryScreen({
             </li>
           ) : null}
         </ol>
+        {messages.length === 0 && !reply ? <p className="hint">{t("story.empty", { name: characterName })}</p> : null}
         <output className="visually-hidden">{announcement}</output>
 
         {failure ? (

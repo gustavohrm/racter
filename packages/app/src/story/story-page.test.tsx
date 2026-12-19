@@ -148,6 +148,21 @@ describe("the story's messages", () => {
     expect(within(items[2]!).getByText("Keeper")).toBeVisible();
   });
 
+  it("says who writes first when the story has no messages, and not once it has any", async () => {
+    const empty = await setup({ messages: [] });
+    const first = renderStory(empty.services);
+
+    expect(
+      await screen.findByText("Nothing has been said yet. Write the first line, or ask Keeper to open the scene."),
+    ).toBeVisible();
+    first.unmount();
+
+    const started = await setup();
+    renderStory(started.services);
+    await screen.findByRole("heading", { level: 1, name: "Landfall" });
+    expect(screen.queryByText(/Nothing has been said yet/)).not.toBeInTheDocument();
+  });
+
   it("shows the character's name when the story has no title", async () => {
     const { services } = await setup();
     await services.storage.stories.put(story({ title: "" }));
@@ -508,6 +523,19 @@ describe("the storage notice", () => {
 
     await screen.findByRole("heading", { level: 1, name: "Landfall" });
     expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
+  });
+
+  it("shows the first sentence, and keeps the rest behind More until it is opened", async () => {
+    const { services } = await setup();
+    renderStory(services);
+
+    expect(await screen.findByText(/kept in this browser, and nowhere else\.$/)).toBeVisible();
+    const rest = screen.getByText("Racter has no server, so there is no copy to restore.");
+    expect(rest).not.toBeVisible();
+    await userEvent.click(screen.getByText("More"));
+    expect(rest).toBeVisible();
+    expect(screen.getByText(/Clearing this site.s data/)).toBeVisible();
+    expect(screen.getByText("Your stories have exactly one home. Treat it kindly.")).toBeVisible();
   });
 
   it("does not show once the user has more than one story", async () => {

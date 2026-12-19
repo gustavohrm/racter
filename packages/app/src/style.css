@@ -277,8 +277,11 @@
   .select {
     min-height: 2.75rem;
   }
-  label:has(> input.checkbox, > input.radio) {
+  label:has(> input.checkbox, > input.radio):not(.items-start) {
     min-height: 2.75rem;
     align-items: center;
+  }
+  summary {
+    padding-block: 0.625rem;
   }
 }

@@ -11,7 +11,7 @@ export function StoryNotices({ onDismiss }: { onDismiss: () => void }) {
 
   return (
     <div className="card stack tight">
-      <StorageNotice />
+      <StorageNotice isCompact />
       <div>
         <button type="button" className="btn sm" onClick={onDismiss}>
           {t("story.notice.dismiss")}
