@@ -4,7 +4,7 @@ import { createScriptedProvider } from "@racter/app/ai/scripted";
 import { expect, it } from "vitest";
 
 import { loadTranscript } from "./data.ts";
-import { readJson, hash, save } from "./files.ts";
+import { EvalError, readJson, hash, save } from "./files.ts";
 import { models, pair, temporary } from "./fixtures.ts";
 import {
   agreement,
@@ -15,6 +15,7 @@ import {
   judge,
   sampleRun,
   serializePair,
+  type Choice,
 } from "./judge.ts";
 it("shows the judge old events through the point and only recent dialogue", async () => {
   const transcript = await loadTranscript(await temporary(), "harbour");
@@ -53,14 +54,15 @@ it("rotates blind pairs across story, model and kind using the run seed", async 
   const sample = sampleRun({ seed: 10, pairs });
   expect(sample).toEqual(sampleRun({ seed: 10, pairs }));
   expect(sample.pairs).not.toEqual(sampleRun({ seed: 11, pairs }).pairs);
-  expect(new Set(sample.pairs.map((p) => p.message)).size).toBe(30);
-  for (let i = 0; i < 28; i += 4) {
+  // The whole pool, in rotation, so pairs asked after the first 30 rotate the same way.
+  expect(new Set(sample.pairs.map((p) => p.message)).size).toBe(160);
+  for (let i = 0; i < 160; i += 4) {
     expect(new Set(sample.pairs.slice(i, i + 4).map((p) => p.message[0])).size).toBe(4);
   }
   const root = await temporary();
   const model = models[3]!;
   const provider = createScriptedProvider({
-    objects: Array(30).fill({ choice: "A", reason: "Fits." }),
+    objects: Array(160).fill({ choice: "A", reason: "Fits." }),
     objectRequestObserver: (r) => {
       expect(r.messages[0]!.content).not.toContain("a/cheap");
     },
@@ -81,14 +83,86 @@ it("keeps a fully filtered reply in the blind calibration sample", () => {
   const record = { story: "harbour", model: "a/cheap", kind: "scene", pair: { ...pair, A: "" } };
   expect(sampleRun({ seed: 0, pairs: Array(30).fill(record) }).pairs[0]?.A).toBe("");
 });
-it("ignores human ties only and passes at exactly 80 percent", () => {
-  expect(agreement(["A", "A", "B", "B", "A", "tie"], ["A", "A", "B", "B", "tie", "A"])).toEqual({
-    matched: 4,
-    total: 5,
-    passed: true,
-  });
+it("ignores human ties only and passes at exactly 80 percent of at least 20 preferences", () => {
+  const human = [...Array<Choice>(20).fill("A"), "tie" as const];
+  // 16 of 20 agree; the judge's tie on the 17th counts against it, and the human tie drops out.
+  const answers = [...Array<Choice>(16).fill("A"), "tie" as const, ...Array<Choice>(3).fill("B"), "A" as const];
+  expect(agreement(human, answers)).toEqual({ matched: 16, total: 20, passed: true });
+  expect(agreement(human, ["B", ...answers.slice(1)])).toEqual({ matched: 15, total: 20, passed: false });
   expect(agreement(["tie"], ["tie"]).passed).toBe(false);
-  expect(agreement(["A", "B", "B", "A"], ["A", "B", "B", "B"]).passed).toBe(false);
+});
+it("fails fewer than 20 preferences however well the judge agrees", () => {
+  // 80% of a handful is noise: 4 of 5 has a 95% Wilson interval from 38% to 96%.
+  expect(agreement([...Array<Choice>(25).fill("tie"), ...Array<Choice>(5).fill("A")], Array(30).fill("A"))).toEqual({
+    matched: 5,
+    total: 5,
+    passed: false,
+  });
+  expect(agreement(Array(19).fill("A"), Array(19).fill("A")).passed).toBe(false);
+});
+it("asks for more pairs, in sample order, until 20 are not ties", async () => {
+  const root = await temporary();
+  const model = models[3]!;
+  const pairs = Array.from({ length: 40 }, (_, index) => ({ ...pair, message: "Pair " + index }));
+  const provider = createScriptedProvider({ objects: Array(40).fill({ choice: "A", reason: "Fits." }) });
+  const shown: string[] = [];
+
+  const result = await calibrate({
+    root,
+    model,
+    provider,
+    pairs,
+    // The first 15 are ties, so the first 30 hold 15 preferences, and 5 more are needed.
+    ask: async ({ message }) => (shown.push(message) <= 15 ? "tie" : "A"),
+  });
+
+  expect(shown).toEqual(pairs.slice(0, 35).map(({ message }) => message));
+  expect(provider.log).toHaveLength(35);
+  expect(result).toEqual({ matched: 20, total: 20, passed: true });
+  await expect(requireCalibration(root, model.id)).resolves.toBeUndefined();
+});
+it("fails, saying so, when the pairs run out before 20 preferences, without paying the judge", async () => {
+  const root = await temporary();
+  const model = models[3]!;
+  const provider = createScriptedProvider({ objects: Array(32).fill({ choice: "A", reason: "Fits." }) });
+  let asked = 0;
+
+  const calibration = calibrate({
+    root,
+    model,
+    provider,
+    pairs: Array(32).fill(pair),
+    ask: async () => (++asked <= 13 ? "tie" : "A"),
+  });
+
+  await expect(calibration).rejects.toThrow(/19 of the 32 pairs.*at least 20/);
+  await expect(calibration).rejects.toBeInstanceOf(EvalError);
+  expect(asked).toBe(32);
+  expect(provider.log).toHaveLength(0);
+  await expect(requireCalibration(root, model.id)).rejects.toThrow(/calibrat/);
+});
+it("keeps the previous calibration when the pairs run out", async () => {
+  const root = await temporary();
+  const model = models[3]!;
+  const verdicts = Array(30).fill({ choice: "A", reason: "Fits." });
+  await calibrate({
+    root,
+    model,
+    provider: createScriptedProvider({ objects: verdicts }),
+    pairs: Array(30).fill(pair),
+    ask: async () => "A",
+  });
+
+  const calibration = calibrate({
+    root,
+    model,
+    provider: createScriptedProvider(),
+    pairs: Array(30).fill(pair),
+    ask: async () => "tie",
+  });
+
+  await expect(calibration).rejects.toThrow(/at least 20/);
+  await expect(requireCalibration(root, model.id)).resolves.toBeUndefined();
 });
 it("assigns both orders repeatably", () => {
   const order = () => Array.from({ length: 20 }, (_, i) => orderPair(73, i));

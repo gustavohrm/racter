@@ -25,6 +25,8 @@ const Pair = object({
 });
 export type Pair = Infer<typeof Pair>;
 const SAMPLE = 30;
+// Fewer is noise: 4 of 5 agreeing has a 95% Wilson interval from 38% to 96%.
+const REQUIRED_PREFERENCES = 20;
 export const Pairs = array(Pair, { min: SAMPLE, max: 100000 });
 
 export function contextFor(transcript: Transcript, probe: Probe) {
@@ -64,15 +66,13 @@ export function sampleRun(input: unknown) {
     group.push(entry.pair);
     groups.set(key, group);
   }
+  // The whole pool in rotation: calibrate asks the first 30, and more in the same order when too many are ties.
   const sample: Pair[] = [];
-  for (let round = 0; sample.length < SAMPLE; round++) {
+  for (let round = 0; sample.length < pairs.length; round++) {
     for (const group of groups.values()) {
       const pair = group[round];
       if (pair) {
         sample.push(pair);
-      }
-      if (sample.length === SAMPLE) {
-        break;
       }
     }
   }
@@ -104,15 +104,15 @@ export function agreement(human: Choice[], answers: Choice[]) {
       }
     }
   });
-  return { matched, total, passed: total > 0 && matched / total >= 0.8 };
+  return { matched, total, passed: total >= REQUIRED_PREFERENCES && matched / total >= 0.8 };
 }
 
 const Calibration = object({
   model: Model,
   inputHash: string({ min: 64, max: 64 }),
   prompt: string({ min: 1, max: 64 }),
-  human: array(Choice, { min: SAMPLE, max: SAMPLE }),
-  answers: array(Verdict, { min: SAMPLE, max: SAMPLE }),
+  human: array(Choice, { min: SAMPLE, max: 100000 }),
+  answers: array(Verdict, { min: SAMPLE, max: 100000 }),
 });
 function calibrationFile(root: string, model: string) {
   return join(root, ".out", "calibration", hash(model) + ".json");
@@ -155,14 +155,26 @@ interface CalibrationOptions {
 }
 export async function calibrate(options: CalibrationOptions) {
   const { root, model, ask } = options;
-  const pairs = checked(Pairs, options.pairs, "calibration pairs (at least 30)").slice(0, SAMPLE);
+  const pool = checked(Pairs, options.pairs, "calibration pairs (at least 30)");
   const human: Choice[] = [];
-  const answers: Infer<typeof Verdict>[] = [];
-  for (const pair of pairs) {
+  let preferences = 0;
+  for (const pair of pool) {
+    if (human.length >= SAMPLE && preferences >= REQUIRED_PREFERENCES) {
+      break;
+    }
     // Only one terminal question may be open at a time.
     // oxlint-disable-next-line no-await-in-loop
-    human.push(await ask(pair));
+    const choice = await ask(pair);
+    human.push(choice);
+    preferences += choice === "tie" ? 0 : 1;
   }
+  if (preferences < REQUIRED_PREFERENCES) {
+    throw new EvalError(
+      `Only ${preferences} of the ${pool.length} pairs were not ties, and calibration needs at least ${REQUIRED_PREFERENCES}. Calibrate with more pairs.`,
+    );
+  }
+  const pairs = pool.slice(0, human.length);
+  const answers: Infer<typeof Verdict>[] = [];
   for (const pair of pairs) {
     // Keep requests in the same order as the blind choices and avoid a burst of paid calls.
     // oxlint-disable-next-line no-await-in-loop

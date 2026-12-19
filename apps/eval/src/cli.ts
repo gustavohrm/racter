@@ -17,7 +17,7 @@ import { trackSpend, describeSpending } from "./spend.ts";
 const ROOT = resolve(import.meta.dirname, "..");
 const USAGE = [
   "pnpm eval run --config FILE [--budget USD] [--yes]    Compare approved transcripts after calibration.",
-  "pnpm eval calibrate --judge VENDOR/MODEL (--pairs FILE | --run SLUG)    Score 30 blind pairs.",
+  "pnpm eval calibrate --judge VENDOR/MODEL (--pairs FILE | --run SLUG)    Score 30 or more blind pairs.",
   "pnpm eval draft --plan FILE --model VENDOR/MODEL    Generate an unapproved transcript.",
   "pnpm eval clean    Delete generated memory snapshots without making paid requests.",
   "Set OPENROUTER_API_KEY for paid commands. See apps/eval/README.md for formats.",
