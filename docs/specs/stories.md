@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 scope: Characters, personas, and stories in the Chat mode, the screens that create, play, list, and delete them, what the model is sent, and what Racter stores and where.
 ---
 
@@ -20,15 +20,15 @@ The mode is called Chat; the thing you open, play, and resume is a story, in thi
 
 A character holds:
 
-| Field            | Required | What it is                                                                                                                                  |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name             | Yes      | What the character is called.                                                                                                               |
-| Description      | Yes      | Free text: who they are, their past, how they come across. What the author writes.                                                          |
-| Personality      | Yes      | The structured profile [Simulation](simulation.md#personality) reads: traits, values, fears, wants, voice, limits, and reactions to stress. |
-| Picture          | No       | Shown in lists and beside the character's messages.                                                                                         |
-| Default scenario | No       | Where and when a new story starts, and what is going on. A new story copies it and can change it.                                           |
-| Opening message  | No       | What the character says first. A new story copies it and can change it.                                                                     |
-| Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                             |
+| Field            | Required | What it is                                                                                                                                               |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name             | Yes      | What the character is called.                                                                                                                            |
+| Description      | Yes      | Free text: who they are, their past, how they come across. What the author writes.                                                                       |
+| Personality      | Yes      | The structured profile [Simulation](simulation.md#personality) reads: traits, values, fears, wants, voice, limits, reactions to stress, and temperament. |
+| Picture          | No       | Shown in lists and beside the character's messages.                                                                                                      |
+| Default scenario | No       | Where and when a new story starts, and what is going on. A new story copies it and can change it.                                                        |
+| Opening message  | No       | What the character says first. A new story copies it and can change it.                                                                                  |
+| Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                                          |
 
 - The personality is drafted by the model from the description when the character is saved, and shown for the author to correct. Writing a character stays writing a description; the structure is there for the model, and the author has the last word on it. Drafting it needs a connected key, so creating a character does too, as playing does; without one, the editor points to Settings.
 - Editing a character reaches every story that uses it, from the next reply. What happened inside a story is that story's memory, so an edit fixes who the character is without rewriting anyone's history.
