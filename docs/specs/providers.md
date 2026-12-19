@@ -26,7 +26,7 @@ Not supported, on purpose:
 
 ## Keys
 
-A provider has one key. Settings shows whether one is saved, never the key itself, with Replace and Remove. Rejected: several labelled keys per provider with one active, which the first version of this spec had. It served people who split a work and a personal account, a case nobody has asked for, at the cost of a list, labels, and an "active" state on every key.
+A provider has one key. Settings shows whether one is saved, with Replace and Remove, and the key only masked, as [Security](../guidelines/security.md#api-keys) records, never whole. Rejected: several labelled keys per provider with one active, which the first version of this spec had. It served people who split a work and a personal account, a case nobody has asked for, at the cost of a list, labels, and an "active" state on every key.
 
 There are two ways in:
 
@@ -49,7 +49,13 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
 
 - The model list comes from the provider (`TextProvider.listModels`) when the model picker opens, and can be searched. Racter keeps no model list of its own, because it would be wrong by next Tuesday.
 - Each model shows its price as the provider lists it, per million tokens of input and of output. Racter shows those prices and never estimates what a reply or a story costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Details such as the context window show once a model is picked. Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare.
-- Each story has its own model. A new story starts with the one the last story was created or switched to, and the user can switch it at any time: the next reply comes from the new model, and the story so far goes along unchanged. The first story asks the user to pick one.
+- Each story has its own model. A new story starts with the one the last story was created or switched to, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A preference that is missing or does not fit reads as no choice, so the first story asks the user to pick one.
+- The user can switch a story's model at any time, from the story's details, as [Stories](stories.md#playing) says where:
+  - "Change model" opens the picker on the story's model, and "Use this model" makes the change. Choosing in the picker changes nothing by itself, because the arrow keys move a radio group's choice, and a key press must not move a story to a model that bills differently. The panel says the provider bills the new model's prices.
+  - The next reply, and each reflection after it, comes from the new model, and the story so far goes along unchanged. Nothing already written is changed, and the story's place in the list of recently played stories does not move.
+  - A switch made while a reply is being written waits for it, and that reply finishes on the model it began with. The wait shows as busy, not as blocked, and can be given up with Cancel, which leaves the story on its model.
+  - A story is changed one at a time across tabs, as [Architecture](../architecture.md#storage) records, so a switch also waits for another tab's reply, and fails as `simulation.story-missing` if the story was deleted meanwhile.
+  - A failed reply whose message says to pick another model (`invalid-request`, `unavailable`, and `invalid-output`) has a "Pick another model" button, which opens the details with the picker.
 - Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The picker does not filter on them: every listed model can play.
 - Every request uses the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
 
@@ -81,10 +87,10 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 The provider contract, designed with the first story feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
 
 - `listModels` returns each model id once, each with a non-empty name, its listed prices, its context window, and what it supports.
-- `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error.
+- `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error, which includes OpenRouter answering with a server error (a 5xx status): the key was not judged, so it is neither saved nor reported as refused.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
 - A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.
-- Every failure is a `ProviderError` naming the provider, and no error ever contains the key or the request's messages, in its message, stack, or cause.
+- Every failure is a `ProviderError` naming the provider, and no error ever contains the key or the request's messages, in its message, stack, or cause. The cause is built, not kept: it holds only the HTTP status, the provider's own error code with any key removed and cut to 300 characters, and a fixed message naming the status. The error the SDK threw, and the text the provider sent back, which can quote the request, are never kept.
 - `generateObject` returns only an answer its schema accepts. An answer that does not parse or fit is asked for once more, with the failure named, as [Simulation](simulation.md#structured-answers) records, and a second such answer fails as `invalid-output`.
 - `generateObject` offers the request's tools only to a model that supports tools, runs each call's input through the tool's schema before running it, and stops offering them after the request's limit of calls.
