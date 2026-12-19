@@ -1,4 +1,13 @@
-import { INTENTION_HOLDERS, INTENTION_STATUSES, type MemoryEntry, type MemoryKind } from "../memory/schema";
+import {
+  INTENTION_HOLDERS,
+  INTENTION_STATUSES,
+  PRESENT_ITEM_MAX,
+  PRESENT_MAX,
+  SHORT_TEXT_MAX,
+  SUMMARY_TEXT_MAX,
+  type MemoryEntry,
+  type MemoryKind,
+} from "../memory/schema";
 import { RELATIONSHIP_LEVELS } from "../stories/schema";
 
 /** How the details panel edits one value of a memory entry. */
@@ -22,6 +31,8 @@ export type FieldName =
 export interface Field {
   name: FieldName;
   type: FieldType;
+  /** The most characters the field takes, which is where storage would refuse more; absent for a select. */
+  max?: number;
 }
 
 /** What the form holds while an entry is edited: every value as the text the user sees and changes. */
@@ -53,29 +64,34 @@ export function fieldsOf(kind: MemoryKind): Field[] {
   switch (kind) {
     case "scene":
       return [
-        { name: "place", type: "text" },
-        { name: "present", type: "lines" },
-        { name: "time", type: "text" },
-        { name: "situation", type: "area" },
+        { name: "place", type: "text", max: SHORT_TEXT_MAX },
+        // One name to a line, so the room for the lines' breaks comes on top of the names.
+        { name: "present", type: "lines", max: PRESENT_MAX * (PRESENT_ITEM_MAX + 1) },
+        { name: "time", type: "text", max: SHORT_TEXT_MAX },
+        { name: "situation", type: "area", max: SHORT_TEXT_MAX },
       ];
     case "emotions":
-      return [{ name: "mood", type: "area" }, ...RELATIONSHIP_LEVELS.map((name): Field => ({ name, type: "select" }))];
+      return [
+        { name: "mood", type: "area", max: SHORT_TEXT_MAX },
+        ...RELATIONSHIP_LEVELS.map((name): Field => ({ name, type: "select" })),
+      ];
     case "episode":
       return [
-        { name: "text", type: "area" },
+        { name: "text", type: "area", max: SHORT_TEXT_MAX },
         { name: "importance", type: "select" },
         { name: "intensity", type: "select" },
       ];
     case "intention":
       return [
-        { name: "text", type: "area" },
+        { name: "text", type: "area", max: SHORT_TEXT_MAX },
         { name: "holder", type: "select" },
         { name: "status", type: "select" },
       ];
     case "summary":
+      return [{ name: "text", type: "area", max: SUMMARY_TEXT_MAX }];
     case "fact":
     case "belief":
-      return [{ name: "text", type: "area" }];
+      return [{ name: "text", type: "area", max: SHORT_TEXT_MAX }];
   }
 }
 

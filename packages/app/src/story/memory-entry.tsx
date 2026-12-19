@@ -127,7 +127,7 @@ export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRo
             id={id}
             className="ipt"
             value={value}
-            maxLength={2000}
+            maxLength={field.max}
             onKeyDown={cancelOnEscape}
             onChange={(event) => {
               set(event.target.value);
@@ -139,7 +139,7 @@ export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRo
             className="textarea"
             rows={field.type === "lines" ? 3 : 4}
             value={value}
-            maxLength={field.type === "lines" ? 6000 : 20_000}
+            maxLength={field.max}
             onKeyDown={cancelOnEscape}
             onChange={(event) => {
               set(event.target.value);
