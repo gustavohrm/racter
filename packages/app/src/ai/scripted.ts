@@ -41,7 +41,12 @@ export interface ScriptedObjectReply {
 export interface ScriptedRequestLog {
   operation: "listModels" | "checkKey" | "streamText" | "generateObject";
   key?: string;
-  request?: TextRequest;
+  request?: {
+    modelId: string;
+    instructionLength: number;
+    messageCount: number;
+    cacheBreakpointCount: number;
+  };
 }
 
 export interface ScriptedProviderScript {
@@ -63,6 +68,15 @@ const defaultModel: ModelInfo = {
   pricing: { input: 0, output: 0 },
   supports: { tools: true, structuredOutputs: true, jsonMode: true },
 };
+
+function requestSummary(request: TextRequest): NonNullable<ScriptedRequestLog["request"]> {
+  return {
+    modelId: request.model.id,
+    instructionLength: request.instructions.length,
+    messageCount: request.messages.length,
+    cacheBreakpointCount: request.messages.filter((message) => message.isCacheBreakpoint).length,
+  };
+}
 
 /** Creates a deterministic, no-network provider used by app and conformance tests. */
 export function createScriptedProvider(
@@ -89,7 +103,7 @@ export function createScriptedProvider(
       return answer ?? { valid: true };
     },
     streamText(request) {
-      logs.push({ operation: "streamText", request });
+      logs.push({ operation: "streamText", request: requestSummary(request) });
       const reply = streamReplies.shift() ?? { chunks: [""], finishReason: "stop" as const };
       return (async function* (): AsyncGenerator<TextEvent> {
         if (request.signal?.aborted) {
@@ -122,7 +136,7 @@ export function createScriptedProvider(
       })();
     },
     async generateObject<T>(request: ObjectRequest<T>): Promise<T> {
-      logs.push({ operation: "generateObject", request });
+      logs.push({ operation: "generateObject", request: requestSummary(request) });
       const maxToolCalls = request.maxToolCalls ?? 3;
       let calls = 0;
       for (let attempt = 0; attempt < 2; attempt += 1) {
