@@ -79,9 +79,9 @@ export function PersonasPage() {
           {personas.value.map((persona) => (
             <li key={persona.id} className="card p-sm">
               <div className="cluster between">
-                <div className="cluster">
+                <div className="cluster min-w-0 flex-nowrap">
                   <Avatar picture={persona.picture} name={persona.name} />
-                  <strong>{persona.name}</strong>
+                  <strong className="min-w-0 wrap-anywhere">{persona.name}</strong>
                   {persona.isDefault ? <span className="badge">{t("personas.defaultBadge")}</span> : null}
                 </div>
                 <div className="cluster">
@@ -237,9 +237,10 @@ function PersonaForm({
         </p>
       </div>
       <PicturePicker value={picture} name={name} onChange={setPicture} />
-      <label className="checkbox">
+      <label className="cluster tight">
         <input
           type="checkbox"
+          className="checkbox"
           checked={isDefault}
           onChange={(event) => {
             setIsDefault(event.target.checked);

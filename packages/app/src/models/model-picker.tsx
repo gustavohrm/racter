@@ -88,16 +88,16 @@ export function ModelPicker({ models, value, onChange }: ModelPickerProps) {
       <div className="max-h-80 overflow-y-auto">
         <div className="stack tight">
           {rows.map((model) => (
-            <label key={model.id} className="card soft hoverable p-sm cluster tight items-start">
+            <label key={model.id} className="card soft hoverable p-sm cluster tight flex-nowrap items-start">
               <input
                 type="radio"
-                className="radio"
+                className="radio shrink-0"
                 name={name}
                 value={model.id}
                 checked={model.id === value}
                 onChange={() => onChange(model.id)}
               />
-              <span className="stack tight">
+              <span className="stack tight min-w-0">
                 <span className="text-label">{model.name}</span>
                 <span className="text-body break-all">{model.id}</span>
                 <ModelDetails model={model} />
