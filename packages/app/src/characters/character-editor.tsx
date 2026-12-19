@@ -220,7 +220,7 @@ export function CharacterEditor({ character }: { character: Character | undefine
             </h2>
             <p>{t("characters.draft.intro")}</p>
             {needsKey ? (
-              <div role="alert" className="alert destructive stack tight">
+              <div role="alert" className="alert stack tight">
                 <p>{t("characters.draft.noKey")}</p>
                 <div>
                   <Link className="btn sm" to="/settings" target="_blank" rel="noopener">

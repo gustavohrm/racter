@@ -97,7 +97,7 @@ export function PersonasPage() {
                   </button>
                   <button
                     type="button"
-                    className="btn sm destructive"
+                    className="btn sm soft destructive"
                     aria-label={`${t("common.delete")} ${persona.name}`}
                     onClick={() => void remove(persona)}
                   >

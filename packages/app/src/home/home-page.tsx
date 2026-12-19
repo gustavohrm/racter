@@ -80,7 +80,7 @@ export function HomePage() {
                 </Link>
                 <button
                   type="button"
-                  className="btn sm destructive"
+                  className="btn sm soft destructive"
                   aria-label={t("home.delete.button", { name: label })}
                   onClick={() => void remove(story.id, label)}
                 >
