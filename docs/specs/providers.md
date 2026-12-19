@@ -72,6 +72,7 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 | `network`         | The provider could not be reached. Check the connection and try again.                                            |
 | `unavailable`     | The provider or the model is down or overloaded. Try again later, or pick another model.                          |
 | `invalid-request` | The provider refused the request, such as an unknown model or a story too long for the model. Pick another model. |
+| `invalid-output`  | The model's answer did not fit what Racter asked, twice. Try again, or pick another model.                        |
 | `aborted`         | Nothing: the user stopped it.                                                                                     |
 | `unknown`         | Something failed that Racter could not classify. Try again; the details are in the console.                       |
 
@@ -84,6 +85,6 @@ The provider contract, designed with the first story feature as [Architecture](.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
 - A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.
-- Every failure is a `ProviderError` naming the provider, and no error ever contains the key, in its message, stack, or cause.
-
-Tool calls and structured output join the contract with the pipeline that uses them, as [Simulation](simulation.md#contract) records.
+- Every failure is a `ProviderError` naming the provider, and no error ever contains the key or the request's messages, in its message, stack, or cause.
+- `generateObject` returns only an answer its schema accepts. An answer that does not parse or fit is asked for once more, with the failure named, as [Simulation](simulation.md#structured-answers) records, and a second such answer fails as `invalid-output`.
+- `generateObject` offers the request's tools only to a model that supports tools, runs each call's input through the tool's schema before running it, and stops offering them after the request's limit of calls.
