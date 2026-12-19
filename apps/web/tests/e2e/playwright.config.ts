@@ -11,6 +11,8 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
+  // One retry in CI, as docs/stack-tests.md sets for browser tests; a test that needs it shows as flaky.
+  retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: { baseURL: ORIGIN, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
