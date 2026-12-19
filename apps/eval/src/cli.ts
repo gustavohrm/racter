@@ -1,0 +1,168 @@
+import { resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { parseArgs } from "node:util";
+
+import { ProviderError } from "@racter/app/ai/types";
+import { createTransformersEmbedder } from "@racter/app/memory/transformers";
+
+import { Model, RunName, parseConfig, loadCorpus } from "./data.ts";
+import { draft } from "./draft.ts";
+import { checked, EvalError, missing, readJson, safe } from "./files.ts";
+import { calibrate, Pairs, type Choice, type Pair } from "./judge.ts";
+import { findModel, run } from "./run.ts";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const USAGE = [
+  "pnpm eval run --config FILE [--budget USD] [--yes]    Compare approved transcripts after calibration.",
+  "pnpm eval calibrate --judge VENDOR/MODEL (--pairs FILE | --run SLUG)    Score 30 blind pairs.",
+  "pnpm eval draft --plan FILE --model VENDOR/MODEL    Generate an unapproved transcript.",
+  "Set OPENROUTER_API_KEY for paid commands. See apps/eval/README.md for formats.",
+];
+function print(line: string) {
+  process.stdout.write(safe(line) + "\n");
+}
+
+function required(value: string | undefined, option: string): string {
+  if (!value?.trim()) {
+    throw new EvalError("Missing --" + option + ". See --help.");
+  }
+  return value;
+}
+function argumentsFor(args: string[]) {
+  const [command, ...rest] = args;
+  const value = { type: "string" } as const;
+  const flag = { type: "boolean" } as const;
+  if (command === "run") {
+    const { values } = parseArgs({ args: rest, options: { config: value, budget: value, yes: flag } });
+    const budget = values.budget === undefined ? undefined : Number(values.budget);
+    if (
+      budget !== undefined &&
+      (!/^\d*\.?\d+$/.test(values.budget!) || !(budget > 0 && budget <= Number.MAX_SAFE_INTEGER))
+    ) {
+      throw new EvalError("Use a positive decimal USD amount for --budget.");
+    }
+    return { command, config: required(values.config, "config"), budget, yes: values.yes } as const;
+  }
+  if (command === "calibrate") {
+    const { values } = parseArgs({ args: rest, options: { judge: value, pairs: value, run: value } });
+    if (values.run !== undefined && values.pairs !== undefined) {
+      throw new EvalError("Choose either --pairs or --run.");
+    }
+    const pairs =
+      values.run === undefined
+        ? required(values.pairs, "pairs")
+        : resolve(ROOT, ".out", checked(RunName, values.run, "run name"), "pairs.json");
+    return { command, model: checked(Model, required(values.judge, "judge"), "judge"), pairs } as const;
+  }
+  if (command === "draft") {
+    const { values } = parseArgs({ args: rest, options: { model: value, plan: value } });
+    return {
+      command,
+      model: checked(Model, required(values.model, "model"), "model"),
+      plan: required(values.plan, "plan"),
+    } as const;
+  }
+  throw new EvalError("Unknown command. See --help.");
+}
+
+async function execute(args: string[]) {
+  const input = argumentsFor(args);
+  const key = process.env.OPENROUTER_API_KEY?.trim();
+  if (!key) {
+    throw new EvalError("Set OPENROUTER_API_KEY before making paid requests.");
+  }
+  const { createOpenRouterProvider } = await import("@racter/app/ai/openrouter");
+  const provider = createOpenRouterProvider({
+    getKey: async () => key,
+    fetch: async (request, init) => {
+      const url = new URL(request instanceof Request ? request.url : request);
+      if (url.origin !== "https://openrouter.ai") {
+        throw new EvalError("Unexpected provider origin.");
+      }
+      return fetch(request, { ...init, redirect: "error" });
+    },
+  });
+  let terminal: ReturnType<typeof createInterface> | undefined;
+  async function question(text: string) {
+    terminal ??= createInterface({ input: process.stdin, output: process.stdout });
+    return (await terminal.question(text)).trim().toLowerCase();
+  }
+  async function ask(pair: Pair): Promise<Choice> {
+    print(JSON.stringify(pair, null, 2));
+    for (;;) {
+      // Wait for a valid choice before showing the next pair.
+      // oxlint-disable-next-line no-await-in-loop
+      const choice = await question("A, B or tie? ");
+      if (choice === "a") {
+        return "A";
+      }
+      if (choice === "b") {
+        return "B";
+      }
+      if (choice === "tie") {
+        return "tie";
+      }
+    }
+  }
+  try {
+    if (input.command === "run") {
+      const raw = await readJson(input.config);
+      const config = parseConfig(
+        input.budget !== undefined && raw && typeof raw === "object" ? { ...raw, budget: input.budget } : raw,
+      );
+      const embedder = createTransformersEmbedder({ modelPath: resolve(ROOT, "../../.cache/models") });
+      await run({
+        root: ROOT,
+        transcripts: await loadCorpus(ROOT, config.transcripts),
+        provider,
+        config,
+        embedder,
+        print,
+        now: () => new Date(),
+        confirm: async () => input.yes === true || (await question("Continue? [y/N] ")) === "y",
+      });
+      return;
+    }
+    if (input.command === "draft") {
+      const plan = await readJson(input.plan);
+      const model = findModel(await provider.listModels(), input.model);
+      await draft({ root: ROOT, provider, model, plan });
+      print("Draft saved. Review the manifest, write probes and approve the transcript before running.");
+      return;
+    }
+    const pairs = checked(Pairs, await readJson(input.pairs), "pairs file (at least 30 pairs)");
+    const model = findModel(await provider.listModels(), input.model);
+    const result = await calibrate({ root: ROOT, provider, model, pairs, ask });
+    print(
+      `Agreement ${result.matched}/${result.total} excluding human ties. Calibration ${result.passed ? "passed" : "failed"}.`,
+    );
+    if (!result.passed) {
+      process.exitCode = 1;
+    }
+  } finally {
+    terminal?.close();
+  }
+}
+
+export async function main(args: string[]): Promise<void> {
+  if (args.includes("--help") || !args.length) {
+    print(USAGE.join("\n"));
+    return;
+  }
+  try {
+    await execute(args);
+  } catch (error) {
+    let message = "Evaluation failed. Check input files, the local embedding model and output permissions.";
+    if (error instanceof EvalError) {
+      message = error.message;
+    } else if (error instanceof ProviderError) {
+      message = "OpenRouter request failed (" + error.kind + ").";
+    } else if (missing(error)) {
+      message = "Missing input file. Check the paths in the command and transcript directory.";
+    } else if (error instanceof TypeError) {
+      message = "Invalid arguments. See --help.";
+    }
+    process.stderr.write(message + "\n");
+    process.exitCode = 1;
+  }
+}

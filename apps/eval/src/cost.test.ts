@@ -1,0 +1,22 @@
+import { createScriptedProvider } from "@racter/app/ai/scripted";
+import { expect, it } from "vitest";
+
+import { meter, price } from "./cost.ts";
+import { models } from "./fixtures.ts";
+it("rounds prompt and answer separately at four characters per token", () => {
+  expect(price(models[0]!, { input: 5, output: 4 })).toBeCloseTo(0.000004, 10);
+});
+it("meters each provider call, even within a single reply", async () => {
+  const provider = createScriptedProvider({ streams: [{ chunks: ["abcd"] }] });
+  const wallet = meter(provider, 0.000003);
+  const request = { model: models[0]!, instructions: "abcd", messages: [] };
+  async function consume() {
+    for await (const event of wallet.provider.streamText(request)) {
+      expect(event).toBeDefined();
+    }
+  }
+  await consume();
+  expect(wallet.spent()).toBeCloseTo(0.000003, 10);
+  await expect(consume()).rejects.toMatchObject({ kind: "aborted" });
+  expect(provider.log).toHaveLength(1);
+});

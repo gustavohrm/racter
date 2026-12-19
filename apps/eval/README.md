@@ -1,0 +1,80 @@
+# Racter evaluation
+
+Compare the app's real reply pipelines on the same stories. Run commands from the repository root with the workspace's pinned Node and pnpm. Use `pnpm test apps/eval` for offline tests. Each command accepts `--help`.
+
+A real evaluation needs the embedding files from the web build in `.cache/models` and an OpenRouter key in the process environment as `OPENROUTER_API_KEY`. Never put the key in a file or command argument. The host only allows requests to the OpenRouter origin and refuses redirects. Use fictional stories suitable for sharing with the selected models.
+
+```sh
+pnpm eval draft --plan apps/eval/plans/harbour.json --model vendor/strong
+pnpm eval calibrate --judge judge-vendor/model --pairs pairs.json
+pnpm eval run --config run.json --budget 25
+```
+
+Replace the example model IDs with listed OpenRouter IDs. **Draft and calibrate make paid calls when invoked.** Run shows a USD estimate and waits for `y` before generating anything. Pass `--yes` to skip confirmation. Paths supplied on the command line are relative to the current directory. The host reads UTF-8 JSON, up to 128 MiB per file.
+
+## Draft and review
+
+[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. A draft never replaces an existing directory.
+
+Review the five files in `apps/eval/transcripts/<name>/`. All message numbers start at **1** and include the message at that number.
+
+- `character.json` and `persona.json` hold one record each, following the [app schemas](../../packages/app/src/stories/schema.ts). Use IDs without colons. The character's scenario sets the scene.
+- `messages.json` is an ordered array of objects like `{"author":"user","text":"Who owns the ferry?"}`. Authors are `user` and `character`. Include any opening line in the history. Text is nonblank and at most 100,000 characters.
+- `manifest.json` lists one to 600 planted items. Check each against the actual line. Kinds are `fact`, `promise`, `mood-turn`, `scene-change` and `old-event`. Item descriptions hold up to 4,000 characters.
+- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single string or any of up to 100 alternatives matches as a case-insensitive substring. Leave it out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure` and `voice`.
+
+For example, a manifest and two probes might read as follows.
+
+```json
+{
+  "approved": false,
+  "items": [{ "point": 2, "kind": "fact", "text": "The ferry is called Kestrel." }]
+}
+```
+
+```json
+[
+  { "point": 320, "kind": "recall", "message": "What was the ferry called?", "expected": ["Kestrel", "the little hawk"] },
+  { "point": 354, "kind": "voice", "message": "Talk me through this fog." }
+]
+```
+
+Set `approved` to `true` by hand only after reviewing the story and its probes. A run requires three to five approved transcripts of 300 to 600 messages each.
+
+## Calibrate the judge
+
+For the first calibration, prepare a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `history` (one to twelve messages in transcript format), `message` (the new user line), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order. For later calibrations, use `pnpm eval calibrate --judge judge-vendor/model --run SLUG` where `SLUG` is a previous report's full filename without `.md`. This reads the blind pairs saved alongside its raw replies.
+
+Choose A, B or tie for each of the first 30 pairs. Only then does the judge see those same pairs. Human ties drop out. A judge tie against a human preference counts as a disagreement. At least one human preference and 80% agreement are required. The latest result, choices, judge ID and prompt hash stay in `.out/calibration/`. A different model or changed judge instruction or answer schema needs a new pass.
+
+## Run configuration
+
+```json
+{
+  "versions": ["full", "baseline", "without-check"],
+  "values": { "full": { "minRecentMessages": 16 }, "without-check": { "minRecentMessages": 16 } },
+  "panel": ["vendor-a/cheap", "vendor-b/mid", "vendor-c/strong"],
+  "judge": "judge-vendor/model",
+  "transcripts": ["harbour", "orchard", "observatory"],
+  "budget": 25,
+  "seed": 47
+}
+```
+
+Include `baseline` and `full`. Optional versions are `without-recall`, `without-appraise`, `without-check`, `without-tools`, `without-repeated-voice` and `without-bounded-emotions`. Optional `values` overrides the [app's starting values](../../packages/app/src/simulation/constants.ts) per selected version. Counts are positive safe integers, except `maxAppraisalRevisions` may be zero. The context share is a fraction above zero and at most one. Keep unrelated settings equal when testing a single change.
+
+Choose three distinct panel models across price tiers and a judge from a different vendor prefix (before the slash) than all three. A missing price blocks the run. The optional unsigned 32-bit `seed` fixes A/B presentation order. The report records the generated seed if omitted. Provider replies can still vary.
+
+The budget is a positive USD amount. `--budget` overrides the file. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and judge calls. It includes requested ablations even if they later get skipped. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
+
+The provider contract exposes no billed usage. Running estimates count the instructions, messages and returned text or structured answer at the same rates. They cannot see internal retries, tool exchanges, schema overhead, reasoning tokens or cache discounts. The host checks spending before each provider call. A call can cross the budget, so use a provider-side limit for a hard cap.
+
+## Reading the result
+
+The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, model ID and simulation source hash. Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
+
+Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. A budget stop leaves a partial report.
+
+Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates with 95% Wilson intervals. A difference counts only when the interval excludes 50%. Ablations run against the same full replies only if full beats baseline over the complete pooled panel.
+
+Node strips TypeScript directly. [The launcher](start.ts) supplies missing TypeScript extensions and JSON import attributes only for the app's relative imports. The host uses Node-safe subpaths so loading the CLI does not load React or the app's test suites.

@@ -8,6 +8,7 @@
   "scripts": {
     "assets": "node scripts/assets.ts",
     "build": "pnpm -r --if-present run build",
+    "eval": "node apps/eval/start.ts",
     "format:check": "oxfmt --check && prettier --check --log-level warn \"**/*.md\"",
     "format:fix": "oxfmt && prettier --write --log-level warn \"**/*.md\"",
     "lint:check": "oxlint --deny-warnings",

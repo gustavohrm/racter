@@ -48,3 +48,6 @@ docs/plans
 
 # The embedding model's files, downloaded at build time by scripts/models.ts.
 .cache
+
+# Evaluation replies, judgments, calibrations and memory snapshots.
+/apps/eval/.out/
