@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { App } from "./app";
+import { createTestServices } from "./test/services";
 
 const CONSENT_KEY = "racter:consent:acceptance";
 
@@ -13,12 +14,12 @@ function acceptBefore() {
 function renderAt(path: string) {
   acceptBefore();
   window.history.pushState(null, "", path);
-  return render(<App />);
+  return render(<App services={createTestServices()} />);
 }
 
 describe("the app on first use", () => {
   it("shows the age gate before any other screen", async () => {
-    render(<App />);
+    render(<App services={createTestServices()} />);
 
     expect(await screen.findByRole("heading", { name: "Before you start" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
@@ -26,14 +27,14 @@ describe("the app on first use", () => {
   });
 
   it("opens the home screen after the user accepts", async () => {
-    render(<App />);
+    render(<App services={createTestServices()} />);
     await userEvent.click(await screen.findByRole("button", { name: /accept/ }));
 
     expect(await screen.findByRole("heading", { name: "Stories" })).toBeInTheDocument();
   });
 
   it("keeps the acceptance in the browser's localStorage", async () => {
-    render(<App />);
+    render(<App services={createTestServices()} />);
     await userEvent.click(await screen.findByRole("button", { name: /accept/ }));
     await screen.findByRole("heading", { name: "Stories" });
 
