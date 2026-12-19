@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-03
+last_updated: 2026-12-19
 scope: The CI workflow, the shared setup action, action pinning, dependency updates, and branch protection.
 ---
 
@@ -14,11 +14,14 @@ Local and CI runs resolve the same versions, each declared once, and CI reads th
 
 Setup, the toolchain and an install from the lockfile, lives in the composite action `.github/actions/setup`, so every job that needs the project sets it up the same way. A lockfile that disagrees with the manifests fails the install rather than being rewritten in CI.
 
+The embedding model's files are restored by a second composite action, `.github/actions/models`, which every job that runs a test needing the model uses. It keeps `.cache/models/` between runs, keyed on a hash of `packages/app/src/memory/model.json`, which holds the pinned revision and file hashes, so a changed model is a new key and an unchanged one is downloaded once. It then runs `node scripts/models.ts`, which checks every file against its pinned hash and downloads only what is missing, so a damaged or partial cache is repaired and never trusted.
+
 ## The workflow
 
-| Job      | Runner          | Runs                                                 |
-| -------- | --------------- | ---------------------------------------------------- |
-| `Verify` | `ubuntu-latest` | `pnpm verify`, then the `Working tree is clean` step |
+| Job        | Runner          | Runs                                                                                                                        |
+| ---------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `Verify`   | `ubuntu-latest` | `pnpm verify`, then the `Working tree is clean` step                                                                        |
+| `Browsers` | `ubuntu-latest` | The browser suites in Chromium, Firefox, and WebKit with `pnpm test:browser`, then the web app's `pnpm test:e2e` smoke test |
 
 By default there is no change-based selection: every run checks the whole workspace. A check that skips part of the workspace on a pull request lets that part reach `main` unverified, and a selection has to be maintained and can be wrong in ways a green run hides. A project whose full run grows too slow to wait for adds selection then, under three rules:
 
@@ -30,7 +33,9 @@ By default there is no change-based selection: every run checks the whole worksp
 
 Runs for the same pull request cancel each other, because only the newest push is worth a verdict. A merge-queue run or a push to `main` is never cancelled to make way for a newer one: each is the authoritative check of a commit, so each is grouped by its commit rather than its branch. Grouping by branch would not hold that: a concurrency group holds one running and one pending run, and GitHub cancels the pending one when a third arrives, whatever `cancel-in-progress` says, so three quick pushes to `main` would leave the second without a verdict. The cost is that runs on `main` can run in parallel. The `merge_group` trigger never fires in a repository without a merge queue. A project that requires one removes the `push` trigger: the queue lands the exact commit it checked, so a push run would only repeat a passed check. The workflow's token is read-only (`permissions: contents: read`); a job that needs more asks for it on that job alone.
 
-This project adds no jobs. `pnpm verify` builds the web app, so a change that breaks the production build fails `Verify`.
+`pnpm verify` builds the web app, so a change that breaks the production build fails `Verify`. Both jobs restore the embedding model, so the tests that use the real model run in CI, where locally they skip until the model has been downloaded.
+
+`Browsers` is a job of its own, and not a step of `Verify`, because [Stack tests](specs/stack-tests.md#browser-suites) keeps the browser suites out of the default suite, so `Verify` stays exactly the gate a contributor runs locally, and because the job installs the three engines, which `Verify` has no use for. The cost is that a change that breaks only one engine passes `pnpm verify` and fails in CI. Both jobs time out after 20 minutes.
 
 ## Changing the workflow
 
@@ -70,12 +75,12 @@ Renovate does the same job, and was rejected: it runs as a GitHub App with a con
 
 The workflow reports; it does not block on its own. What blocks is a branch protection rule or a ruleset on `main`, repository settings no file here can enforce. A ruleset does the same job with more control, and either works if nobody can bypass it. The recommended configuration:
 
-| Setting                | Value                                 |
-| ---------------------- | ------------------------------------- |
-| Required status checks | `Verify`, from the GitHub Actions app |
-| Pull request required  | Yes                                   |
-| Enforced for admins    | Yes, with no bypass actors            |
-| Force pushes, deletion | Refused                               |
+| Setting                | Value                                                |
+| ---------------------- | ---------------------------------------------------- |
+| Required status checks | `Verify` and `Browsers`, from the GitHub Actions app |
+| Pull request required  | Yes                                                  |
+| Enforced for admins    | Yes, with no bypass actors                           |
+| Force pushes, deletion | Refused                                              |
 
 Binding the checks to the GitHub Actions app stops any other integration from reporting a passing check under the same name. Admin enforcement is what makes the rest hold: without it, a maintainer's direct push to `main` is stopped only by the `pre-push` hook, which `--no-verify` skips.
 
