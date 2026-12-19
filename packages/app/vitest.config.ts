@@ -1,10 +1,11 @@
 import { defineConfig } from "vitest/config";
 
-// No test needs a DOM yet. The first component test adds `environment: "jsdom"` here.
+// jsdom gives component tests a DOM. The tests that need none (storage, ai) run unchanged under it.
 export default defineConfig({
   test: {
     name: "app",
-    environment: "node",
+    environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/test/setup.ts"],
   },
 });
