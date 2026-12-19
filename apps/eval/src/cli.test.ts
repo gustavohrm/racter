@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import { expect, it } from "vitest";
-it.each(["run", "draft", "calibrate"])("loads the Node host and shows %s help without a key", (command) => {
+it.each(["run", "draft", "calibrate", "clean"])("loads the Node host and shows %s help without a key", (command) => {
   expect(
     execFileSync(process.execPath, [join(import.meta.dirname, "../start.ts"), command, "--help"], {
       encoding: "utf8",

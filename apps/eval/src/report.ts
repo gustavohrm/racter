@@ -22,6 +22,7 @@ interface Report {
   config: RunConfig;
   seed: number;
   source: string;
+  embedder: string;
   transcripts: Transcript[];
   estimate: number;
   spent: number;
@@ -64,7 +65,8 @@ export function renderReport(input: Report): string {
     "- Panel: " + config.panel.join(", "),
     "- Judge: " + config.judge,
     "- Seed: " + seed,
-    "- Simulation SHA-256: " + source,
+    "- Embedding model: " + input.embedder,
+    "- App source SHA-256: " + source,
     ...transcripts.map((t) => "- " + t.name + " SHA-256: " + t.hash),
     "- Estimated spending: USD " +
       spent.toFixed(6) +

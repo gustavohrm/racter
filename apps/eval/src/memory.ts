@@ -1,4 +1,4 @@
-import { readFile, readdir, rm } from "node:fs/promises";
+import { lstat, readFile, readdir, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,8 +15,8 @@ import type { Message } from "@racter/app/stories/schema";
 import type { Probe, Transcript, Version } from "./data.ts";
 import { EvalError, hash, missing, readJson, save } from "./files.ts";
 
-export async function simulationHash(): Promise<string> {
-  const dir = fileURLToPath(new URL("../../../packages/app/src/simulation/", import.meta.url));
+const APP_SOURCE = fileURLToPath(new URL("../../../packages/app/src/", import.meta.url));
+export async function appSourceHash(dir = APP_SOURCE): Promise<string> {
   const files = (await readdir(dir, { recursive: true }))
     .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
     .sort();
@@ -28,10 +28,31 @@ interface Identity {
   version: Version;
   options: StoryEngineOptions;
   model: string;
+  embedder: string;
   source: string;
 }
 export function cacheFile(root: string, key: Identity): string {
   return join(root, ".out", "cache", hash(key) + ".json");
+}
+
+export async function cleanCache(root: string): Promise<number> {
+  const out = join(root, ".out");
+  const dir = join(out, "cache");
+  try {
+    if (!(await lstat(out)).isDirectory() || !(await lstat(dir)).isDirectory()) {
+      throw new EvalError("Expected a local cache directory.");
+    }
+    const files = (await readdir(dir, { withFileTypes: true })).filter(
+      (file) => file.isFile() && /^[a-f0-9]{64}\.json$/.test(file.name),
+    );
+    await Promise.all(files.map((file) => rm(join(dir, file.name), { force: true })));
+    return files.length;
+  } catch (error) {
+    if (missing(error)) {
+      return 0;
+    }
+    throw error;
+  }
 }
 
 const STORY = "story";

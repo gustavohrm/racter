@@ -1,4 +1,4 @@
-import { copyFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createScriptedProvider } from "@racter/app/ai/scripted";
@@ -7,7 +7,34 @@ import { expect, it } from "vitest";
 
 import { loadTranscript } from "./data.ts";
 import { models, temporary, reflection } from "./fixtures.ts";
-import { buildMemory, cacheFile, probeReply, readCache, simulationHash } from "./memory.ts";
+import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, cleanCache } from "./memory.ts";
+
+it("invalidates memory for app sources outside simulation but excludes tests and TSX", async () => {
+  const dir = join(await temporary(), "app");
+  await mkdir(join(dir, "memory"), { recursive: true });
+  const file = join(dir, "memory", "model.ts");
+  await writeFile(file, "first");
+  const original = await appSourceHash(dir);
+  await Promise.all([writeFile(join(dir, "app.tsx"), "ui"), writeFile(join(dir, "model.test.ts"), "test")]);
+  expect(await appSourceHash(dir)).toBe(original);
+  await writeFile(file, "changed");
+  expect(await appSourceHash(dir)).not.toBe(original);
+});
+it("cleans only generated memory files including caches no longer in any run", async () => {
+  const root = await temporary();
+  expect(await cleanCache(root)).toBe(0);
+  const dir = join(root, ".out", "cache");
+  await mkdir(dir, { recursive: true });
+  const file = "a".repeat(64) + ".json";
+  await Promise.all([
+    writeFile(join(dir, file), "{}"),
+    writeFile(join(dir, "notes.json"), "{}"),
+    writeFile(join(root, ".out", file), "{}"),
+  ]);
+  expect(await cleanCache(root)).toBe(1);
+  expect(await readdir(dir)).toEqual(["notes.json"]);
+  expect(await readdir(join(root, ".out"))).toContain(file);
+});
 
 it("changes cache identity for every input to memory", async () => {
   const key = {
@@ -15,7 +42,8 @@ it("changes cache identity for every input to memory", async () => {
     version: "baseline" as const,
     options: {},
     model: "a/cheap",
-    source: await simulationHash(),
+    source: await appSourceHash(),
+    embedder: "mini",
   };
   const variants = [
     key,
@@ -24,8 +52,9 @@ it("changes cache identity for every input to memory", async () => {
     { ...key, options: { values: { minRecentMessages: 7 } } },
     { ...key, model: "b/mid" },
     { ...key, source: "changed" },
+    { ...key, embedder: "other" },
   ];
-  expect(new Set(variants.map((item) => cacheFile("root", item))).size).toBe(6);
+  expect(new Set(variants.map((item) => cacheFile("root", item))).size).toBe(7);
 });
 it("restores the early snapshot from disk without future facts, messages or another probe", async () => {
   const root = await temporary();
@@ -60,6 +89,7 @@ it("restores the early snapshot from disk without future facts, messages or anot
     options: session.options,
     version: "baseline",
     source: "code",
+    embedder: session.embedder.model,
   });
   expect(await readCache(file, transcript)).toBeUndefined();
   await buildMemory(session, file);

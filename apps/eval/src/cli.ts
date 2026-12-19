@@ -9,6 +9,7 @@ import { Model, RunName, parseConfig, loadCorpus } from "./data.ts";
 import { draft } from "./draft.ts";
 import { checked, EvalError, missing, readJson, safe } from "./files.ts";
 import { calibrate, Pairs, sampleRun, serializePair, type Choice, type Pair } from "./judge.ts";
+import { cleanCache } from "./memory.ts";
 import { findModel, run } from "./run.ts";
 import { trackSpend, describeSpending } from "./spend.ts";
 
@@ -17,6 +18,7 @@ const USAGE = [
   "pnpm eval run --config FILE [--budget USD] [--yes]    Compare approved transcripts after calibration.",
   "pnpm eval calibrate --judge VENDOR/MODEL (--pairs FILE | --run SLUG)    Score 30 blind pairs.",
   "pnpm eval draft --plan FILE --model VENDOR/MODEL    Generate an unapproved transcript.",
+  "pnpm eval clean    Delete generated memory snapshots without making paid requests.",
   "Set OPENROUTER_API_KEY for paid commands. See apps/eval/README.md for formats.",
 ];
 function print(line: string) {
@@ -72,6 +74,10 @@ function argumentsFor(args: string[]) {
 }
 
 async function execute(args: string[]) {
+  if (args.length === 1 && args[0] === "clean") {
+    print(`Removed ${await cleanCache(ROOT)} cached memory files.`);
+    return;
+  }
   const input = argumentsFor(args);
   const key = process.env.OPENROUTER_API_KEY?.trim();
   if (!key) {

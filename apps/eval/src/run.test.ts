@@ -111,6 +111,17 @@ it("reuses cached reflections and removes them from the preflight estimate", asy
   expect(options.provider.log.length - provider.log.length).toBe(12);
   expect(second!.report).not.toBe(first!.report);
 });
+it("rebuilds all snapshots on an embedding model change and records the new model", async () => {
+  const options = await setup();
+  const first = await run(options);
+  const second = await run({
+    ...options,
+    provider: scripted(),
+    embedder: createFakeEmbedder({ model: "replacement-vectors" }),
+  });
+  expect(second!.estimate).toEqual(first!.estimate);
+  expect(await readFile(second!.report, "utf8")).toContain("replacement-vectors");
+});
 it("stops at the first request over budget and reports progress", async () => {
   const options = await setup();
   const result = await run({ ...options, config: { ...options.config, budget: 0.00000001 } });

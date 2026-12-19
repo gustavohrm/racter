@@ -9,7 +9,7 @@ import { estimateJudgments, estimatePlay, meter, price } from "./cost.ts";
 import type { RunConfig, Transcript, Version } from "./data.ts";
 import { EvalError, save } from "./files.ts";
 import { contextFor, judge, orderPair, requireCalibration, type RunPair } from "./judge.ts";
-import { buildMemory, cacheFile, probeReply, readCache, simulationHash, type Session } from "./memory.ts";
+import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison } from "./report.ts";
 import type { SpendTracker } from "./spend.ts";
 import { exactWin, matches, score } from "./stats.ts";
@@ -60,6 +60,7 @@ async function prepare(options: RunOptions, source: string) {
           version,
           options: settings,
           model: model.id,
+          embedder: embedder.model,
           source,
         });
         // Inspect one potentially large vector cache at a time.
@@ -157,7 +158,7 @@ async function playComparison(opponent: Play, state: { plays: Play[]; data: Retu
 export async function run(options: RunOptions) {
   const { root, config, print, transcripts } = options;
   await requireCalibration(root, config.judge);
-  const source = await simulationHash();
+  const source = await appSourceHash();
   const { wallet, plays, judgeModel, estimate } = await prepare(options, source);
   print(`Estimated cost USD ${estimate.toFixed(6)} including requested ablations. Budget USD ${config.budget}.`);
   if (!(await options.confirm())) {
@@ -206,6 +207,7 @@ export async function run(options: RunOptions) {
       date,
       config,
       source,
+      embedder: options.embedder.model,
       seed,
       transcripts,
       estimate,
