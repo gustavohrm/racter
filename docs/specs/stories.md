@@ -38,7 +38,7 @@ Rejected: **a copy of the character in each story**, which the first version of 
 
 ## Personas
 
-A persona holds a name, a description, and an optional picture. You can keep several, and one is the default for new stories.
+A persona holds a name, a description, and an optional picture. You can keep several, and one is the default for new stories. The first persona saved is the default, since a story needs one and nobody has chosen yet; any other can be made the default when it is saved. Personas are managed on their own screen, reached from Settings.
 
 - A story's persona is chosen when it starts and does not change. Who you are is part of what happened; to change details, edit the persona.
 - Editing a persona reaches every story that uses it, from the next reply.
@@ -55,17 +55,26 @@ A story holds its character, its persona, a title, a scenario, the model it play
 ## Playing
 
 - Messages show oldest first, the user's and the character's set apart at a glance.
-- Messages are Markdown. Text between single asterisks, such as `*closes the door*`, is an action or narration, and shows as one.
+- Messages are Markdown. Text between single asterisks, such as `*closes the door*`, is an action or narration, and shows as one. A message is text a model wrote, so only what is safe to show is shown, as [Security](../guidelines/security.md#foreign-script) requires:
+  - Raw HTML in a message is dropped, never rendered.
+  - A link opens in a new tab, with `rel="noopener noreferrer"`, and an address with a scheme the renderer does not know, such as `javascript:`, is removed, so the link shows as its text.
+  - An image is never loaded, since fetching it would send the user's address to whoever the model named. It shows as its description.
+- The composer sends with Enter on a device with a keyboard, and Shift+Enter starts a new line. On a touch screen, Enter starts a new line and the Send button sends, because there is no Shift to reach for on a phone keyboard. Enter does not send while a text is being composed with an input method.
 - Sending a message runs the reply pipeline [Simulation](simulation.md#a-reply) describes, and streams the character's reply as [Providers](providers.md#replies) describes, including stopping a reply and retrying a failed one. While the steps before the reply run, the story shows that the character is thinking.
-- Any message can be edited or deleted, and the latest reply regenerated, which replaces it. The character's memory is then rebuilt from that message on, as [Simulation](simulation.md#memory) describes, so the character remembers the story as it now reads. Rebuilding runs a reflection for each reply after the change, which costs requests on a change far back in a long story, so a change with replies after it first says how many replies will be reflected again.
-- The story's details panel, closed by default, shows the scenario, the model, and the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes.
+- Any message can be edited or deleted, and the latest reply regenerated, which replaces it. Deleting always asks first, since it cannot be undone. The character's memory is then rebuilt from that message on, as [Simulation](simulation.md#memory) describes, so the character remembers the story as it now reads. Rebuilding runs a reflection for each reply after the change, which costs requests on a change far back in a long story, so a change with replies after it first says how many replies will be reflected again, and a delete with none after it says only that the message goes.
+- The story's details panel, closed by default, shows:
+  - the scenario, and the model the story plays on, which can be changed there, as [Providers](providers.md#models) describes;
+  - the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes, each entry with its correction and, where it can be removed, its delete. The panel says that an entry is used from the next reply on, and that a correction does not change a reply already written;
+  - the last reply's appraisal and what was recalled for it.
+- When a reflection did not finish, the story says that the character's memory is behind and offers to catch up, which costs requests. When the embedding model cannot be loaded, it says that recall falls back to matching words, as [Simulation](simulation.md#recall) describes.
 
 ## Screens
 
-- **Home:** stories, most recently played first, each with its title, the character's name and picture, and when it was last played. Opening one resumes it where it stopped. Characters and personas are one step away. Empty, it points to creating a character.
+- **Home:** stories, most recently played first, each with its title, the character's name and picture, and when it was last played. Opening one resumes it where it stopped. Characters and personas are one step away. Empty, it points to creating a character. Each story can be deleted from here, after a confirmation that says its messages and everything the character remembered go with it, and that it cannot be undone.
 - **Characters:** every character, and for each, its details and its stories, with New story.
 - **A story:** the conversation, with the details panel.
-- **Settings:** the provider key, as [Providers](providers.md#keys) describes, personas, and the notice about where everything is stored.
+- **Personas:** every persona, to create, edit, and delete, and to choose the default. Reached from Settings.
+- **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the personas, and the notice about where everything is stored.
 
 Each screen and each story has its own path, so reloading or going back lands where the user was, as [Architecture](../architecture.md#routing) records.
 
@@ -77,21 +86,21 @@ For each reply, the model is sent the character, the persona, which it MUST NOT 
 
 Everything stays in the browser that created it. Racter has no server and no account, so nothing is synced, backed up, or recoverable anywhere else.
 
-| What        | Where          | Contains                                                                                                                 |
-| ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Characters  | IndexedDB      | Every field above, the picture as an image of at most 512 pixels on its longer side, and when it was created and edited. |
-| Personas    | IndexedDB      | Name, description, picture, and whether it is the default.                                                               |
-| Stories     | IndexedDB      | Title, scenario, the character and persona it uses, the model, and when it was created and last played.                  |
-| Messages    | IndexedDB      | The story it belongs to, who wrote it, its text, and when.                                                               |
-| Memory      | IndexedDB      | Each story's memory and state, with their embeddings, as [Simulation](simulation.md#memory) describes.                   |
-| API key     | IndexedDB      | The provider's key and when it was added.                                                                                |
-| Preferences | `localStorage` | The model for the next new story, and interface settings.                                                                |
+| What        | Where          | Contains                                                                                                                               |
+| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Characters  | IndexedDB      | Every field above, the picture as an image of at most 512 pixels on its longer side, and when it was created and edited.               |
+| Personas    | IndexedDB      | Name, description, picture, and whether it is the default.                                                                             |
+| Stories     | IndexedDB      | Title, scenario, the character and persona it uses, the model, and when it was created and last played.                                |
+| Messages    | IndexedDB      | The story it belongs to, who wrote it, its text, and when.                                                                             |
+| Memory      | IndexedDB      | Each story's memory and state, with their embeddings, as [Simulation](simulation.md#memory) describes.                                 |
+| API key     | IndexedDB      | The provider's key and when it was added.                                                                                              |
+| Preferences | `localStorage` | The model for the next new story, and whether the storage notice was dismissed, as [Architecture](../architecture.md#storage) records. |
 
 A picture is scaled down in the browser before it is stored, because a phone photo is several megabytes and nobody needs that many pixels in a list.
 
 The only data that leaves the browser is a request to the user's provider, sent with the key. What the provider keeps, logs, or trains on is between the user and the provider, under the provider's terms.
 
-The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so where it matters, in plain words: on the first story, and in Settings, next to the key. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
+The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so where it matters, in plain words, in a notice that says where the data lives, that there is no server to restore it from, and that clearing site data deletes it all. The notice shows in Settings always, when starting the first story, and in a story while the user has one story at most, until the user dismisses it there. The dismissal is a preference, in `localStorage`, so it is kept for the browser and not for the story. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
 
 Exporting and importing is planned, as the [roadmap](../roadmap.md) records. Until then, a story lives exactly as long as the browser's storage does.
 
