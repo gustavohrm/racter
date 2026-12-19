@@ -5,6 +5,8 @@ import { storeErrors } from "@codenhub/store";
 import { PROVIDER_ERROR_KINDS } from "../ai/types";
 import type { ProviderErrorKind } from "../ai/types";
 import { t } from "../i18n";
+import { SIMULATION_ERROR_CODES } from "../simulation/errors";
+import type { SimulationErrorCode } from "../simulation/errors";
 
 /*
  * Whether repeating the failed call is safe, which is what `isRetryable` means: it says nothing about whether
@@ -34,8 +36,20 @@ const STORE_FAILURES: Record<string, { message: () => string; isRetryable: boole
 };
 
 /**
+ * What a story operation found wrong with the story itself. None of these is fixed by asking again: the story,
+ * the message, or the text is what it is until the user changes something.
+ */
+const SIMULATION_FAILURES: Record<SimulationErrorCode, () => string> = {
+  "simulation.story-missing": () => t("errors.simulation.storyMissing"),
+  "simulation.not-found": () => t("errors.simulation.notFound"),
+  "simulation.nothing-to-retry": () => t("errors.simulation.nothingToRetry"),
+  "simulation.nothing-to-regenerate": () => t("errors.simulation.nothingToRegenerate"),
+  "simulation.invalid-input": () => t("errors.simulation.invalidInput"),
+};
+
+/**
  * Registers every failure code the interface can show, once, at startup, in `@codenhub/error`'s global
- * registry: the provider's, the store's, and the embedder's. An error whose code is not registered here
+ * registry: the provider's, the store's, the embedder's, and the story engine's. An error whose code is not registered here
  * reaches the screen as a generic message, never as its own text.
  *
  * @remarks The messages are read from the dictionary now, so `i18n.init()` must have finished. Calling it
@@ -54,6 +68,10 @@ export function registerErrors(): void {
   }
   for (const [code, { message, isRetryable }] of Object.entries(STORE_FAILURES)) {
     codes.add(code, { message: message(), source: "store", isRetryable });
+  }
+
+  for (const code of SIMULATION_ERROR_CODES) {
+    codes.add(code, { message: SIMULATION_FAILURES[code](), source: "simulation", isRetryable: false });
   }
 
   codes.add("embedder.failed", { message: t("errors.embedder.failed"), source: "embedder", isRetryable: true });

@@ -47,3 +47,34 @@ describe("the model for the next new story", () => {
     expect(await preferences.getNextModelId()).toBe("test/model");
   });
 });
+
+describe("the storage notice", () => {
+  const NOTICE_KEY = "racter:preferences:storageNoticeDismissed";
+
+  it("is not dismissed on a first visit", async () => {
+    expect(await createPreferences({ driver: memoryDriver() }).isStorageNoticeDismissed()).toBe(false);
+  });
+
+  it("stays dismissed for a new instance on the same driver", async () => {
+    const driver = memoryDriver();
+    await createPreferences({ driver }).dismissStorageNotice();
+
+    expect(await createPreferences({ driver }).isStorageNoticeDismissed()).toBe(true);
+  });
+
+  it("reads as not dismissed when what is stored is not a yes or no", async () => {
+    const driver = memoryDriver();
+    await driver.set(NOTICE_KEY, JSON.stringify("sure"));
+
+    expect(await createPreferences({ driver }).isStorageNoticeDismissed()).toBe(false);
+  });
+
+  it("is kept beside the model preference without touching it", async () => {
+    const driver = memoryDriver();
+    const preferences = createPreferences({ driver });
+    await preferences.setNextModelId("test/model");
+    await preferences.dismissStorageNotice();
+
+    expect(await preferences.getNextModelId()).toBe("test/model");
+  });
+});
