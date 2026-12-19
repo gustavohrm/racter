@@ -223,7 +223,8 @@ function failDelete(number: number): StoreDriver {
   };
 }
 
-it("keeps memory when deleting its message fails", async () => {
+// Memory behind the messages is what the next reply's catch-up repairs; memory of a deleted message is not.
+it("leaves memory behind the messages when deleting a message fails", async () => {
   const driver = memoryDriver();
   const storage = createStoreStorage({
     driver: {
@@ -239,7 +240,7 @@ it("keeps memory when deleting its message fails", async () => {
   await populate(storage);
   await expect(storage.messages.delete("A", "02")).rejects.toBeInstanceOf(StoreError);
   expect(await storage.messages.list("A")).toStrictEqual([message()]);
-  expect(await storage.memory.list("A")).toStrictEqual([version()]);
+  expect(await storage.memory.list("A")).toStrictEqual([]);
 });
 
 it("leaves a story intact when removing its record fails", async () => {

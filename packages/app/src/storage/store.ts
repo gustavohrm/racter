@@ -174,9 +174,10 @@ export function createStoreStorage({ driver }: { driver: StoreDriver }): Storage
         await messages(message.storyId).set(checkId(message.id), message);
       },
       async delete(storyId, messageId) {
-        // If the delete fails, memory still describes the messages that remain.
-        await messages(storyId).delete(checkId(messageId));
-        await discardFrom(storyId, messageId);
+        // Memory goes first: a failure in between leaves memory behind the messages, which the next reply's
+        // catch-up repairs (docs/specs/simulation.md), never memory of a message that no longer exists.
+        await discardFrom(storyId, checkId(messageId));
+        await messages(storyId).delete(messageId);
       },
     },
     memory: {
