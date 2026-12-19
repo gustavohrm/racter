@@ -90,8 +90,11 @@ describe("fetchModel", () => {
   });
 
   it("fails naming the URL when a download is refused", async () => {
-    await expect(fetchModel({ manifest: MANIFEST, cache, fetch: serve({}), log: () => {} })).rejects.toThrow(
-      /Owner\/model\/resolve\/0123456789abcdef0123456789abcdef01234567\/config\.json: HTTP 404/,
+    // Only one file is refused: the files download together, so with both refused either could fail first.
+    const config = `https://huggingface.co/Owner/model/resolve/${MANIFEST.revision}/config.json`;
+    const fetch = serve({ [config]: CONFIG });
+    await expect(fetchModel({ manifest: MANIFEST, cache, fetch, log: () => {} })).rejects.toThrow(
+      /Owner\/model\/resolve\/0123456789abcdef0123456789abcdef01234567\/onnx\/model\.onnx: HTTP 404/,
     );
   });
 });
