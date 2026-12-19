@@ -93,6 +93,3 @@ export const TOOL_MESSAGE_CHARACTERS = 500;
 
 /** Check and Reflect see at most this many facts, and Reflect this many open intentions: the latest written. */
 export const MAX_ENTRIES_SHOWN = 40;
-
-/** The baseline's notes hold at most this many episodes, the most recent ones. */
-export const BASELINE_MAX_EPISODES = 12;
