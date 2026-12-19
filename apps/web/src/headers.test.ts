@@ -11,7 +11,10 @@ function directive(name: string): string[] {
 }
 
 describe("the security headers", () => {
-  it("allow no inline or remote script", () => {
-    expect(directive("script-src")).toEqual(["'self'"]);
+  it("allow no inline or remote script, only compiling Racter's own WebAssembly", () => {
+    // The embedding model runs on ONNX Runtime's WebAssembly build, which the browser compiles only under
+    // 'wasm-unsafe-eval'. It allows no eval() of JavaScript, which 'unsafe-eval' would.
+    expect(directive("script-src")).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    expect(directive("script-src")).not.toContain("'unsafe-eval'");
   });
 });
