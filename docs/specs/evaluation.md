@@ -56,6 +56,8 @@ A version is a configuration of the pipeline, built from the app's code:
 - **Full:** the pipeline as [Simulation](simulation.md#a-reply) specifies it.
 - **Ablations:** the full pipeline without one part, such as without Check or without Recall, one ablation per part in question.
 
+The baseline's notes fill a budget equal to the recent messages' budget, a share of the model's context window at so many characters per token, as [Simulation](simulation.md#starting-values) sets it and a run may override it. They hold the current scene and emotional state, then every fact and open intention, then the beliefs, then the episodes, each kind newest first, until the budget is full. With today's models, whose windows reach a million tokens, the whole memory fits. The baseline stands for what most apps do with the memory, so it sees the same memory the full pipeline recalls from. Rejected: notes capped at the latest episodes and facts, which makes the full pipeline win by construction: a fact planted at message 30 and asked about at message 450 is cut from the baseline's notes, so the baseline cannot recall it, however well it plays.
+
 Each version is the same engine with different options, not a second implementation, so a part that is switched off is the only difference:
 
 | Version                    | The engine runs                                                              |
@@ -79,7 +81,7 @@ The judge is one fixed, strong model, from a different family than every model o
 
 Pairwise, because a judge picking the better of two replies is far more consistent between runs than one scoring a reply alone on a scale.
 
-Before the judge's results count, it is calibrated: the maintainer judges about 30 pairs blind, and the judge must agree on at least 80% of the pairs the maintainer did not call a tie. A judge that fails is replaced, or its prompt revised and calibrated again. A new judge model is calibrated before its first run.
+Before the judge's results count, it is calibrated: the maintainer judges about 30 pairs blind, and the judge must agree on at least 80% of the pairs the maintainer did not call a tie, of which there must be at least 20. When the first 30 hold fewer, the maintainer is asked to judge more pairs, next in the same round-robin order, until 20 are not ties or the pairs run out; a calibration whose pairs run out first fails, and says so. A share of a handful is noise: with 25 ties among 30, a judge agreeing on 4 of the 5 left would pass, and the 95% Wilson interval for 4 of 5 runs from 38% to 96%. A judge that fails is replaced, or its prompt revised and calibrated again. A new judge model is calibrated before its first run.
 
 - A calibration holds for one judge model and for everything the judge reads: its instruction, the shape of its answer, the history it is shown, and how a pair is put together. A change to any of them makes the calibration stale, and a run refuses to start without a passing one for exactly what it will use.
 - The pairs are sampled from a run's own replies, round-robin across stories, models, and probe kinds, so no one of them fills the sample.
@@ -97,7 +99,7 @@ Before the judge's results count, it is calibrated: the maintainer judges about 
 
 ## Cost
 
-- Before a run starts, it estimates its cost and waits for the maintainer to confirm. The estimate is OpenRouter's listed prices at four characters per token, over what the app would send: its own window, each reflection, the periodic beliefs and summaries, the steps of a reply with the revisions they may need, and the judge's calls. It counts every ablation the run asks for, though one may be skipped. A model with no listed price blocks the run, since its cost could not be bounded.
+- Before a run starts, it estimates its cost and waits for the maintainer to confirm. The estimate is OpenRouter's listed prices at four characters per token, over what the app would send: its own window, the baseline's notes, allowing for as much memory as Reflect could have written by then, up to the notes' budget, each reflection, the periodic beliefs and summaries, the steps of a reply with the revisions they may need, and the judge's calls. It counts every ablation the run asks for, though one may be skipped. A model with no listed price blocks the run, since its cost could not be bounded.
 - The estimate is not what is spent. The run also reads the key's real spending from OpenRouter before it starts, after every 20 paid requests, and at the end, and stops at whichever reaches the budget given with `--budget` first. The report states both numbers. The key's spending counts everything done with that key, so other use of it during a run counts against the budget. When the real spending cannot be read, the run goes on the estimate alone, and the report says so.
 - A request that fails for a reason that may pass, throttling, a server error, or no connection, is made again, up to three times, with a longer wait each time or the provider's own, when it is longer. Every attempt is counted against the budget, including one that failed after some text arrived. Only a successful attempt's text is used.
 - Any stop, whether the budget, a provider failure, or the estimate failing before the run began, writes a report of what was completed, and says why it stopped. The results in it are partial and say so.
@@ -106,7 +108,7 @@ Before the judge's results count, it is calibrated: the maintainer judges about 
 
 ## Reports
 
-Each run writes a short Markdown report to `apps/eval/reports/`, which is committed: the date, the versions compared and any overrides, the panel, the judge, the seed, the embedding model, a hash of the code the run imports and of each transcript, the results above, and what the run cost. A question settled by a run, in Simulation or elsewhere, cites its report.
+Each run writes a short Markdown report to `apps/eval/reports/`, which is committed: the date, the versions compared and any overrides, the panel, the baseline's note budget for each model on it, the judge, the seed, the embedding model, a hash of the code the run imports and of each transcript, the results above, and what the run cost. A question settled by a run, in Simulation or elsewhere, cites its report.
 
 Raw replies, judge answers, and the memory cache stay in a git-ignored folder: they are megabytes of generated prose that nobody reviews, and the report holds what a decision needs.
 
