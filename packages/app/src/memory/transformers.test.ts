@@ -6,18 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { describeEmbedderContract } from "./contract";
 import { MODEL } from "./model";
 import manifest from "./model.json";
 import { createTransformersEmbedder } from "./transformers";
-
-// Workaround: src/test/setup.ts clears browser storage and the address after every test, and Node has neither.
-// Remove these stand-ins once the setup skips that without a window.
-vi.stubGlobal("localStorage", { clear() {} });
-vi.stubGlobal("sessionStorage", { clear() {} });
-vi.stubGlobal("window", { history: { replaceState() {} } });
 
 // The files scripts/models.ts downloads. This test never downloads them: without them, it is skipped.
 const CACHE = fileURLToPath(new URL("../../../../.cache/models/", import.meta.url));
