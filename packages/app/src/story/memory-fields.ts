@@ -1,0 +1,164 @@
+import { INTENTION_HOLDERS, INTENTION_STATUSES, type MemoryEntry, type MemoryKind } from "../memory/schema";
+import { RELATIONSHIP_LEVELS } from "../stories/schema";
+
+/** How the details panel edits one value of a memory entry. */
+export type FieldType = "text" | "area" | "lines" | "select";
+
+export type FieldName =
+  | "place"
+  | "present"
+  | "time"
+  | "situation"
+  | "text"
+  | "mood"
+  | "importance"
+  | "intensity"
+  | "holder"
+  | "status"
+  | "trust"
+  | "affection"
+  | "tension";
+
+export interface Field {
+  name: FieldName;
+  type: FieldType;
+}
+
+/** What the form holds while an entry is edited: every value as the text the user sees and changes. */
+export type Draft = Record<string, string>;
+
+const WEIGHTS = ["1", "2", "3", "4", "5"];
+
+/** The values a select field offers, as raw values; the panel names them. */
+export function optionsOf(name: FieldName): readonly string[] {
+  switch (name) {
+    case "importance":
+    case "intensity":
+      return WEIGHTS;
+    case "holder":
+      return INTENTION_HOLDERS;
+    case "status":
+      return INTENTION_STATUSES;
+    case "trust":
+    case "affection":
+    case "tension":
+      return ["-3", "-2", "-1", "0", "1", "2", "3"];
+    default:
+      return [];
+  }
+}
+
+/** The fields the panel offers for a kind of entry, in the order they show. */
+export function fieldsOf(kind: MemoryKind): Field[] {
+  switch (kind) {
+    case "scene":
+      return [
+        { name: "place", type: "text" },
+        { name: "present", type: "lines" },
+        { name: "time", type: "text" },
+        { name: "situation", type: "area" },
+      ];
+    case "emotions":
+      return [{ name: "mood", type: "area" }, ...RELATIONSHIP_LEVELS.map((name): Field => ({ name, type: "select" }))];
+    case "episode":
+      return [
+        { name: "text", type: "area" },
+        { name: "importance", type: "select" },
+        { name: "intensity", type: "select" },
+      ];
+    case "intention":
+      return [
+        { name: "text", type: "area" },
+        { name: "holder", type: "select" },
+        { name: "status", type: "select" },
+      ];
+    case "summary":
+    case "fact":
+    case "belief":
+      return [{ name: "text", type: "area" }];
+  }
+}
+
+/** Turns an entry into the text its form starts with. */
+export function toDraft(entry: MemoryEntry): Draft {
+  switch (entry.kind) {
+    case "scene":
+      return { place: entry.place, present: entry.present.join("\n"), time: entry.time, situation: entry.situation };
+    case "emotions":
+      return {
+        mood: entry.mood,
+        trust: String(entry.relationship.trust),
+        affection: String(entry.relationship.affection),
+        tension: String(entry.relationship.tension),
+      };
+    case "episode":
+      return { text: entry.text, importance: String(entry.importance), intensity: String(entry.intensity) };
+    case "intention":
+      return { text: entry.text, holder: entry.holder, status: entry.status };
+    case "summary":
+    case "fact":
+    case "belief":
+      return { text: entry.text };
+  }
+}
+
+function pick<T extends string>(value: string | undefined, allowed: readonly T[], fallback: T): T {
+  return allowed.find((item) => item === value) ?? fallback;
+}
+
+function whole(value: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+/**
+ * Puts a form's text back into the entry it came from.
+ *
+ * @remarks
+ * What the form does not show is kept as it was: an episode's messages, a summary's last message, how many
+ * quiet replies an emotion has had. Anything the form holds that storage would refuse comes back as an entry the
+ * engine refuses, with a safe message, rather than being fixed up here.
+ */
+export function fromDraft(draft: Draft, entry: MemoryEntry): MemoryEntry {
+  switch (entry.kind) {
+    case "scene":
+      return {
+        ...entry,
+        place: draft.place ?? entry.place,
+        present: (draft.present ?? "")
+          .split("\n")
+          .map((name) => name.trim())
+          .filter(Boolean),
+        time: draft.time ?? entry.time,
+        situation: draft.situation ?? entry.situation,
+      };
+    case "emotions":
+      return {
+        ...entry,
+        mood: draft.mood ?? entry.mood,
+        relationship: {
+          trust: whole(draft.trust, entry.relationship.trust),
+          affection: whole(draft.affection, entry.relationship.affection),
+          tension: whole(draft.tension, entry.relationship.tension),
+        },
+      };
+    case "episode":
+      return {
+        ...entry,
+        text: draft.text ?? entry.text,
+        importance: whole(draft.importance, entry.importance),
+        intensity: whole(draft.intensity, entry.intensity),
+      };
+    case "intention":
+      return {
+        ...entry,
+        text: draft.text ?? entry.text,
+        holder: pick(draft.holder, INTENTION_HOLDERS, entry.holder),
+        status: pick(draft.status, INTENTION_STATUSES, entry.status),
+      };
+    case "summary":
+    case "fact":
+    case "belief":
+      return { ...entry, text: draft.text ?? entry.text };
+  }
+}

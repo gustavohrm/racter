@@ -7,3 +7,4 @@ export const LONG_TEXT_MAX = 20_000;
 export const PERSONALITY_TEXT_MAX = 2000;
 export const TITLE_MAX = 200;
 export const MODEL_ID_MAX = 200;
+export const MESSAGE_MAX = 100_000;

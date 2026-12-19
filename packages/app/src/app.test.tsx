@@ -45,7 +45,7 @@ describe("the app on first use", () => {
 describe("the screens", () => {
   it.each([
     ["/", "Stories"],
-    ["/stories/s1", "Story"],
+    ["/stories/s1", "This story is not here"],
     ["/characters", "Characters"],
     ["/characters/new", "New character"],
     ["/characters/c1", "Character not found"],

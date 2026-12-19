@@ -3,16 +3,14 @@ import { Route, Routes, useLocation } from "react-router";
 import { CharacterPage, CharactersPage } from "../characters";
 import { ScreenErrorBoundary } from "../errors";
 import { HomePage } from "../home";
-import { useT } from "../i18n";
 import { NewStoryPage } from "../new-story";
 import { PersonasPage } from "../personas";
 import { ConnectPage, SettingsPage } from "../settings";
+import { StoryPage } from "../story";
 import { NotFoundPage } from "./not-found-page";
-import { PlaceholderPage } from "./placeholder-page";
 
 /** The screens, by address, inside a boundary that shows a safe message when one throws. */
 export function AppRoutes() {
-  const t = useT();
   const { pathname } = useLocation();
 
   return (
@@ -20,7 +18,7 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/stories/new" element={<NewStoryPage />} />
-        <Route path="/stories/:storyId" element={<PlaceholderPage title={t("pages.story.title")} />} />
+        <Route path="/stories/:storyId" element={<StoryPage />} />
         <Route path="/characters" element={<CharactersPage />} />
         <Route path="/characters/new" element={<CharacterPage />} />
         <Route path="/characters/:characterId" element={<CharacterPage />} />
