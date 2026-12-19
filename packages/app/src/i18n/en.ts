@@ -47,6 +47,7 @@ export const en = {
     delete: "Delete",
     loading: "Loading",
     required: "Required",
+    ok: "OK",
   },
   models: {
     legend: "Model",
@@ -62,6 +63,64 @@ export const en = {
     priceFree: "free",
     priceUnknown: "unknown",
     context: "{size} tokens of context",
+  },
+  settings: {
+    key: {
+      heading: "Provider key",
+      intro:
+        "Racter talks to OpenRouter with your own key, and OpenRouter bills your account. Racter never sees the key: it goes from this browser straight to OpenRouter.",
+      none: "No key is saved, so characters cannot reply yet.",
+      saved: "Saved key: {masked}",
+      savedHint:
+        "Only the start and the last four characters are shown, and the full key is never shown again. It is kept unencrypted in this browser, and Remove deletes it.",
+      connect: "Connect OpenRouter",
+      connectHint: "You sign in on openrouter.ai and come back here. OpenRouter creates the key for Racter.",
+      connecting: "Taking you to openrouter.ai.",
+      connectFailed: "The sign-in could not start. Nothing was changed.",
+      pasteLabel: "OpenRouter key",
+      pasteHint: "Racter checks the key with OpenRouter before it saves it.",
+      save: "Check and save",
+      checking: "Checking the key with OpenRouter.",
+      replace: "Replace key",
+      keepCurrent: "Keep the current key",
+      remove: "Remove key",
+      removeTitle: "Remove the key?",
+      removeBody:
+        "The key is deleted from this browser. Stories stay, and characters cannot reply until you add a key again.",
+      removeConfirm: "Remove key",
+      or: "or paste a key yourself",
+      done: {
+        saved: "The key is saved in this browser.",
+        noCredit:
+          "The key is saved, but its account has no credit left, so replies will fail until you top it up with OpenRouter.",
+        removed: "The key was removed from this browser.",
+      },
+      problem: {
+        rejected: "OpenRouter refused this key. Nothing was saved. Check that you pasted all of it.",
+        failed: "Nothing was saved. {message}",
+        empty: "Paste a key first.",
+      },
+    },
+    connectResult: {
+      saved: "OpenRouter is connected, and the key is saved in this browser.",
+      incomplete:
+        "The sign-in did not finish: this page was opened without a sign-in in progress, or OpenRouter sent nothing back. Nothing was saved. Connect again.",
+      failed: "The sign-in with OpenRouter failed, and nothing was saved. {message}",
+    },
+    personas: {
+      heading: "Personas",
+      body: "A persona is who you play. Create them, and pick a default for new stories, on their own page.",
+      link: "Manage personas",
+    },
+    storage: {
+      heading: "Where everything lives",
+      body: "Your characters, stories, personas, and key are kept in this browser, and nowhere else. Racter has no server, so there is no copy to restore.",
+      loss: "Clearing this site's data, or the browser's, deletes all of it for good. The browser may also clear it when space runs low, and Racter asks it not to, which is a request, not a promise.",
+      joke: "Your stories have exactly one home. Treat it kindly.",
+    },
+  },
+  connect: {
+    working: "Finishing the sign-in with OpenRouter.",
   },
   failure: {
     title: "That did not work",
