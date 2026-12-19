@@ -45,3 +45,6 @@ playwright-report
 
 # Short-lived plans (docs/guidelines/documentation.md, "What belongs here").
 docs/plans
+
+# The embedding model's files, downloaded at build time by scripts/models.ts.
+.cache
