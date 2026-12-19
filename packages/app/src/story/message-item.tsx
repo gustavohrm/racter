@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { useT } from "../i18n";
+import { MESSAGE_MAX } from "../stories/schema";
 import type { Message } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { MessageMarkdown } from "./message-markdown";
@@ -95,7 +96,7 @@ export function MessageItem({
             ref={editor}
             className="textarea composer-input"
             value={draft}
-            maxLength={100_000}
+            maxLength={MESSAGE_MAX}
             disabled={isSaving}
             onChange={(event) => {
               setDraft(event.target.value);

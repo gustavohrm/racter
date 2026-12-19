@@ -8,11 +8,10 @@ import { ModelField } from "../models";
 import { PicturePicker } from "../pictures";
 import { useModelCatalog, useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { LONG_TEXT_MAX, NAME_MAX, PERSONALITY_TEXT_MAX, RELATIONSHIP_LEVELS } from "../stories/schema";
 import type { Character, Personality } from "../stories/schema";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
-import { LONG_TEXT_MAX, NAME_MAX, PERSONALITY_TEXT_MAX } from "../ui/limits";
 import { draftPersonality } from "./draft-personality";
 import { describeStep, RELATIONSHIP_STEPS } from "./relationship-scale";
 

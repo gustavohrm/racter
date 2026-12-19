@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { useT } from "../i18n";
-import { MESSAGE_MAX } from "../ui/limits";
+import { MESSAGE_MAX } from "../stories/schema";
 import { useMediaQuery } from "./use-media-query";
 
 export interface ComposerHandle {

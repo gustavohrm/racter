@@ -6,11 +6,11 @@ import { i18n, useT } from "../i18n";
 import { PicturePicker } from "../pictures";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
+import { LONG_TEXT_MAX, NAME_MAX } from "../stories/schema";
 import type { Persona } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
-import { LONG_TEXT_MAX, NAME_MAX } from "../ui/limits";
 import { describeStories } from "./story-labels";
 
 /** The personas: who you play. A list, a form to create or edit one, and the default for new stories. */
