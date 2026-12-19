@@ -1,4 +1,4 @@
-import { cp } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, it } from "vitest";
@@ -6,6 +6,16 @@ import { expect, it } from "vitest";
 import plan from "../plans/harbour.json";
 import { loadCorpus, loadTranscript, parseConfig, parsePlan } from "./data.ts";
 import { config, temporary, files } from "./fixtures.ts";
+
+it("keeps the README comparison on identical starting values for all versions", async () => {
+  const readme = await readFile(join(import.meta.dirname, "../README.md"), "utf8");
+  const example = readme.split("## Run configuration")[1]!.split("```json")[1]!.split("```")[0]!;
+  const parsed = parseConfig(JSON.parse(example));
+  expect(parsed.values?.full).toEqual({ minRecentMessages: 16 });
+  for (const version of parsed.versions) {
+    expect(parsed.values?.[version]).toEqual(parsed.values?.full);
+  }
+});
 
 it("accepts one to five approved long stories, retaining length checks", async () => {
   const root = await temporary({ "messages.json": Array.from({ length: 75 }, () => files["messages.json"]).flat() });
