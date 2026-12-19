@@ -10,7 +10,7 @@ import type { Message } from "../stories/schema";
 import { STARTING_VALUES, type SimulationValues } from "./constants";
 import { SimulationError } from "./errors";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
-import { createLock, type Lock, type Release } from "./lock";
+import { abortion, createLock, type Lock, type Release } from "./lock";
 import {
   runPipeline,
   type PipelineDesign,
@@ -25,6 +25,7 @@ import { usableEmbedding } from "./recall";
 import { embedVersions, toStoredEmbedding, workOutReflection } from "./reflect";
 import { memoryAtReply, planReflectionWrites } from "./reflection-writes";
 import { listReplies, listUnreflectedReplies } from "./replies";
+import { createStoryStates } from "./story-states";
 
 /** A failure a story operation reports; none carries story text. */
 export type StoryFailure = ProviderError | StoreError | EmbedderError | SimulationError;
@@ -120,7 +121,11 @@ export interface StoryEngine {
   send(storyId: string, text: string, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
   /** Replies again to the user's latest message, after a reply to it failed or was stopped before any text. */
   retry(storyId: string, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
-  /** Replaces the latest reply with a new one, after discarding the memory written from it. */
+  /**
+   * Replaces the latest reply with a new one, written as if the old one and its memory did not exist. The old
+   * reply, and the memory written from it, are replaced only once the new reply has text: when it fails, or is
+   * stopped before a word, the old one stays.
+   */
   regenerate(storyId: string, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
   /**
    * Changes a message's text, discards the memory written from it on, and reflects again over each reply from
@@ -165,7 +170,14 @@ export interface StoryEngine {
 }
 
 interface StoryState {
+  storyId: string;
+  /** Held by whatever changes the story or its memory, so they run one at a time. */
   lock: Lock;
+  /**
+   * Held from saving the user's message to the end of its reply, so two messages sent at once never interleave;
+   * reflections need not wait for it, as they take only `lock`.
+   */
+  turn: Lock;
   /** Aborted to cancel every reflection running or queued, and replaced. */
   reflections: AbortController;
   /** Background catch-ups queued or running. */
@@ -173,12 +185,13 @@ interface StoryState {
   /** Catch-ups running inside a reply or `catchUp`. */
   catchingUp: number;
   isReplying: boolean;
-  isEmbedderFailing: boolean;
   unreflectedReplies: number;
   background: Set<Promise<void>>;
   listeners: Set<(status: StoryStatus) => void>;
   status: StoryStatus | undefined;
 }
+
+type ModelListing = { ok: true; models: ModelInfo[] } | { ok: false; error: unknown };
 
 const MAX_MESSAGE_TEXT = 100_000;
 /** Re-embedding sends this many texts per request, so the worker's memory stays bounded on a long story. */
@@ -206,6 +219,14 @@ function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true || (error instanceof ProviderError && error.kind === "aborted");
 }
 
+/** All the engine logs of a failure: a message or a cause may carry story text, a code or a name never does. */
+function failureCode(error: unknown): string {
+  if (isStoryFailure(error)) {
+    return error.code;
+  }
+  return error instanceof Error ? error.name : typeof error;
+}
+
 function isSamePrefix(read: readonly Message[], now: readonly Message[]): boolean {
   return (
     now.length >= read.length &&
@@ -213,11 +234,87 @@ function isSamePrefix(read: readonly Message[], now: readonly Message[]): boolea
   );
 }
 
+/** The messages before `before`, or all of them. */
+function messagesBefore(messages: Message[], before: string | undefined): Message[] {
+  return before === undefined ? messages : messages.filter(({ id }) => id < before);
+}
+
+/** The memory written before `before`, or all of it. */
+function memoryBefore(versions: MemoryVersion[], before: string | undefined): MemoryVersion[] {
+  return before === undefined ? versions : versions.filter(({ afterMessageId }) => afterMessageId < before);
+}
+
+/** Each entry's latest version id. */
+function latestVersionIds(versions: readonly MemoryVersion[]): Map<string, string> {
+  const latest = new Map<string, string>();
+  for (const { entryId, id } of versions) {
+    const known = latest.get(entryId);
+    if (known === undefined || id > known) {
+      latest.set(entryId, id);
+    }
+  }
+  return latest;
+}
+
 function checkText(text: string): string {
   if (text.length > MAX_MESSAGE_TEXT) {
     throw new SimulationError("simulation.invalid-input");
   }
   return text;
+}
+
+/** Waits for `promise`, or rejects with the signal's reason once it is aborted, leaving `promise` to run. */
+async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) {
+    return promise;
+  }
+  signal.throwIfAborted();
+  const aborted = abortion(signal);
+  try {
+    return await Promise.race([promise, aborted.promise]);
+  } finally {
+    aborted.dispose();
+  }
+}
+
+function stopped(): ReplyEvent {
+  return { type: "done", message: undefined, isMemoryBehind: false };
+}
+
+async function* failFast(error: unknown, signal: AbortSignal | undefined): AsyncGenerator<ReplyEvent> {
+  if (isAbort(error, signal)) {
+    yield stopped();
+    return;
+  }
+  if (isStoryFailure(error)) {
+    yield { type: "failed", error, isMemoryBehind: false };
+    return;
+  }
+  throw error;
+}
+
+/**
+ * Runs a reply's work while it holds a lock; a stop while it waits ends the reply before it began.
+ *
+ * @yields The events of `body`.
+ */
+async function* whileHolding(
+  acquire: () => Promise<Release>,
+  signal: AbortSignal | undefined,
+  body: () => AsyncGenerator<ReplyEvent>,
+): AsyncGenerator<ReplyEvent> {
+  let release: Release;
+  try {
+    release = await acquire();
+  } catch (error) {
+    yield* failFast(error, signal);
+    return;
+  }
+  try {
+    yield* body();
+  } finally {
+    release();
+  }
 }
 
 /**
@@ -239,45 +336,102 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     steps: { ...DEFAULT_STEPS, ...dependencies.options?.steps },
     values: { ...STARTING_VALUES, ...dependencies.options?.values },
   };
-  const states = new Map<string, StoryState>();
-  let models: Promise<ModelInfo[]> | undefined;
+  const states = createStoryStates((storyId): StoryState => ({
+    storyId,
+    lock: createLock(),
+    turn: createLock(),
+    reflections: new AbortController(),
+    queued: 0,
+    catchingUp: 0,
+    isReplying: false,
+    unreflectedReplies: 0,
+    background: new Set(),
+    listeners: new Set(),
+    status: undefined,
+  }));
+  /** Stories whose embedder failed the last time it was used; kept apart, as a story's state ends once idle. */
+  const failingEmbedder = new Set<string>();
+  let models: Promise<ModelListing> | undefined;
+
+  async function listModels(): Promise<ModelListing> {
+    try {
+      return { ok: true, models: await provider.listModels() };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }
 
   const resolveModel =
     dependencies.resolveModel ??
     (async (modelId: string, signal: AbortSignal | undefined) => {
-      models ??= provider.listModels(signal);
-      let listed: ModelInfo[];
-      try {
-        listed = await models;
-      } catch (error) {
-        models = undefined;
-        throw error;
+      // The list is read once for every caller, with no caller's signal: one caller stopping would otherwise
+      // fail the others waiting on it. Each stops waiting on its own signal instead.
+      const listing = (models ??= listModels());
+      const result = await untilAborted(listing, signal);
+      if (!result.ok) {
+        if (models === listing) {
+          models = undefined;
+        }
+        throw result.error;
       }
-      const model = listed.find(({ id }) => id === modelId);
+      const model = result.models.find(({ id }) => id === modelId);
       if (!model) {
         throw new ProviderError({ provider: provider.id, kind: "invalid-request" });
       }
       return model;
     });
 
-  function stateOf(storyId: string): StoryState {
-    let state = states.get(storyId);
-    if (!state) {
-      state = {
-        lock: createLock(),
-        reflections: new AbortController(),
-        queued: 0,
-        catchingUp: 0,
-        isReplying: false,
-        isEmbedderFailing: false,
-        unreflectedReplies: 0,
-        background: new Set(),
-        listeners: new Set(),
-        status: undefined,
-      };
-      states.set(storyId, state);
+  function enter(storyId: string): StoryState {
+    return states.enter(storyId);
+  }
+
+  /** Runs `work` while holding the story's state, so nothing else starts it afresh meanwhile. */
+  async function inStory<T>(storyId: string, work: (state: StoryState) => Promise<T>): Promise<T> {
+    const state = enter(storyId);
+    try {
+      return await work(state);
+    } finally {
+      states.leave(storyId);
     }
-    return state;
+  }
+
+  /**
+   * Holds the story's state for a whole reply.
+   *
+   * @yields The events of `body`.
+   */
+  async function* inStoryReply(
+    storyId: string,
+    body: (state: StoryState) => AsyncGenerator<ReplyEvent>,
+  ): AsyncGenerator<ReplyEvent> {
+    const state = enter(storyId);
+    try {
+      yield* body(state);
+    } finally {
+      states.leave(storyId);
+    }
+  }
+
+  /** Takes the lock everything that changes a story or its memory holds. */
+  function holdStory(state: StoryState, signal: AbortSignal | undefined): Promise<Release> {
+    return state.lock.acquire(signal);
+  }
+
+  async function holding<T>(state: StoryState, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+    const release = await holdStory(state, signal);
+    try {
+      return await work();
+    } finally {
+      release();
+    }
+  }
+
+  function setEmbedderFailing(state: StoryState, hasFailed: boolean) {
+    if (hasFailed) {
+      failingEmbedder.add(state.storyId);
+    } else {
+      failingEmbedder.delete(state.storyId);
+    }
   }
 
   function describe(state: StoryState): StoryStatus {
@@ -286,8 +440,17 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       activity: state.isReplying ? "replying" : isCatchingUp ? "reflecting" : "idle",
       unreflectedReplies: state.unreflectedReplies,
       isMemoryBehind: state.unreflectedReplies > 0 && !isCatchingUp,
-      isEmbedderFailing: state.isEmbedderFailing,
+      isEmbedderFailing: failingEmbedder.has(state.storyId),
     };
+  }
+
+  /** Calls a listener; one that throws is the screen's defect, and must not stop the story's work. */
+  function notify(listener: (status: StoryStatus) => void, status: StoryStatus) {
+    try {
+      listener(status);
+    } catch (error) {
+      console.error("A story status listener failed", failureCode(error));
+    }
   }
 
   function publish(state: StoryState) {
@@ -304,7 +467,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       return;
     }
     for (const listener of state.listeners) {
-      listener(status);
+      notify(listener, status);
     }
   }
 
@@ -314,10 +477,9 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
   }
 
   /** Reads how far memory reaches and tells the listeners; a failed read keeps the last count. */
-  async function refresh(storyId: string): Promise<void> {
-    const state = stateOf(storyId);
+  async function refresh(state: StoryState): Promise<void> {
     try {
-      state.unreflectedReplies = await countUnreflected(storyId);
+      state.unreflectedReplies = await countUnreflected(state.storyId);
     } catch (error) {
       // The status is advisory: the operation that asked for it has already reported its own outcome, and the
       // next read tries again. Anything but a storage failure is a defect and is not hidden.
@@ -343,24 +505,43 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     return { story, character, persona };
   }
 
-  async function touchStory(cast: StoryCast) {
-    const story = (await storage.stories.get(cast.story.id)) ?? cast.story;
+  /** Marks the story played now, reading it again first, so a story deleted meanwhile is never written back. */
+  async function touchStory(storyId: string) {
+    const story = await storage.stories.get(storyId);
+    if (!story) {
+      throw new SimulationError("simulation.story-missing");
+    }
     await storage.stories.put({ ...story, updatedAt: Math.max(story.updatedAt, now()) });
   }
 
+  /** Marks the story played once a message is saved; the message stays saved whether or not this works. */
+  async function touchAfterSave(storyId: string) {
+    try {
+      await touchStory(storyId);
+    } catch (error) {
+      if (!isStoryFailure(error)) {
+        throw error;
+      }
+      console.warn("The story's last-played time was not updated", failureCode(error));
+    }
+  }
+
   /**
-   * Runs the missed reflections, oldest first, while the caller holds the story's lock.
+   * Runs the missed reflections, oldest first, while the caller holds the story's lock; with `before`, only
+   * those of the replies before that message.
    *
    * @returns False when the story changed under a reflection, which then wrote nothing.
    */
-  async function catchUpHeld(storyId: string, signal: AbortSignal): Promise<boolean> {
-    const state = stateOf(storyId);
+  async function catchUpHeld(state: StoryState, signal: AbortSignal, before?: string): Promise<boolean> {
+    const { storyId } = state;
     state.catchingUp++;
     publish(state);
     try {
       const cast = await loadCast(storyId);
       const model = await resolveModel(cast.story.modelId, signal);
-      let [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
+      const [listed, stored] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
+      let messages = messagesBefore(listed, before);
+      let versions = memoryBefore(stored, before);
       for (;;) {
         const unreflected = listUnreflectedReplies(messages, versions);
         state.unreflectedReplies = unreflected.length;
@@ -385,7 +566,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           },
         );
         // oxlint-disable-next-line no-await-in-loop
-        const current = await storage.messages.list(storyId);
+        const current = messagesBefore(await storage.messages.list(storyId), before);
         if (!isSamePrefix(read, current)) {
           return false;
         }
@@ -399,7 +580,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         }
         messages = current;
         if (result.versions.some(({ embedding }) => embedding) || result.hasEmbedderFailed) {
-          state.isEmbedderFailing = result.hasEmbedderFailed;
+          setEmbedderFailing(state, result.hasEmbedderFailed);
         }
       }
     } finally {
@@ -408,32 +589,43 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     }
   }
 
-  function scheduleCatchUp(storyId: string) {
-    const state = stateOf(storyId);
+  async function runQueuedCatchUp(state: StoryState, signal: AbortSignal): Promise<void> {
+    let release: Release | undefined;
+    try {
+      release = await holdStory(state, signal);
+      await catchUpHeld(state, signal);
+    } catch (error) {
+      // A failed or cancelled reflection leaves memory behind, which the status reports and the next reply's
+      // catch-up repairs. Anything else is a defect.
+      if (!isAbort(error, signal) && !isStoryFailure(error)) {
+        throw error;
+      }
+    } finally {
+      release?.();
+      state.queued--;
+      await refresh(state);
+    }
+  }
+
+  /** Queues a catch-up; the caller holds the story's state, which the catch-up holds too until it ends. */
+  function scheduleCatchUp(state: StoryState) {
+    enter(state.storyId);
     const { signal } = state.reflections;
     state.queued++;
     publish(state);
+    // The job never rejects: nothing awaits it but `whenIdle`, which must still settle.
     const job = (async () => {
-      let release: Release | undefined;
       try {
-        release = await state.lock.acquire(signal);
-        await catchUpHeld(storyId, signal);
+        await runQueuedCatchUp(state, signal);
       } catch (error) {
-        // A failed or cancelled reflection leaves memory behind, which the status reports and the next reply's
-        // catch-up repairs. Anything else is a defect.
-        if (!isAbort(error, signal) && !isStoryFailure(error)) {
-          console.error("A reflection failed unexpectedly", error);
-        }
-      } finally {
-        release?.();
-        state.queued--;
-        await refresh(storyId);
+        console.error("A reflection failed unexpectedly", failureCode(error));
       }
     })();
     state.background.add(job);
     void (async () => {
       await job;
       state.background.delete(job);
+      states.leave(state.storyId);
     })();
   }
 
@@ -443,24 +635,34 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
   }
 
   /**
-   * Replies to the user's latest message while the caller holds the story's lock.
+   * Replies to the user's latest message while the caller holds the story's lock. With `replacing`, the reply is
+   * written as if that reply and its memory did not exist, and takes its place once it has text.
    *
    * @yields The reply's events, ending with `done` or `failed`.
    */
-  async function* replyHeld(storyId: string, signal: AbortSignal | undefined): AsyncGenerator<ReplyEvent> {
-    const state = stateOf(storyId);
+  async function* replyHeld(
+    state: StoryState,
+    signal: AbortSignal | undefined,
+    replacing?: Message,
+  ): AsyncGenerator<ReplyEvent> {
+    const { storyId } = state;
+    const before = replacing?.id;
     state.isReplying = true;
     publish(state);
     let isMemoryBehind = false;
     try {
       const cast = await loadCast(storyId);
       const model = await resolveModel(cast.story.modelId, signal);
-      let [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
+      const read = async () => {
+        const [listed, stored] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
+        return [messagesBefore(listed, before), memoryBefore(stored, before)] as const;
+      };
+      let [messages, versions] = await read();
       if (listUnreflectedReplies(messages, versions).length > 0) {
         yield { type: "thinking", step: "catch-up" };
         const catchUpSignal = signal ? AbortSignal.any([signal, state.reflections.signal]) : state.reflections.signal;
         try {
-          await catchUpHeld(storyId, catchUpSignal);
+          await catchUpHeld(state, catchUpSignal, before);
         } catch (error) {
           // The reply goes ahead on the memory it has, and says memory is behind: a story never stops because
           // its memory could not be written.
@@ -468,7 +670,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             throw error;
           }
         }
-        [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
+        [messages, versions] = await read();
         isMemoryBehind = listUnreflectedReplies(messages, versions).length > 0;
       }
       const pipeline = runPipeline(
@@ -481,7 +683,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           settings,
           signal,
           onEmbedder: (hasFailed) => {
-            state.isEmbedderFailing = hasFailed;
+            setEmbedderFailing(state, hasFailed);
             publish(state);
           },
         },
@@ -499,10 +701,17 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         // A reader that stops reading ends the provider's stream too, rather than leaving it to run unread.
         await pipeline.return({ kind: "stopped", message: undefined });
       }
-      const { message } = step.value;
+      let { message } = step.value;
       if (message) {
+        if (replacing) {
+          // The old reply goes only now that there is text to take its place: its memory first, as an edit
+          // does, then the new reply under its id in one write, so the story never shows both. A failure in
+          // between keeps the old reply, without memory, which a catch-up rebuilds.
+          await storage.memory.discardFrom(storyId, replacing.id);
+          message = { ...message, id: replacing.id };
+        }
         await storage.messages.put(message);
-        await touchStory(cast);
+        await touchAfterSave(storyId);
       }
       yield { type: "done", message, isMemoryBehind };
     } catch (error) {
@@ -526,126 +735,140 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
    *
    * @yields The events of `body`.
    */
-  async function* withLock(
-    storyId: string,
+  function withLock(
+    state: StoryState,
     signal: AbortSignal | undefined,
     body: () => AsyncGenerator<ReplyEvent>,
   ): AsyncGenerator<ReplyEvent> {
-    const state = stateOf(storyId);
-    let release: Release;
-    try {
-      release = await state.lock.acquire(signal);
-    } catch (error) {
-      if (isAbort(error, signal)) {
-        yield { type: "done", message: undefined, isMemoryBehind: false };
-        return;
-      }
-      throw error;
-    }
-    try {
-      yield* body();
-    } finally {
-      release();
-      scheduleCatchUp(storyId);
-    }
+    return whileHolding(
+      () => holdStory(state, signal),
+      signal,
+      async function* () {
+        try {
+          yield* body();
+        } finally {
+          scheduleCatchUp(state);
+        }
+      },
+    );
   }
 
-  async function* failFast(error: unknown): AsyncGenerator<ReplyEvent> {
-    if (isStoryFailure(error)) {
-      yield { type: "failed", error, isMemoryBehind: false };
-      return;
-    }
-    throw error;
-  }
-
-  async function lastMessages(storyId: string): Promise<Message[]> {
-    return storage.messages.list(storyId);
+  /** Holds the story's turn, from saving the user's message to the end of its reply. */
+  function inTurn(
+    state: StoryState,
+    signal: AbortSignal | undefined,
+    body: () => AsyncGenerator<ReplyEvent>,
+  ): AsyncGenerator<ReplyEvent> {
+    return whileHolding(() => state.turn.acquire(signal), signal, body);
   }
 
   return {
-    async *send(storyId, text, signal) {
-      let message: Message;
-      try {
-        checkText(text);
-        const cast = await loadCast(storyId);
-        message = { id: ids(), storyId, author: "user", text, createdAt: now() };
-        await storage.messages.put(message);
-        await touchStory(cast);
-      } catch (error) {
-        yield* failFast(error);
-        return;
-      }
-      yield { type: "sent", message };
-      yield* withLock(storyId, signal, () => replyHeld(storyId, signal));
+    send(storyId, text, signal) {
+      return inStoryReply(storyId, (state) =>
+        inTurn(state, signal, async function* () {
+          let message: Message;
+          try {
+            checkText(text);
+            await loadCast(storyId);
+            signal?.throwIfAborted();
+            message = { id: ids(), storyId, author: "user", text, createdAt: now() };
+            await storage.messages.put(message);
+          } catch (error) {
+            yield* failFast(error, signal);
+            return;
+          }
+          await touchAfterSave(storyId);
+          yield { type: "sent", message };
+          yield* withLock(state, signal, () => replyHeld(state, signal));
+        }),
+      );
     },
 
     retry(storyId, signal) {
-      return withLock(storyId, signal, async function* () {
-        try {
-          const messages = await lastMessages(storyId);
-          if (messages.at(-1)?.author !== "user") {
-            throw new SimulationError("simulation.nothing-to-retry");
-          }
-        } catch (error) {
-          yield* failFast(error);
-          return;
-        }
-        yield* replyHeld(storyId, signal);
-      });
+      return inStoryReply(storyId, (state) =>
+        inTurn(state, signal, () =>
+          withLock(state, signal, async function* () {
+            try {
+              const messages = await storage.messages.list(storyId);
+              if (messages.at(-1)?.author !== "user") {
+                throw new SimulationError("simulation.nothing-to-retry");
+              }
+            } catch (error) {
+              yield* failFast(error, signal);
+              return;
+            }
+            yield* replyHeld(state, signal);
+          }),
+        ),
+      );
     },
 
     regenerate(storyId, signal) {
-      cancelReflections(stateOf(storyId));
-      return withLock(storyId, signal, async function* () {
-        try {
-          const messages = await lastMessages(storyId);
-          const latest = messages.at(-1);
-          if (!latest || !listReplies(messages).includes(latest)) {
-            throw new SimulationError("simulation.nothing-to-regenerate");
-          }
-          await storage.messages.delete(storyId, latest.id);
-        } catch (error) {
-          yield* failFast(error);
-          return;
-        }
-        yield* replyHeld(storyId, signal);
-      });
+      return inStoryReply(storyId, (state) =>
+        inTurn(state, signal, async function* () {
+          // The reflection running may be the old reply's: it is cancelled so the new reply need not wait for
+          // it, and the catch-up after the reply redoes whichever reply stands.
+          cancelReflections(state);
+          yield* withLock(state, signal, async function* () {
+            let latest: Message;
+            try {
+              const messages = await storage.messages.list(storyId);
+              const last = messages.at(-1);
+              if (!last || !listReplies(messages).includes(last)) {
+                throw new SimulationError("simulation.nothing-to-regenerate");
+              }
+              latest = last;
+            } catch (error) {
+              yield* failFast(error, signal);
+              return;
+            }
+            yield* replyHeld(state, signal, latest);
+          });
+        }),
+      );
     },
 
     async editMessage(storyId, messageId, text, signal) {
       checkText(text);
-      const state = stateOf(storyId);
-      cancelReflections(state);
-      const release = await state.lock.acquire(signal);
-      try {
-        const message = (await storage.messages.list(storyId)).find(({ id }) => id === messageId);
-        if (!message) {
-          throw new SimulationError("simulation.not-found");
+      signal?.throwIfAborted();
+      await inStory(storyId, async (state) => {
+        cancelReflections(state);
+        try {
+          await holding(state, signal, async () => {
+            const message = (await storage.messages.list(storyId)).find(({ id }) => id === messageId);
+            if (!message) {
+              throw new SimulationError("simulation.not-found");
+            }
+            signal?.throwIfAborted();
+            // Memory first, as deleting a message does: a failure in between leaves memory behind the story,
+            // which a catch-up repairs, never memory of text the user took back.
+            await storage.memory.discardFrom(storyId, messageId);
+            // A reply's thoughts are how it was decided; once the user rewrites it, they no longer describe it,
+            // and its reflection falls back to proposing the emotional change itself.
+            const rewritten: Message = { ...message, text };
+            delete rewritten.thoughts;
+            await storage.messages.put(rewritten);
+          });
+        } finally {
+          // The cancelled reflection, and each reply from the change on, are redone.
+          scheduleCatchUp(state);
         }
-        // Memory first, as deleting a message does: a failure in between leaves memory behind the story,
-        // which a catch-up repairs, never memory of text the user took back.
-        await storage.memory.discardFrom(storyId, messageId);
-        // A reply's thoughts are how it was decided; once the user rewrites it, they no longer describe it, and
-        // its reflection falls back to proposing the emotional change itself.
-        const rewritten: Message = { ...message, text };
-        delete rewritten.thoughts;
-        await storage.messages.put(rewritten);
-      } finally {
-        release();
-        scheduleCatchUp(storyId);
-      }
+      });
     },
 
     async deleteMessage(storyId, messageId, signal) {
-      const state = stateOf(storyId);
-      cancelReflections(state);
-      const release = await state.lock.acquire(signal);
-      try {
-        await storage.messages.delete(storyId, messageId);
-      } finally {
-        release();
-        scheduleCatchUp(storyId);
-      }
+      signal?.throwIfAborted();
+      await inStory(storyId, async (state) => {
+        cancelReflections(state);
+        try {
+          await holding(state, signal, async () => {
+            signal?.throwIfAborted();
+            await storage.messages.delete(storyId, messageId);
+          });
+        } finally {
+          scheduleCatchUp(state);
+        }
+      });
     },
 
     async countReflectionsAfter(storyId, { kind, messageId }, signal) {
@@ -663,133 +886,155 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
 
     async getStatus(storyId, signal) {
       signal?.throwIfAborted();
-      const state = stateOf(storyId);
-      state.unreflectedReplies = await countUnreflected(storyId);
-      publish(state);
-      return describe(state);
+      return inStory(storyId, async (state) => {
+        state.unreflectedReplies = await countUnreflected(storyId);
+        publish(state);
+        return describe(state);
+      });
     },
 
     async correctMemory(storyId, correction, signal) {
-      const state = stateOf(storyId);
-      const release = await state.lock.acquire(signal);
-      try {
-        const [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
-        const afterMessageId = messages.at(-1)?.id;
-        if (afterMessageId === undefined) {
-          throw new SimulationError("simulation.not-found");
+      return inStory(storyId, async (state) => {
+        try {
+          return await holding(state, signal, async () => {
+            const [messages, versions] = await Promise.all([
+              storage.messages.list(storyId),
+              storage.memory.list(storyId),
+            ]);
+            signal?.throwIfAborted();
+            const afterMessageId = messages.at(-1)?.id;
+            if (afterMessageId === undefined) {
+              throw new SimulationError("simulation.not-found");
+            }
+            let entryId: string;
+            let entry: MemoryEntry;
+            let isDeleted = false;
+            if ("isDeleted" in correction) {
+              const memory = foldMemory(versions);
+              const current = [
+                memory.scene,
+                memory.summary,
+                memory.emotions,
+                ...memory.episodes,
+                ...memory.facts,
+                ...memory.beliefs,
+                ...memory.intentions,
+              ].find((item) => item?.entryId === correction.entryId);
+              if (!current) {
+                throw new SimulationError("simulation.not-found");
+              }
+              ({ entryId, entry } = current);
+              isDeleted = true;
+            } else {
+              const checked = MemoryEntrySchema(correction.entry);
+              if (!checked.ok) {
+                throw new SimulationError("simulation.invalid-input", {
+                  field: formatPath(checked.error.issues[0]?.path ?? []),
+                });
+              }
+              entry = checked.value;
+              entryId =
+                entry.kind in SINGLE_ENTRY_IDS
+                  ? SINGLE_ENTRY_IDS[entry.kind as keyof typeof SINGLE_ENTRY_IDS]
+                  : (correction.entryId ?? ids());
+            }
+            const version: MemoryVersion = {
+              id: ids(),
+              storyId,
+              entryId,
+              afterMessageId,
+              source: "user",
+              createdAt: now(),
+              entry,
+              ...(isDeleted ? { isDeleted: true } : {}),
+            };
+            if (!isDeleted) {
+              setEmbedderFailing(state, await embedVersions(embedder, [version], signal));
+            }
+            await storage.memory.add([version]);
+            return version;
+          });
+        } finally {
+          await refresh(state);
         }
-        let entryId: string;
-        let entry: MemoryEntry;
-        let isDeleted = false;
-        if ("isDeleted" in correction) {
-          const memory = foldMemory(versions);
-          const current = [
-            memory.scene,
-            memory.summary,
-            memory.emotions,
-            ...memory.episodes,
-            ...memory.facts,
-            ...memory.beliefs,
-            ...memory.intentions,
-          ].find((item) => item?.entryId === correction.entryId);
-          if (!current) {
-            throw new SimulationError("simulation.not-found");
-          }
-          ({ entryId, entry } = current);
-          isDeleted = true;
-        } else {
-          const checked = MemoryEntrySchema(correction.entry);
-          if (!checked.ok) {
-            throw new SimulationError("simulation.invalid-input", {
-              field: formatPath(checked.error.issues[0]?.path ?? []),
-            });
-          }
-          entry = checked.value;
-          entryId =
-            entry.kind in SINGLE_ENTRY_IDS
-              ? SINGLE_ENTRY_IDS[entry.kind as keyof typeof SINGLE_ENTRY_IDS]
-              : (correction.entryId ?? ids());
-        }
-        const version: MemoryVersion = {
-          id: ids(),
-          storyId,
-          entryId,
-          afterMessageId,
-          source: "user",
-          createdAt: now(),
-          entry,
-          ...(isDeleted ? { isDeleted: true } : {}),
-        };
-        if (!isDeleted) {
-          state.isEmbedderFailing = await embedVersions(embedder, [version], signal);
-        }
-        await storage.memory.add([version]);
-        return version;
-      } finally {
-        release();
-        await refresh(storyId);
-      }
+      });
     },
 
     async reembed(storyId, signal) {
-      const state = stateOf(storyId);
-      const release = await state.lock.acquire(signal);
-      try {
-        const stale = listSearchableEntries(foldMemory(await storage.memory.list(storyId))).filter(
-          ({ version }) => !usableEmbedding(version.embedding, embedder.model),
-        );
-        for (let start = 0; start < stale.length; start += REEMBED_BATCH) {
-          const batch = stale.slice(start, start + REEMBED_BATCH);
-          let vectors: Float32Array[];
-          try {
-            // Batches run in turn, so a long story never holds every vector in memory at once.
-            // oxlint-disable-next-line no-await-in-loop
-            vectors = await embedder.embed(
-              batch.map(({ entry }) => entry.text),
-              signal,
+      return inStory(storyId, async (state) => {
+        try {
+          return await holding(state, signal, async () => {
+            const stale = listSearchableEntries(foldMemory(await storage.memory.list(storyId))).filter(
+              ({ version }) => !usableEmbedding(version.embedding, embedder.model),
             );
-          } catch (error) {
-            if (error instanceof EmbedderError) {
-              state.isEmbedderFailing = true;
+            let written = 0;
+            for (let start = 0; start < stale.length; start += REEMBED_BATCH) {
+              const batch = stale.slice(start, start + REEMBED_BATCH);
+              let vectors: Float32Array[];
+              try {
+                // Batches run in turn, so a long story never holds every vector in memory at once.
+                // oxlint-disable-next-line no-await-in-loop
+                vectors = await embedder.embed(
+                  batch.map(({ entry }) => entry.text),
+                  signal,
+                );
+              } catch (error) {
+                if (error instanceof EmbedderError) {
+                  setEmbedderFailing(state, true);
+                }
+                throw error;
+              }
+              // A vector is written only for a version still its entry's latest, read again now: one changed or
+              // deleted while the vector was computed is never brought back.
+              // oxlint-disable-next-line no-await-in-loop
+              const latest = latestVersionIds(await storage.memory.list(storyId));
+              signal?.throwIfAborted();
+              // Versions are added, never rewritten: the vector arrives as a new version of the same entry,
+              // written after the same message, so an edit before that message discards it with the rest.
+              const fresh = batch.flatMap(({ version }, index) =>
+                latest.get(version.entryId) === version.id
+                  ? [
+                      {
+                        ...version,
+                        id: ids(),
+                        createdAt: now(),
+                        embedding: toStoredEmbedding(embedder.model, vectors[index]!),
+                      },
+                    ]
+                  : [],
+              );
+              if (fresh.length > 0) {
+                // oxlint-disable-next-line no-await-in-loop
+                await storage.memory.add(fresh);
+              }
+              written += fresh.length;
             }
-            throw error;
-          }
-          // Versions are added, never rewritten: the vector arrives as a new version of the same entry, written
-          // after the same message, so an edit before that message discards it with the rest.
-          // oxlint-disable-next-line no-await-in-loop
-          await storage.memory.add(
-            batch.map(({ version }, index) => ({
-              ...version,
-              id: ids(),
-              createdAt: now(),
-              embedding: toStoredEmbedding(embedder.model, vectors[index]!),
-            })),
-          );
+            setEmbedderFailing(state, false);
+            return written;
+          });
+        } finally {
+          publish(state);
         }
-        state.isEmbedderFailing = false;
-        return stale.length;
-      } finally {
-        release();
-        publish(state);
-      }
+      });
     },
 
     async catchUp(storyId, signal) {
-      const state = stateOf(storyId);
-      const release = await state.lock.acquire(signal);
-      try {
-        const combined = signal ? AbortSignal.any([signal, state.reflections.signal]) : state.reflections.signal;
-        await catchUpHeld(storyId, combined);
-      } finally {
-        release();
-      }
-      await refresh(storyId);
-      return describe(state);
+      return inStory(storyId, async (state) => {
+        await holding(state, signal, async () => {
+          const combined = signal ? AbortSignal.any([signal, state.reflections.signal]) : state.reflections.signal;
+          await catchUpHeld(state, combined);
+        });
+        await refresh(state);
+        return describe(state);
+      });
     },
 
     async whenIdle(storyId) {
-      const state = stateOf(storyId);
-      while (state.background.size > 0) {
+      for (;;) {
+        const state = states.peek(storyId);
+        if (!state || state.background.size === 0) {
+          return;
+        }
         // Waiting for each job may queue another, such as a reply's reflection, so the set is read again.
         // oxlint-disable-next-line no-await-in-loop
         await Promise.all(state.background);
@@ -797,16 +1042,26 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     },
 
     subscribe(storyId, listener) {
-      const state = stateOf(storyId);
+      const state = enter(storyId);
       state.listeners.add(listener);
+      let isSubscribed = true;
       void (async () => {
-        await refresh(storyId);
-        if (state.listeners.has(listener)) {
-          listener(describe(state));
+        try {
+          await refresh(state);
+        } catch (error) {
+          console.error("A story's status could not be read", failureCode(error));
+        }
+        if (isSubscribed) {
+          notify(listener, describe(state));
         }
       })();
       return () => {
+        if (!isSubscribed) {
+          return;
+        }
+        isSubscribed = false;
         state.listeners.delete(listener);
+        states.leave(storyId);
       };
     },
   };

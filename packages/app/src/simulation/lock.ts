@@ -12,7 +12,7 @@ export interface Lock {
   acquire(signal?: AbortSignal): Promise<Release>;
 }
 
-function abortion(signal: AbortSignal): { promise: Promise<never>; dispose: () => void } {
+export function abortion(signal: AbortSignal): { promise: Promise<never>; dispose: () => void } {
   let dispose = () => {};
   const promise = new Promise<never>((_resolve, reject) => {
     const onAbort = () => reject(signal.reason);
