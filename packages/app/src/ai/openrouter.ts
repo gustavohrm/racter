@@ -1,6 +1,6 @@
 import { array, formatIssue, guard, object, standardJsonSchema, toJsonSchema } from "@codenhub/validation";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { generateText, isStepCount, Output, streamText, tool } from "ai";
+import { generateText, isStepCount, NoObjectGeneratedError, Output, streamText, tool } from "ai";
 import type { ModelMessage, ToolSet } from "ai";
 
 import { streamErrorToProviderError, toProviderError } from "./errors";
@@ -22,6 +22,7 @@ const MODELS_URL = `${OPENROUTER_ORIGIN}/api/v1/models`;
 const KEY_URL = `${OPENROUTER_ORIGIN}/api/v1/key`;
 const MAX_MODELS = 2_000;
 const MAX_MODEL_STRING = 1_000;
+const MAX_JSON_SCAN_LENGTH = 1_000_000;
 
 interface OpenRouterModelPayload {
   id?: unknown;
@@ -92,7 +93,10 @@ function safeModelsBody(value: unknown): OpenRouterModelPayload[] {
   return checked.value.data as OpenRouterModelPayload[];
 }
 
-function mapFinishReason(reason: unknown): FinishReason {
+function mapFinishReason(reason: unknown, rawReason?: unknown): FinishReason {
+  if (rawReason === "content-filter" || rawReason === "content_filter" || rawReason === "contentFilter") {
+    return "content-filter";
+  }
   if (reason === "content-filter" || reason === "content_filter") {
     return "content-filter";
   }
@@ -114,31 +118,56 @@ function cacheMessages(messages: readonly PromptMessage[]): ModelMessage[] {
 }
 
 function jsonFromText(text: string): unknown {
+  if (text.length > MAX_JSON_SCAN_LENGTH) {
+    throw new Error("Structured response is too long");
+  }
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
   const candidate = (fenced ?? text).trim();
-  try {
-    return JSON.parse(candidate) as unknown;
-  } catch {
-    const starts = [candidate.indexOf("{"), candidate.indexOf("[")].filter((index) => index >= 0);
-    const start = starts.length > 0 ? Math.min(...starts) : -1;
-    if (start < 0) {
-      throw new Error("No JSON object in response");
+  let start = -1;
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < candidate.length; index += 1) {
+    const character = candidate[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === '"') {
+        inString = false;
+      }
+      continue;
     }
-    for (let end = candidate.length; end > start; end -= 1) {
-      try {
-        return JSON.parse(candidate.slice(start, end)) as unknown;
-      } catch {
-        /* keep searching */
+    if (character === '"') {
+      inString = true;
+      continue;
+    }
+    if (character === "{" || character === "[") {
+      if (start < 0) {
+        start = index;
+      }
+      stack.push(character === "{" ? "}" : "]");
+      continue;
+    }
+    if (character === "}" || character === "]") {
+      if (stack.at(-1) !== character) {
+        continue;
+      }
+      stack.pop();
+      if (stack.length === 0 && start >= 0) {
+        return JSON.parse(candidate.slice(start, index + 1)) as unknown;
       }
     }
-    throw new Error("No JSON object in response");
   }
+  throw new Error("No JSON object in response");
 }
 
-function providerTools(tools: readonly Tool<never>[] | undefined): ToolSet {
+function providerTools(tools: readonly Tool<never>[] | undefined, maxToolCalls: number): ToolSet {
   if (!tools?.length) {
     return {};
   }
+  let executedToolCalls = 0;
   return Object.fromEntries(
     tools.map((item) => [
       item.name,
@@ -146,15 +175,67 @@ function providerTools(tools: readonly Tool<never>[] | undefined): ToolSet {
         description: item.description,
         inputSchema: standardJsonSchema(item.input),
         execute: async (input: unknown, options: { abortSignal?: AbortSignal }) => {
+          if (executedToolCalls >= maxToolCalls) {
+            throw new Error("Maximum tool calls reached");
+          }
           const checked = item.input(input);
           if (!checked.ok) {
             throw new Error(formatIssue(checked.error.issues[0]));
           }
+          executedToolCalls += 1;
           return item.execute(checked.value as never, options.abortSignal);
         },
       }),
     ]),
   );
+}
+
+function trackingFetch(fetcher: typeof fetch, onFinishReason: (reason: unknown) => void): typeof fetch {
+  return async (input, init) => {
+    const response = await fetcher(input, init);
+    if (!String(input).endsWith("/chat/completions") || !response.body) {
+      return response;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const next = await reader.read();
+        if (next.done) {
+          buffer += decoder.decode();
+          controller.close();
+          return;
+        }
+        buffer += decoder.decode(next.value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) {
+            continue;
+          }
+          try {
+            const value = JSON.parse(line.slice(6)) as { choices?: Array<{ finish_reason?: unknown }> };
+            const reason = value.choices?.[0]?.finish_reason;
+            if (reason !== undefined && reason !== null) {
+              onFinishReason(reason);
+            }
+          } catch {
+            // The SDK remains responsible for parsing malformed stream data.
+          }
+        }
+        controller.enqueue(next.value);
+      },
+      cancel(reason) {
+        return reader.cancel(reason);
+      },
+    });
+    return new Response(stream, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  };
 }
 
 /** Creates the browser OpenRouter implementation of the provider contract. */
@@ -263,6 +344,7 @@ export function createOpenRouterProvider(options: {
           throw new ProviderError({ provider: "openrouter", kind: "aborted" });
         }
         let requestKey: string | undefined;
+        let rawFinishReason: unknown;
         try {
           requestKey = await options.getKey();
           if (!requestKey) {
@@ -272,7 +354,9 @@ export function createOpenRouterProvider(options: {
             apiKey: requestKey,
             appName: "Racter",
             appUrl: options.appUrl,
-            fetch: fetcher,
+            fetch: trackingFetch(fetcher, (reason) => {
+              rawFinishReason = reason;
+            }),
           });
           const result = streamText({
             model: provider.chat(request.model.id as never),
@@ -281,16 +365,26 @@ export function createOpenRouterProvider(options: {
             abortSignal: request.signal,
             maxRetries: 0,
             onError: () => undefined,
+            includeRawChunks: true,
+            include: { rawChunks: true },
           });
           for await (const part of result.stream) {
-            if (part.type === "text-delta") {
+            if (part.type === "raw") {
+              const raw = asRecord(part.rawValue);
+              const choices = raw?.choices;
+              const choice = Array.isArray(choices) ? asRecord(choices[0]) : undefined;
+              rawFinishReason = choice?.finish_reason;
+            } else if (part.type === "text-delta") {
               yield { type: "text", text: part.text };
             } else if (part.type === "error") {
               throw streamErrorToProviderError(part.error, request.signal, requestKey);
             } else if (part.type === "abort") {
               throw new ProviderError({ provider: "openrouter", kind: "aborted" });
             } else if (part.type === "finish") {
-              yield { type: "finish", reason: mapFinishReason(part.finishReason) };
+              yield {
+                type: "finish",
+                reason: mapFinishReason(part.finishReason, part.rawFinishReason ?? rawFinishReason),
+              };
             }
           }
         } catch (error) {
@@ -305,8 +399,9 @@ export function createOpenRouterProvider(options: {
       }
       const provider = await makeProvider();
       const schema = toJsonSchema(request.schema);
-      const tools = request.model.supports.tools ? providerTools(request.tools) : {};
-      const toolCount = Object.keys(tools).length > 0 ? (request.maxToolCalls ?? 3) : 0;
+      const maxToolCalls = request.maxToolCalls ?? 3;
+      const tools = request.model.supports.tools ? providerTools(request.tools, maxToolCalls) : {};
+      const toolCount = Object.keys(tools).length > 0 ? maxToolCalls : 0;
       const answerInstruction = JSON.stringify(schema);
       let previous = "";
       let failure = "";
@@ -361,8 +456,24 @@ export function createOpenRouterProvider(options: {
           if (mapped.kind !== "unknown") {
             throw mapped;
           }
-          previous = previous || "The response could not be parsed";
-          failure = "The response could not be parsed";
+          const generatedText = NoObjectGeneratedError.isInstance(error) ? error.text : undefined;
+          if (generatedText) {
+            previous = generatedText;
+            try {
+              const parsed = jsonFromText(generatedText);
+              // Validate the recovered raw answer before naming its failure in the retry.
+              // oxlint-disable-next-line no-await-in-loop
+              const checked = await request.schema(parsed);
+              failure = checked.ok
+                ? "The response did not produce the requested object"
+                : formatIssue(checked.error.issues[0]);
+            } catch {
+              failure = "The response could not be parsed";
+            }
+          } else {
+            previous = previous || "The response could not be parsed";
+            failure = "The response could not be parsed";
+          }
         }
       }
       throw new ProviderError({

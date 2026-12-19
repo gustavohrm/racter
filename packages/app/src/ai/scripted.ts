@@ -59,6 +59,7 @@ export interface ScriptedProviderScript {
   objects?: readonly (ScriptedObjectReply | unknown)[];
   scheduler?: { delay(ms: number, signal?: AbortSignal): Promise<void> };
   log?: ScriptedRequestLog[];
+  objectRequestObserver?: (request: ObjectRequest<unknown>) => void;
 }
 
 const defaultModel: ModelInfo = {
@@ -139,7 +140,16 @@ export function createScriptedProvider(
       logs.push({ operation: "generateObject", request: requestSummary(request) });
       const maxToolCalls = request.maxToolCalls ?? 3;
       let calls = 0;
+      let retryFailure = "";
       for (let attempt = 0; attempt < 2; attempt += 1) {
+        const attemptRequest =
+          attempt === 0
+            ? request
+            : {
+                ...request,
+                instructions: `${request.instructions}\nValidation failure: ${retryFailure}`,
+              };
+        script.objectRequestObserver?.(attemptRequest as ObjectRequest<unknown>);
         const queued = objectReplies.shift();
         const reply: ScriptedObjectReply =
           queued &&
@@ -152,7 +162,7 @@ export function createScriptedProvider(
             break;
           }
           calls += 1;
-          const selected = request.tools?.find((tool) => tool.name === call.name);
+          const selected = attemptRequest.tools?.find((tool) => tool.name === call.name);
           if (!selected) {
             throw new ProviderError({
               provider: "openrouter",
@@ -171,7 +181,7 @@ export function createScriptedProvider(
             });
           }
           // oxlint-disable-next-line no-await-in-loop
-          await selected.execute(checked.value as never, request.signal);
+          await selected.execute(checked.value as never, attemptRequest.signal);
         }
         let value: unknown =
           reply.raw === undefined
@@ -185,7 +195,7 @@ export function createScriptedProvider(
               })();
         // Attempts are sequential so the next queued answer represents the retry.
         // oxlint-disable-next-line no-await-in-loop
-        const checked = await request.schema(value);
+        const checked = await attemptRequest.schema(value);
         if (checked.ok) {
           return checked.value;
         }
@@ -193,7 +203,7 @@ export function createScriptedProvider(
           break;
         }
         // The real adapter names this issue in the retry prompt. The scripted implementation consumes the next queue item.
-        void formatIssue(checked.error.issues[0]);
+        retryFailure = formatIssue(checked.error.issues[0]);
         value = undefined;
       }
       throw new ProviderError({

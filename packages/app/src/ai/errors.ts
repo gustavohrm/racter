@@ -159,11 +159,36 @@ export function streamErrorToProviderError(error: unknown, signal?: AbortSignal,
     return new ProviderError({ provider: "openrouter", kind: "aborted" });
   }
   if (typeof error === "object" && error !== null) {
-    const value = error as { code?: unknown; message?: unknown; metadata?: unknown; status?: unknown };
-    const status = numberValue(value.status) ?? numberValue(value.code);
+    const outer = error as {
+      error?: unknown;
+      code?: unknown;
+      message?: unknown;
+      metadata?: unknown;
+      status?: unknown;
+      statusCode?: unknown;
+      responseHeaders?: unknown;
+    };
+    const value =
+      typeof outer.error === "object" && outer.error !== null
+        ? (outer.error as {
+            code?: unknown;
+            message?: unknown;
+            metadata?: unknown;
+            status?: unknown;
+            statusCode?: unknown;
+            responseHeaders?: unknown;
+          })
+        : outer;
+    const status = numberValue(value.statusCode) ?? numberValue(value.status) ?? numberValue(value.code);
     if (status !== undefined) {
       return toProviderError(
-        { status, code: value.code, message: value.message, data: value.metadata },
+        {
+          status,
+          code: value.code,
+          message: value.message,
+          data: value.metadata,
+          responseHeaders: value.responseHeaders,
+        },
         signal,
         secret,
       );

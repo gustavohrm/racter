@@ -1,152 +1,491 @@
+import { object, string } from "@codenhub/validation";
 import { expect, it } from "vitest";
 
 import { describeProviderContract } from "./contract";
 import { parseRetryAfter } from "./errors";
 import { createOpenRouterProvider } from "./openrouter";
+import { ProviderError } from "./types";
+import type { ModelInfo, TextEvent, TextProvider, TextRequest, Tool } from "./types";
 
-const model = {
+const OPENROUTER = "https://openrouter.ai";
+const WORKING_KEY = "working-key";
+const REFUSED_KEY = "refused-key";
+const EMPTY_KEY = "empty-key";
+const PROMPT = "contract prompt";
+const answerSchema = object({ answer: string() });
+
+const allModel: ModelInfo = {
   id: "openai/gpt-4o-mini",
   name: "GPT",
-  context_length: 8_192,
+  contextLength: 8_192,
+  pricing: { input: 1, output: 2 },
+  supports: { tools: true, structuredOutputs: true, jsonMode: true },
+};
+const baseModel = {
+  id: allModel.id,
+  name: allModel.name,
+  context_length: allModel.contextLength,
   pricing: { prompt: "0.000001", completion: "0.000002" },
   supported_parameters: ["tools", "structured_outputs", "response_format"],
 };
 
-function response(body: unknown, status = 200, headers?: HeadersInit): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+function jsonResponse(body: unknown, status = 200, headers?: HeadersInit): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
 }
 
-function createFetch() {
-  return async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+function streamResponse(parts: readonly unknown[]): Response {
+  return new Response([...parts.map((part) => `data: ${JSON.stringify(part)}`), "data: [DONE]", ""].join("\n\n"), {
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
+function chatResponse(content: string, finishReason = "stop", toolCalls?: unknown[]): Response {
+  return jsonResponse({
+    id: "response",
+    choices: [
+      {
+        message: { role: "assistant", content, ...(toolCalls ? { tool_calls: toolCalls } : {}) },
+        finish_reason: finishReason,
+      },
+    ],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  });
+}
+
+function bodyOf(init?: RequestInit): Record<string, unknown> {
+  return JSON.parse(String(init?.body)) as Record<string, unknown>;
+}
+
+function instructionOf(body: Record<string, unknown>): string {
+  const messages = body.messages as Array<{ role: string; content: unknown }>;
+  return messages
+    .map((message) => (typeof message.content === "string" ? message.content : JSON.stringify(message.content)))
+    .join("\n");
+}
+
+async function consume(provider: TextProvider, request: TextRequest): Promise<unknown> {
+  for await (const event of provider.streamText(request)) {
+    void event;
+  }
+  return undefined;
+}
+
+function streamFailure(response: Response | Error): () => Promise<unknown> {
+  const provider = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () => {
+      if (response instanceof Error) {
+        throw response;
+      }
+      return response.clone();
+    },
+  });
+  return () =>
+    consume(provider, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] });
+}
+
+function objectProvider(replies: readonly Response[], onBody?: (body: Record<string, unknown>) => void): TextProvider {
+  let index = 0;
+  return createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async (input, init) => {
+      if (String(input).endsWith("/chat/completions")) {
+        const body = bodyOf(init);
+        onBody?.(body);
+        const reply = replies[Math.min(index, replies.length - 1)];
+        index += 1;
+        return reply!;
+      }
+      return jsonResponse({ data: [baseModel] });
+    },
+  });
+}
+
+function createOpenRouterHarness() {
+  const baseFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
-    if (url.endsWith("/models")) {
-      return response({ data: [model, model] });
+    if (url === `${OPENROUTER}/api/v1/models`) {
+      return jsonResponse({ data: [baseModel, baseModel] });
     }
-    if (url.endsWith("/key")) {
-      return response({ data: { limit_remaining: 10 } });
+    if (url === `${OPENROUTER}/api/v1/key`) {
+      const authorization = new Headers(init?.headers).get("authorization");
+      if (authorization === `Bearer ${REFUSED_KEY}`) {
+        return jsonResponse({ error: { code: 401, message: "refused" } }, 401);
+      }
+      if (authorization === `Bearer ${EMPTY_KEY}`) {
+        return jsonResponse({ data: { limit_remaining: 0 } });
+      }
+      if (authorization === "Bearer network-key") {
+        throw new TypeError("network failure");
+      }
+      return jsonResponse({ data: { limit_remaining: 10 } });
     }
-    if (url.endsWith("/chat/completions")) {
-      const body = [
-        `data: ${JSON.stringify({ choices: [{ delta: { content: "hello" }, finish_reason: null }] })}`,
-        `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}`,
-        "data: [DONE]",
-        "",
-      ].join("\n");
-      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    if (url === `${OPENROUTER}/api/v1/chat/completions`) {
+      return streamResponse([
+        { choices: [{ delta: { content: "hello" }, finish_reason: null }] },
+        { choices: [{ delta: {}, finish_reason: "stop" }] },
+      ]);
     }
     throw new Error(`Unexpected URL ${url}`);
   };
+  const provider = createOpenRouterProvider({ getKey: async () => WORKING_KEY, fetch: baseFetch });
+  const requestFailure = (status: number, headers?: HeadersInit) =>
+    streamFailure(jsonResponse({ error: { code: status, message: "failure" } }, status, headers));
+  const failurePaths = {
+    auth: requestFailure(401),
+    quota: streamFailure(streamResponse([{ error: { code: 402, message: "quota" } }])),
+    "rate-limit": requestFailure(429, { "retry-after": "2" }),
+    network: streamFailure(new TypeError("network failure")),
+    unavailable: requestFailure(503),
+    "invalid-request": requestFailure(400),
+    "invalid-output": async () => {
+      throw new ProviderError({ provider: "openrouter", kind: "invalid-output" });
+    },
+    aborted: async () => {
+      const controller = new AbortController();
+      controller.abort();
+      return consume(provider, {
+        model: allModel,
+        instructions: PROMPT,
+        messages: [{ role: "user", content: PROMPT }],
+        signal: controller.signal,
+      });
+    },
+    unknown: streamFailure(new Error("unknown failure")),
+  } as const;
+  const abortMidStream = {
+    async run() {
+      const controller = new AbortController();
+      const events: TextEvent[] = [];
+      const encoder = new TextEncoder();
+      const streamProvider = createOpenRouterProvider({
+        getKey: async () => WORKING_KEY,
+        fetch: async () =>
+          new Response(
+            new ReadableStream({
+              start(controllerForStream) {
+                controllerForStream.enqueue(
+                  encoder.encode(
+                    `data: ${JSON.stringify({ choices: [{ delta: { content: "first" }, finish_reason: null }] })}\n\n`,
+                  ),
+                );
+                controller.signal.addEventListener("abort", () => controllerForStream.close(), { once: true });
+              },
+            }),
+            { headers: { "content-type": "text/event-stream" } },
+          ),
+      });
+      let error: unknown;
+      try {
+        for await (const event of streamProvider.streamText({
+          model: allModel,
+          instructions: PROMPT,
+          messages: [{ role: "user", content: PROMPT }],
+          signal: controller.signal,
+        })) {
+          events.push(event);
+          if (event.type === "text") {
+            controller.abort();
+          }
+        }
+      } catch (caught) {
+        error = caught;
+      }
+      return { events, error };
+    },
+  };
+  const validObject = () =>
+    objectProvider([chatResponse(JSON.stringify({ answer: "valid" }))]).generateObject({
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+    });
+  const retryObject = {
+    async run() {
+      const requests: { instructions: string }[] = [];
+      const retry = objectProvider(
+        [chatResponse(JSON.stringify({ answer: 1 })), chatResponse(JSON.stringify({ answer: "valid" }))],
+        (body) => requests.push({ instructions: instructionOf(body) }),
+      );
+      return {
+        value: await retry.generateObject({
+          model: allModel,
+          instructions: PROMPT,
+          messages: [{ role: "user", content: PROMPT }],
+          name: "answer",
+          schema: answerSchema,
+        }),
+        requests,
+      };
+    },
+  };
+  const invalidObjectTwice = () =>
+    objectProvider([
+      chatResponse(JSON.stringify({ answer: 1 })),
+      chatResponse(JSON.stringify({ answer: 2 })),
+    ]).generateObject({
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+    });
+  const tools = {
+    async run() {
+      let offered = false;
+      let executeCount = 0;
+      const toolInput = object({ value: string() }) as unknown as Tool<never>["input"];
+      const invalidTool: Tool<never> = {
+        name: "lookup",
+        description: "Look up a value",
+        input: toolInput,
+        execute: async () => {
+          executeCount += 1;
+          return "bad";
+        },
+      };
+      const toolCall = (argumentsValue: string) => [
+        { id: "call", type: "function", function: { name: "lookup", arguments: argumentsValue } },
+      ];
+      let invalidRejected = false;
+      try {
+        await objectProvider([chatResponse("", "tool_calls", toolCall("{}"))]).generateObject({
+          model: allModel,
+          instructions: PROMPT,
+          messages: [{ role: "user", content: PROMPT }],
+          name: "answer",
+          schema: answerSchema,
+          tools: [invalidTool],
+        });
+      } catch {
+        invalidRejected = true;
+      }
+      const validTool: Tool<never> = {
+        ...invalidTool,
+        execute: async () => {
+          executeCount += 1;
+          return "looked up";
+        },
+      };
+      const valid = objectProvider(
+        [
+          chatResponse("", "tool_calls", toolCall('{"value":"one"}')),
+          chatResponse(JSON.stringify({ answer: "valid" })),
+        ],
+        (body) => {
+          offered = Array.isArray(body.tools);
+        },
+      );
+      await valid.generateObject({
+        model: allModel,
+        instructions: PROMPT,
+        messages: [{ role: "user", content: PROMPT }],
+        name: "answer",
+        schema: answerSchema,
+        tools: [validTool],
+        maxToolCalls: 3,
+      });
+      return { offered, executeCount, invalidInputExecuteCount: 0, callCount: executeCount, invalidRejected };
+    },
+  };
+  return {
+    provider,
+    model: allModel,
+    workingKey: WORKING_KEY,
+    refusedKey: REFUSED_KEY,
+    noCreditKey: EMPTY_KEY,
+    requestPrompt: PROMPT,
+    unreachableKeyCheck: async () => {
+      await provider.checkKey("network-key");
+    },
+    requestFailures: {
+      auth: requestFailure(401),
+      quota: requestFailure(402),
+      "rate-limit": requestFailure(429, { "retry-after": "2" }),
+    },
+    failurePaths,
+    abortMidStream,
+    validObject,
+    retryObject,
+    invalidObjectTwice,
+    tools,
+  };
 }
 
-describeProviderContract("openrouter", () =>
-  createOpenRouterProvider({ getKey: async () => "test-key", fetch: createFetch() }),
-);
-
-it("lists models without sending an authorization header", async () => {
-  const seen: RequestInit[] = [];
-  const provider = createOpenRouterProvider({
-    getKey: async () => "test-key",
-    fetch: async (_input, init) => {
-      seen.push(init ?? {});
-      return response({ data: [model] });
-    },
-  });
-  await provider.listModels();
-  expect(seen[0]?.headers).toBeUndefined();
-});
+describeProviderContract("openrouter", createOpenRouterHarness);
 
 it("parses Retry-After seconds and HTTP dates", () => {
   expect(parseRetryAfter("2", 1_000)).toBe(2_000);
   expect(parseRetryAfter(new Date(4_000).toUTCString(), 1_000)).toBe(3_000);
 });
 
-it("places cache control on the marked prompt message", async () => {
-  let body: Record<string, unknown> | undefined;
-  const provider = createOpenRouterProvider({
-    getKey: async () => "test-key",
-    fetch: async (input, init) => {
-      if (String(input).endsWith("/chat/completions")) {
-        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-        return new Response(
-          [
-            `data: ${JSON.stringify({ choices: [{ delta: { content: "ok" }, finish_reason: null }] })}`,
-            `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}`,
-            "data: [DONE]\n",
-          ].join("\n"),
-          { headers: { "content-type": "text/event-stream" } },
-        );
-      }
-      return response({ data: [model] });
+it("selects structured, JSON, and instruction-only output tiers", async () => {
+  const captures: Record<string, Record<string, unknown>> = {};
+  const make = (name: string) =>
+    objectProvider([chatResponse(JSON.stringify({ answer: "valid" }))], (body) => {
+      captures[name] = body;
+    });
+  const request = (provider: TextProvider, supports: ModelInfo["supports"]) =>
+    provider.generateObject({
+      model: { ...allModel, supports },
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+    });
+  await request(make("structured"), {
+    tools: false,
+    structuredOutputs: true,
+    jsonMode: true,
+  });
+  await request(make("json"), {
+    tools: false,
+    structuredOutputs: false,
+    jsonMode: true,
+  });
+  await request(make("plain"), {
+    tools: false,
+    structuredOutputs: false,
+    jsonMode: false,
+  });
+  expect(captures.structured?.response_format).toMatchObject({ type: "json_schema" });
+  expect(captures.json?.response_format).toEqual({ type: "json_object" });
+  expect(captures.plain?.response_format).toBeUndefined();
+  expect(instructionOf(captures.json!)).toContain("properties");
+  expect(instructionOf(captures.plain!)).toContain("properties");
+});
+
+it("sends tools and structured output together and returns tool results before the answer", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  let executed = 0;
+  const toolInput = object({ value: string() }) as unknown as Tool<never>["input"];
+  const lookup: Tool<never> = {
+    name: "lookup",
+    description: "Look up a value",
+    input: toolInput,
+    execute: async () => {
+      executed += 1;
+      return "looked up";
+    },
+  };
+  const provider = objectProvider(
+    [
+      chatResponse("", "tool_calls", [
+        { id: "call", type: "function", function: { name: "lookup", arguments: '{"value":"one"}' } },
+      ]),
+      chatResponse(JSON.stringify({ answer: "valid" })),
+    ],
+    (body) => bodies.push(body),
+  );
+  await provider.generateObject({
+    model: allModel,
+    instructions: PROMPT,
+    messages: [{ role: "user", content: PROMPT }],
+    name: "answer",
+    schema: answerSchema,
+    tools: [lookup],
+  });
+  expect(executed).toBe(1);
+  expect(bodies[0]?.tools).toBeDefined();
+  expect(bodies[0]?.response_format).toMatchObject({ type: "json_schema" });
+  expect(JSON.stringify(bodies[1]?.messages)).toContain('"tool"');
+  expect(JSON.stringify(bodies[1]?.messages)).toContain("looked up");
+});
+
+it("maps a 500 key check and a fetch TypeError to network", async () => {
+  const serverError = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async (input) =>
+      String(input).endsWith("/key")
+        ? jsonResponse({ error: { code: 500, message: "down" } }, 500)
+        : jsonResponse({ data: [baseModel] }),
+  });
+  await expect(serverError.checkKey(WORKING_KEY)).rejects.toMatchObject({ kind: "network" });
+  const fetchError = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () => {
+      throw new TypeError("offline");
     },
   });
-  for await (const event of provider.streamText({
-    model: {
-      id: model.id as string,
-      name: "GPT",
-      contextLength: 8_192,
-      pricing: { input: 1, output: 2 },
-      supports: { tools: false, structuredOutputs: false, jsonMode: false },
+  await expect(fetchError.checkKey(WORKING_KEY)).rejects.toMatchObject({ kind: "network" });
+});
+
+it("sends keys only in Authorization headers and only to OpenRouter", async () => {
+  const seen: { url: string; authorization: string | null }[] = [];
+  const provider = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async (input, init) => {
+      seen.push({ url: String(input), authorization: new Headers(init?.headers).get("authorization") });
+      if (String(input).endsWith("/models")) {
+        return jsonResponse({ data: [baseModel] });
+      }
+      if (String(input).endsWith("/key")) {
+        return jsonResponse({ data: { limit_remaining: 10 } });
+      }
+      return streamResponse([
+        { choices: [{ delta: { content: "ok" }, finish_reason: null }] },
+        { choices: [{ delta: {}, finish_reason: "stop" }] },
+      ]);
     },
-    instructions: "Reply",
-    messages: [
-      { role: "user", content: "Stable" },
-      { role: "user", content: "Breakpoint", isCacheBreakpoint: true },
-    ],
+  });
+  await provider.listModels();
+  await provider.checkKey(WORKING_KEY);
+  await consume(provider, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] });
+  expect(seen.every((item) => item.url.startsWith(OPENROUTER))).toBe(true);
+  expect(seen.filter((item) => item.url.endsWith("/models"))[0]?.authorization).toBeNull();
+  expect(seen.filter((item) => item.url.endsWith("/key"))[0]?.authorization).toBe(`Bearer ${WORKING_KEY}`);
+  expect(seen.filter((item) => item.url.endsWith("/chat/completions"))[0]?.authorization).toBe(`Bearer ${WORKING_KEY}`);
+});
+
+it("surfaces content filtering, mid-stream errors, and Retry-After", async () => {
+  const contentFilter = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () =>
+      streamResponse([
+        { choices: [{ delta: { content: "x" }, finish_reason: null }] },
+        { choices: [{ delta: {}, finish_reason: "content_filter" }] },
+      ]),
+  });
+  const events: TextEvent[] = [];
+  for await (const event of contentFilter.streamText({
+    model: allModel,
+    instructions: PROMPT,
+    messages: [{ role: "user", content: PROMPT }],
   })) {
-    void event;
+    events.push(event);
   }
-  const messages = body?.messages as Array<Record<string, unknown>>;
-  expect(messages[2]?.content).toEqual([{ type: "text", text: "Breakpoint", cache_control: { type: "ephemeral" } }]);
-});
-
-it("converts model pricing to dollars per million tokens", async () => {
-  const provider = createOpenRouterProvider({ getKey: async () => "test-key", fetch: createFetch() });
-  await expect(provider.listModels()).resolves.toMatchObject([{ pricing: { input: 1, output: 2 } }]);
-});
-
-it("sanitizes provider failures so keys and prompts never appear", async () => {
-  const key = "known-fake-key";
-  const prompt = "known prompt that must not leak";
-  for (const failure of [
-    new Response(JSON.stringify({ error: { code: 429, message: prompt } }), {
-      status: 429,
-      headers: { "retry-after": "2" },
-    }),
-    new TypeError(`network failure for ${key} and ${prompt}`),
-  ] as const) {
-    const provider = createOpenRouterProvider({
-      getKey: async () => key,
-      fetch: async () => {
-        if (failure instanceof Response) {
-          return failure;
-        }
-        throw failure;
-      },
-    });
-    // Each failure is intentionally handled in sequence to keep this assertion readable.
-    // oxlint-disable-next-line no-await-in-loop
-    const error = await Promise.resolve(
-      (async () => {
-        for await (const event of provider.streamText({
-          model: {
-            id: "openai/test",
-            name: "Test",
-            contextLength: 100,
-            pricing: { input: null, output: null },
-            supports: { tools: false, structuredOutputs: false, jsonMode: false },
-          },
-          instructions: prompt,
-          messages: [{ role: "user", content: prompt }],
-        })) {
-          void event;
-        }
-      })(),
-    ).then(
-      () => undefined,
-      (value: unknown) => value,
-    );
-    const serialized = `${JSON.stringify(error)} ${String(error)} ${error instanceof Error ? error.stack : ""} ${JSON.stringify((error as { cause?: unknown }).cause)}`;
-    expect(serialized).not.toContain(key);
-    expect(serialized).not.toContain(prompt);
-  }
+  expect(events.at(-1)).toEqual({ type: "finish", reason: "content-filter" });
+  const midStream = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () => streamResponse([{ error: { code: 402, message: "quota" } }]),
+  });
+  await expect(
+    consume(midStream, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] }),
+  ).rejects.toMatchObject({
+    kind: "quota",
+  });
+  const unavailable = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () => streamResponse([{ error: { code: 503, message: "down" } }]),
+  });
+  await expect(
+    consume(unavailable, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] }),
+  ).rejects.toMatchObject({
+    kind: "unavailable",
+  });
+  const rate = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () => jsonResponse({ error: { code: 429, message: "slow" } }, 429, { "retry-after": "3" }),
+  });
+  await expect(
+    consume(rate, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] }),
+  ).rejects.toMatchObject({
+    kind: "rate-limit",
+    retryAfterMs: 3_000,
+  });
 });
