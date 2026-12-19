@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createScriptedProvider } from "@racter/app/ai/scripted";
-import type { ObjectRequest, TextProvider } from "@racter/app/ai/types";
+import { ProviderError, type ObjectRequest, type TextProvider } from "@racter/app/ai/types";
 import { createFakeEmbedder } from "@racter/app/memory/fake";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -209,6 +209,73 @@ it("does not misreport a provider failure as a normal budget stop", async () => 
     kind: "invalid-output",
   });
 });
+it("recovers a transient error within a run and counts the retry", async () => {
+  const options = await setup();
+  let attempts = 0;
+  const provider: TextProvider = {
+    ...options.provider,
+    generateObject<T>(request: ObjectRequest<T>) {
+      if (attempts++ === 0) {
+        throw new ProviderError({ kind: "rate-limit", provider: "openrouter" });
+      }
+      return options.provider.generateObject(request);
+    },
+  };
+  const waits: number[] = [];
+  const result = await run({
+    ...options,
+    provider,
+    wait: async (ms) => {
+      waits.push(ms);
+    },
+  });
+  expect(waits).toEqual([1000]);
+  expect(await readFile(result!.report, "utf8")).toContain("12 probe replies, 6 comparisons");
+});
+it("ends immediately when a failed attempt consumes the remaining budget", async () => {
+  const options = await setup();
+  let attempts = 0;
+  const waits: number[] = [];
+  const provider = {
+    ...options.provider,
+    async generateObject() {
+      attempts++;
+      throw new ProviderError({ kind: "rate-limit", provider: "openrouter", retryAfterMs: 60000 });
+    },
+  };
+  const result = await run({
+    ...options,
+    config: { ...options.config, budget: 0.00000001 },
+    provider,
+    wait: async (ms) => {
+      waits.push(ms);
+    },
+  });
+  expect(waits).toHaveLength(0);
+  expect(attempts).toBe(1);
+  expect(await readFile(result!.report, "utf8")).toContain("Budget reached");
+});
+it("writes a partial report with the last completed comparison and a safe reason on terminal failure", async () => {
+  const options = await setup();
+  const marker = randomUUID();
+  const provider: TextProvider = {
+    ...options.provider,
+    generateObject<T>(request: ObjectRequest<T>) {
+      if (request.name === "judgment") {
+        throw new ProviderError({ provider: "openrouter", kind: "auth", cause: { detail: marker } });
+      }
+      return options.provider.generateObject(request);
+    },
+  };
+  await expect(run({ ...options, provider })).rejects.toMatchObject({ kind: "auth" });
+  const dir = join(options.root, "reports");
+  const report = await readFile(join(dir, (await readdir(dir))[0]!), "utf8");
+  expect(report).toContain("Partial results");
+  expect(report).toContain("auth");
+  expect(report).toContain("4 probe replies, 1 comparison");
+  expect(report).toContain("harbour");
+  expect([report, ...options.logs].some((line) => line.includes(marker))).toBe(false);
+});
 it("refuses to run before calibration without requesting models", async () => {
   const options = await setup();
   await expect(run({ ...options, root: await temporary() })).rejects.toThrow(/calibrat/);
@@ -226,6 +293,10 @@ it("refuses missing prices instead of treating them as free", async () => {
     models: models.map((m) => ({ ...m, pricing: { input: null, output: null } })),
   });
   await expect(run({ ...options, provider })).rejects.toThrow(/price/);
+  const dir = join(options.root, "reports");
+  const report = await readFile(join(dir, (await readdir(dir))[0]!), "utf8");
+  expect(report).toMatch(/Preflight.*price.*Partial results/);
+  expect(report).toContain("No paid requests");
 });
 it("does not play ablations if the full pipeline has not won", async () => {
   const options = await setup();

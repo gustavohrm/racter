@@ -15,7 +15,7 @@ it("does not charge an estimated prompt when a key usage check prevents dispatch
         throw new Error("blocked before dispatch");
       },
     },
-    1,
+    { budget: 1 },
   );
   async function consume() {
     for await (const event of wallet.provider.streamText({ model: models[0]!, instructions: "abcd", messages: [] })) {
@@ -27,7 +27,7 @@ it("does not charge an estimated prompt when a key usage check prevents dispatch
 });
 it("meters each provider call, even within a single reply", async () => {
   const provider = createScriptedProvider({ streams: [{ chunks: ["abcd"] }] });
-  const wallet = meter(provider, 0.000003);
+  const wallet = meter(provider, { budget: 0.000003 });
   const request = { model: models[0]!, instructions: "abcd", messages: [] };
   async function consume() {
     for await (const event of wallet.provider.streamText(request)) {

@@ -75,13 +75,15 @@ The host checks both the running estimate and OpenRouter's reported spending. It
 
 A run stops when either figure reaches the budget. The estimate counts instructions, messages and returned text or structured answers at the listed rates. It cannot see hidden reasoning, internal retries, tool exchanges, schema overhead or cache discounts. If a usage check fails, the estimate remains in force and the report flags the gap. A missing initial or final reading leaves the real total unavailable. Requests between checks and delays in OpenRouter's usage updates can take spending past the budget. Use a provider-side limit for a hard cap.
 
+The host retries rate limits, server errors and network failures up to three times after the initial attempt. It waits one, two and four seconds, or longer if the provider asks. The running estimate counts each dispatched attempt, including the prompt and any text received before an interruption. The judge gets only the successful attempt's text. A retry can cost money even when the preceding attempt returned no usable answer.
+
 ## Reading the result
 
 The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, panel model ID, embedding model and app source hash (all non-test `.ts` files under `packages/app/src/`). Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
 
 Run `pnpm eval clean` to remove all generated memory snapshots, including stale ones. It needs no key and keeps calibrations, raw replies and reports. The next run pays to rebuild memory.
 
-Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. A budget stop leaves a partial report.
+Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. If preflight fails, the budget runs out or an error ends the run, the report gives the reason and lists completed work. A provider failure still exits with an error.
 
 Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates by story, model and probe kind with 95% Wilson intervals. A difference counts only when the interval excludes 50%. Ablations run against the same full replies only if full beats baseline over the complete pooled panel. The judge sees filtered and stopped replies exactly as saved, even if empty. The report counts each outcome by version and model.
 

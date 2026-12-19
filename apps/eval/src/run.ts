@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import type { ModelInfo, TextProvider } from "@racter/app/ai/types";
+import { ProviderError, type ModelInfo, type TextProvider } from "@racter/app/ai/types";
 import type { Embedder } from "@racter/app/memory/types";
 import { PIPELINE_VERSIONS, type StoryEngineOptions } from "@racter/app/simulation";
 
@@ -11,10 +11,12 @@ import { EvalError, save } from "./files.ts";
 import { contextFor, judge, orderPair, requireCalibration, type RunPair } from "./judge.ts";
 import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison } from "./report.ts";
+import { withRetries, type Wait } from "./retry.ts";
 import type { SpendTracker } from "./spend.ts";
 import { exactWin, matches, score } from "./stats.ts";
 
 interface RunOptions {
+  wait?: Wait;
   spend: SpendTracker;
   root: string;
   config: RunConfig;
@@ -41,8 +43,13 @@ interface Play extends Session {
 
 async function prepare(options: RunOptions, source: string) {
   const { root, config, embedder, transcripts } = options;
-  const wallet = meter(options.provider, config.budget);
-  const models = await options.provider.listModels();
+  const wallet = meter(options.provider, { budget: config.budget, refused: options.spend.blocked });
+  const provider = withRetries(wallet.provider, {
+    wait: options.wait,
+    blocked: wallet.stopAtBudget,
+    takeFailure: options.spend.takeFailure,
+  });
+  const models = await provider.listModels();
   const judgeModel = findModel(models, config.judge);
   const panel = config.panel.map((id) => findModel(models, id));
   for (const model of [...panel, judgeModel]) {
@@ -71,7 +78,7 @@ async function prepare(options: RunOptions, source: string) {
           model,
           options: settings,
           embedder,
-          provider: wallet.provider,
+          provider,
           file,
           version,
           cached,
@@ -81,7 +88,7 @@ async function prepare(options: RunOptions, source: string) {
       }
     }
   }
-  return { wallet, plays, estimate, judgeModel };
+  return { wallet, plays, estimate, judgeModel, provider };
 }
 
 async function restore(play: Play) {
@@ -155,24 +162,55 @@ async function playComparison(opponent: Play, state: { plays: Play[]; data: Retu
   /* oxlint-enable no-await-in-loop */
 }
 
+function failureReason(error: unknown): string {
+  if (error instanceof ProviderError) {
+    return "Provider failure (" + error.kind + ").";
+  }
+  if (error instanceof EvalError) {
+    return error.message;
+  }
+  return "Unexpected failure during evaluation.";
+}
+
 export async function run(options: RunOptions) {
   const { root, config, print, transcripts } = options;
   await requireCalibration(root, config.judge);
   const source = await appSourceHash();
-  const { wallet, plays, judgeModel, estimate } = await prepare(options, source);
-  print(`Estimated cost USD ${estimate.toFixed(6)} including requested ablations. Budget USD ${config.budget}.`);
-  if (!(await options.confirm())) {
-    return undefined;
-  }
   const date = options.now().toISOString().slice(0, 10);
   const seed = config.seed ?? randomInt(2 ** 32);
   const slug = date + "-" + config.transcripts[0] + "-" + randomUUID().slice(0, 8);
   const raw = join(root, ".out", slug);
   const report = join(root, "reports", slug + ".md");
-  const data = evidence(seed, { provider: wallet.provider, model: judgeModel });
+  const metadata = { date, config, source, seed, transcripts, embedder: options.embedder.model };
+  let prepared;
+  try {
+    prepared = await prepare(options, source);
+  } catch (error) {
+    await save(
+      report,
+      renderReport({
+        ...metadata,
+        spent: 0,
+        stopReason: "Preflight failed. " + failureReason(error),
+        ablations: false,
+        replies: [],
+        comparisons: [],
+        completed: [],
+      }),
+    );
+    print("Report saved in reports/" + slug + ".md");
+    throw error;
+  }
+  const { wallet, plays, judgeModel, estimate, provider } = prepared;
+  print(`Estimated cost USD ${estimate.toFixed(6)} including requested ablations. Budget USD ${config.budget}.`);
+  if (!(await options.confirm())) {
+    return undefined;
+  }
+  const data = evidence(seed, { provider, model: judgeModel });
   let ablations = false;
   const { spend } = options;
   let spending;
+  let failure: { error: unknown; reason: string } | undefined;
   await spend.start(config.budget);
   try {
     for (const opponent of plays.filter((p) => p.version === "baseline")) {
@@ -190,34 +228,36 @@ export async function run(options: RunOptions) {
     }
   } catch (error) {
     if (!wallet.blocked() && !spend.blocked()) {
-      throw error;
+      failure = { error, reason: failureReason(error) };
     }
   } finally {
     spending = await spend.finish();
+  }
+  try {
     await Promise.all([
       save(join(raw, "replies.json"), data.replies),
       save(join(raw, "pairs.json"), { seed, pairs: data.pairs }),
       save(join(raw, "judgments.json"), data.judgments),
       save(join(raw, "comparisons.json"), data.comparisons),
     ]);
+  } catch (error) {
+    failure ??= { error, reason: "Could not save raw results." };
   }
   await save(
     report,
     renderReport({
-      date,
-      config,
-      source,
-      embedder: options.embedder.model,
-      seed,
-      transcripts,
+      ...metadata,
       estimate,
       spent: wallet.spent(),
       spending,
-      stopped: wallet.blocked() || spend.blocked(),
+      stopReason: failure?.reason ?? (wallet.blocked() || spend.blocked() ? "Budget reached." : undefined),
       ablations,
       ...data,
     }),
   );
   print("Report saved in reports/" + slug + ".md");
+  if (failure) {
+    throw failure.error;
+  }
   return { report, estimate };
 }

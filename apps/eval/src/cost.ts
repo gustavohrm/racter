@@ -25,37 +25,41 @@ export function price(model: ModelInfo, chars: { input: number; output: number }
   return cost;
 }
 
-export function meter(provider: TextProvider, budget: number) {
+export function meter(
+  provider: TextProvider,
+  { budget, refused = () => false }: { budget: number; refused?: () => boolean },
+) {
   let spent = 0;
   let blocked = false;
-  const exhausted = () => spent >= budget;
-  function start(request: TextRequest) {
-    if (exhausted()) {
+  function stopAtBudget() {
+    if (spent >= budget || refused()) {
       blocked = true;
+    }
+    return blocked;
+  }
+  function start(request: TextRequest) {
+    if (stopAtBudget()) {
       throw new ProviderError({ provider: provider.id, kind: "aborted" });
     }
     const input = request.messages.reduce((sum, m) => sum + m.content.length, request.instructions.length);
     // The key usage check can still refuse this request before dispatch.
     return price(request.model, { input, output: 0 });
   }
-  // Reflect and summary can run together. Serialize their billing so the second checks
-  // the budget after the first answer, before another paid request leaves the host.
-  let pending = Promise.resolve();
   const metered: TextProvider = {
     ...provider,
     async generateObject<T>(request: ObjectRequest<T>) {
-      const prior = pending;
-      const { promise, resolve } = Promise.withResolvers<void>();
-      pending = promise;
-      await prior;
+      const prompt = start(request);
+      let result: T;
       try {
-        const prompt = start(request);
-        const result = await provider.generateObject(request);
-        spent += prompt + price(request.model, { input: 0, output: JSON.stringify(result).length });
-        return result;
-      } finally {
-        resolve();
+        result = await provider.generateObject(request);
+      } catch (error) {
+        if (error instanceof ProviderError && !refused()) {
+          spent += prompt;
+        }
+        throw error;
       }
+      spent += prompt + price(request.model, { input: 0, output: JSON.stringify(result).length });
+      return result;
     },
     async *streamText(request) {
       const prompt = start(request);
@@ -69,6 +73,11 @@ export function meter(provider: TextProvider, budget: number) {
           }
           yield event;
         }
+      } catch (error) {
+        if (error instanceof ProviderError && !refused()) {
+          received = true;
+        }
+        throw error;
       } finally {
         if (received) {
           spent += prompt + price(request.model, { input: 0, output });
@@ -76,7 +85,7 @@ export function meter(provider: TextProvider, budget: number) {
       }
     },
   };
-  return { provider: metered, spent: () => spent, blocked: () => blocked };
+  return { provider: metered, spent: () => spent, blocked: () => blocked, stopAtBudget };
 }
 
 // Character allowances for instructions, memory, and outputs not yet generated.

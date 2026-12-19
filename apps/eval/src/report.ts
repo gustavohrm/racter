@@ -26,13 +26,13 @@ interface Report {
   source: string;
   embedder: string;
   transcripts: Transcript[];
-  estimate: number;
+  estimate?: number;
   spent: number;
-  spending: Spending;
+  spending?: Spending;
   replies: Reply[];
   comparisons: Comparison[];
   completed: string[];
-  stopped: boolean;
+  stopReason?: string;
   ablations: boolean;
 }
 function percent(value: number): string {
@@ -54,13 +54,13 @@ export function renderReport(input: Report): string {
     replies,
     comparisons,
     completed,
-    stopped,
+    stopReason,
     ablations,
   } = input;
   const lines = [
     "# Reply evaluation, " + date,
     "",
-    stopped ? "**Budget reached. Partial results follow.**" : "Completed.",
+    stopReason ? "**" + stopReason + " Partial results follow.**" : "Completed.",
     "",
     ...(transcripts.length < 3
       ? [
@@ -76,15 +76,13 @@ export function renderReport(input: Report): string {
     "- Embedding model: " + input.embedder,
     "- App source SHA-256: " + source,
     ...transcripts.map((t) => "- " + t.name + " SHA-256: " + t.hash),
-    "- Estimated spending: USD " +
-      spent.toFixed(6) +
-      " (preflight " +
-      estimate.toFixed(6) +
-      ", budget " +
-      config.budget +
-      ").",
-    "- " + describeSpending(spending),
-    ...(spending.fallback ? ["- The budget relied on the estimate alone when key usage was unavailable."] : []),
+    ...(spending && estimate !== undefined
+      ? [
+          `- Estimated spending: USD ${spent.toFixed(6)} (preflight ${estimate.toFixed(6)}, budget ${config.budget}).`,
+          "- " + describeSpending(spending),
+        ]
+      : ["- No paid requests."]),
+    ...(spending?.fallback ? ["- The budget relied on the estimate alone when key usage was unavailable."] : []),
     "- Completed: " + replies.length + " probe replies, " + comparisons.length + " comparisons.",
     "- Memory ready: " + (completed.join(", ") || "none") + ".",
     "",

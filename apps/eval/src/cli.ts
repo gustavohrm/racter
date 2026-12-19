@@ -10,6 +10,7 @@ import { draft } from "./draft.ts";
 import { checked, EvalError, missing, readJson, safe } from "./files.ts";
 import { calibrate, Pairs, sampleRun, serializePair, type Choice, type Pair } from "./judge.ts";
 import { cleanCache } from "./memory.ts";
+import { withRetries } from "./retry.ts";
 import { findModel, run } from "./run.ts";
 import { trackSpend, describeSpending } from "./spend.ts";
 
@@ -85,10 +86,11 @@ async function execute(args: string[]) {
   }
   const { createOpenRouterProvider } = await import("@racter/app/ai/openrouter");
   const spend = trackSpend(key, fetch);
-  const provider = createOpenRouterProvider({
+  const router = createOpenRouterProvider({
     getKey: async () => key,
     fetch: spend.fetch,
   });
+  const provider = input.command === "run" ? router : withRetries(router, spend);
   let terminal: ReturnType<typeof createInterface> | undefined;
   async function question(text: string) {
     terminal ??= createInterface({ input: process.stdin, output: process.stdout });

@@ -1,4 +1,5 @@
 import { number, object } from "@codenhub/validation";
+import { ProviderError } from "@racter/app/ai/types";
 
 import { EvalError } from "./files.ts";
 
@@ -54,6 +55,7 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
   let limit: number | undefined;
   let requests = 0;
   let refused = false;
+  let transportFailure: ProviderError | undefined;
   let fallback = false;
   async function start(budget?: number) {
     initial = await readUsage(key, fetcher);
@@ -73,6 +75,7 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
     return usage;
   }
   const guarded: typeof fetch = async (input, init) => {
+    transportFailure = undefined;
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.origin !== ORIGIN) {
       throw new EvalError("Unexpected provider origin.");
@@ -92,11 +95,39 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
       }
       requests++;
     }
-    return fetcher(input, { ...init, redirect: "error" });
+    // Keep transport and server failures distinct from an invalid structured
+    // answer, which the provider would otherwise ask the model to correct.
+    let response: Response;
+    try {
+      response = await fetcher(input, { ...init, redirect: "error" });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        transportFailure = new ProviderError({ provider: "openrouter", kind: "network" });
+        throw transportFailure;
+      }
+      throw error;
+    }
+    if (response.status >= 500 && response.status < 600) {
+      await response.body?.cancel();
+      transportFailure = new ProviderError({
+        provider: "openrouter",
+        kind: "unavailable",
+        cause: { status: response.status },
+      });
+      throw transportFailure;
+    }
+    return response;
   };
   async function finish(): Promise<Spending> {
     const final = await sample();
     return { actual: initial === undefined || final === undefined ? undefined : final - initial, fallback };
   }
-  return { start, fetch: guarded, blocked: () => refused, finish };
+  // The SDK turns some stream failures into generic errors. Only the most
+  // recent request can supply the missing category, and only once.
+  function takeFailure() {
+    const failure = transportFailure;
+    transportFailure = undefined;
+    return failure;
+  }
+  return { start, fetch: guarded, blocked: () => refused, finish, takeFailure };
 }
