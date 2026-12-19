@@ -360,6 +360,37 @@ it("selects structured, JSON, and instruction-only output tiers", async () => {
   expect(instructionOf(captures.plain!)).toContain("properties");
 });
 
+// Prompt caching needs every step of a reply to start with the same text, whatever the model supports.
+it("keeps the system message to the request's instructions and puts the answer format last", async () => {
+  const systems: unknown[] = [];
+  for (const supports of [
+    { tools: false, structuredOutputs: true, jsonMode: true },
+    { tools: false, structuredOutputs: false, jsonMode: true },
+    { tools: false, structuredOutputs: false, jsonMode: false },
+  ]) {
+    let body: Record<string, unknown> | undefined;
+    const provider = objectProvider([chatResponse(JSON.stringify({ answer: "valid" }))], (captured) => {
+      body = captured;
+    });
+    // Each tier is checked on its own request, in turn.
+    // oxlint-disable-next-line no-await-in-loop
+    await provider.generateObject({
+      model: { ...allModel, supports },
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+    });
+    const messages = body?.messages as Array<{ role: string; content: unknown }>;
+    systems.push(messages[0]);
+    expect(messages[0]?.role).toBe("system");
+    expect(JSON.stringify(messages[0])).not.toContain("properties");
+    expect(JSON.stringify(messages.at(-1)?.content).includes("properties")).toBe(!supports.structuredOutputs);
+  }
+  expect(systems[1]).toEqual(systems[0]);
+  expect(systems[2]).toEqual(systems[0]);
+});
+
 it("sends tools and structured output together and returns tool results before the answer", async () => {
   const bodies: Record<string, unknown>[] = [];
   let executed = 0;

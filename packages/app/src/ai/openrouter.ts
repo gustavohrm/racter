@@ -407,15 +407,18 @@ export function createOpenRouterProvider(options: {
       let failure = "";
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const instruction = [
-            request.instructions,
-            request.model.supports.structuredOutputs
-              ? ""
-              : `Return only JSON matching this schema: ${answerInstruction}`,
-            previous ? `Previous answer:\n${previous}\nValidation failure: ${failure}` : "",
-          ]
-            .filter(Boolean)
-            .join("\n\n");
+          // The request's own instructions and messages go first, unchanged, so every step of a reply starts
+          // with the same text and the provider's prompt cache applies; what differs per step goes last.
+          const tail: ModelMessage[] = [];
+          if (!request.model.supports.structuredOutputs) {
+            tail.push({ role: "user", content: `Return only JSON matching this schema: ${answerInstruction}` });
+          }
+          if (previous) {
+            tail.push(
+              { role: "assistant", content: previous },
+              { role: "user", content: `That answer did not fit: ${failure}. Return only the corrected JSON.` },
+            );
+          }
           const output = request.model.supports.structuredOutputs
             ? Output.object({ schema: standardJsonSchema(request.schema), name: request.name })
             : request.model.supports.jsonMode
@@ -425,8 +428,8 @@ export function createOpenRouterProvider(options: {
           // oxlint-disable-next-line no-await-in-loop
           const result = await generateText({
             model: provider.chat(request.model.id as never),
-            instructions: instruction,
-            messages: cacheMessages(request.messages),
+            instructions: request.instructions,
+            messages: [...cacheMessages(request.messages), ...tail],
             output,
             ...(Object.keys(tools).length > 0 ? { tools, stopWhen: isStepCount(toolCount + 1) } : {}),
             abortSignal: request.signal,
@@ -464,9 +467,10 @@ export function createOpenRouterProvider(options: {
               // Validate the recovered raw answer before naming its failure in the retry.
               // oxlint-disable-next-line no-await-in-loop
               const checked = await request.schema(parsed);
-              failure = checked.ok
-                ? "The response did not produce the requested object"
-                : formatIssue(checked.error.issues[0]);
+              if (checked.ok) {
+                return checked.value;
+              }
+              failure = formatIssue(checked.error.issues[0]);
             } catch {
               failure = "The response could not be parsed";
             }
