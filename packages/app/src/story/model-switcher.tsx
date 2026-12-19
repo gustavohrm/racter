@@ -134,7 +134,7 @@ function SwitchForm({ story, isReplying, onClose, onRefresh, onDone }: SwitchFor
 
   return (
     <form ref={group} tabIndex={-1} aria-label={t("story.model.formLabel")} className="stack tight" onSubmit={submit}>
-      <ModelField value={chosen} onChange={setChosen} />
+      <ModelField value={chosen} onChange={setChosen} isLegendHidden />
       <p className="hint">{t("story.model.billing")}</p>
       {problem ? <ErrorAlert message={problem} /> : null}
       <output className="hint">

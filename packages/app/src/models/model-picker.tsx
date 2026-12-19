@@ -14,18 +14,22 @@ interface ModelPickerProps {
   /** The id of the chosen model, which may be one the provider no longer lists. */
   value: string | undefined;
   onChange: (modelId: string) => void;
+  /** Whether a heading above already names the group, so the legend is for screen readers only. */
+  isLegendHidden?: boolean;
 }
 
 function ModelDetails({ model }: { model: ModelInfo }) {
   const t = useT();
 
   return (
-    <span className="stack tight text-body">
-      <span>{formatContext(model.contextLength)}</span>
-      <span>
+    <>
+      <span className="text-body">
+        <span className="break-all">{model.id}</span> · <span>{formatContext(model.contextLength)}</span>
+      </span>
+      <span className="text-body">
         {t("models.price", { input: formatPrice(model.pricing.input), output: formatPrice(model.pricing.output) })}
       </span>
-    </span>
+    </>
   );
 }
 
@@ -40,7 +44,7 @@ function ModelDetails({ model }: { model: ModelInfo }) {
  *
  * @param props - The provider's models, the chosen id, and what choosing does.
  */
-export function ModelPicker({ models, value, onChange }: ModelPickerProps) {
+export function ModelPicker({ models, value, onChange, isLegendHidden }: ModelPickerProps) {
   const t = useT();
   const name = useId();
   const searchId = useId();
@@ -60,7 +64,7 @@ export function ModelPicker({ models, value, onChange }: ModelPickerProps) {
 
   return (
     <fieldset className="stack tight">
-      <legend className="label">{t("models.legend")}</legend>
+      <legend className={isLegendHidden ? "label visually-hidden" : "label"}>{t("models.legend")}</legend>
       <div className="field">
         <label className="label" htmlFor={searchId}>
           {t("models.search")}
@@ -99,7 +103,6 @@ export function ModelPicker({ models, value, onChange }: ModelPickerProps) {
               />
               <span className="stack tight min-w-0">
                 <span className="text-label">{model.name}</span>
-                <span className="text-body break-all">{model.id}</span>
                 <ModelDetails model={model} />
               </span>
             </label>
