@@ -1,0 +1,109 @@
+import { array, boolean, number, object, oneOf, optional, string, tagged, type Infer } from "@codenhub/validation";
+
+import { RelationshipSchema } from "../stories/schema";
+
+/*
+ * A story's memory, as docs/specs/simulation.md#memory describes it: entries of several kinds, each stored as
+ * versions that are added and never rewritten. A step reads each entry's latest version.
+ * Each kind below is one variant of `MemoryEntrySchema`, which adds the `kind` property that tells them apart.
+ */
+
+const ID = string({ min: 1, max: 64 });
+const SHORT_TEXT = string({ max: 2000 });
+const IDS = array(ID, { max: 200 });
+/** How much an episode mattered to the character, or how strongly it affected them, from 1 to 5. */
+const WEIGHT = number({ int: true, min: 1, max: 5 });
+
+export const SceneSchema = object({
+  place: SHORT_TEXT,
+  present: array(string({ max: 200 }), { max: 30 }),
+  time: SHORT_TEXT,
+  situation: SHORT_TEXT,
+});
+
+export const SummarySchema = object({
+  text: string({ max: 20_000 }),
+  /** The last message the summary covers. */
+  throughMessageId: ID,
+});
+
+export const EmotionsSchema = object({
+  mood: SHORT_TEXT,
+  relationship: RelationshipSchema,
+  /** For each level, how many replies in a row proposed no change to it, which drives drift to temperament. */
+  quietReplies: object({
+    trust: number({ int: true, min: 0, max: 1_000_000 }),
+    affection: number({ int: true, min: 0, max: 1_000_000 }),
+    tension: number({ int: true, min: 0, max: 1_000_000 }),
+  }),
+});
+
+export const EpisodeSchema = object({
+  text: SHORT_TEXT,
+  /** The messages it came from, oldest first. */
+  messageIds: IDS,
+  importance: WEIGHT,
+  intensity: WEIGHT,
+});
+
+export const FactSchema = object({
+  text: SHORT_TEXT,
+});
+
+export const BeliefSchema = object({
+  text: SHORT_TEXT,
+  /** The episodes behind it. */
+  episodeIds: IDS,
+});
+
+export const INTENTION_HOLDERS = ["character", "user"] as const;
+export const INTENTION_STATUSES = ["open", "kept", "broken"] as const;
+
+export const IntentionSchema = object({
+  text: SHORT_TEXT,
+  /** Whose plan or promise it is: the character's own, or one the user's character made. */
+  holder: oneOf(INTENTION_HOLDERS),
+  status: oneOf(INTENTION_STATUSES),
+});
+
+export const MemoryEntrySchema = tagged("kind", {
+  scene: SceneSchema,
+  summary: SummarySchema,
+  emotions: EmotionsSchema,
+  episode: EpisodeSchema,
+  fact: FactSchema,
+  belief: BeliefSchema,
+  intention: IntentionSchema,
+});
+export type MemoryEntry = Infer<typeof MemoryEntrySchema>;
+export type MemoryKind = MemoryEntry["kind"];
+export type MemoryEntryOf<TKind extends MemoryKind> = Extract<MemoryEntry, { kind: TKind }>;
+
+/** The entries a story has one of at most, under these fixed entry ids. */
+export const SINGLE_ENTRY_IDS = { scene: "scene", summary: "summary", emotions: "emotions" } as const;
+
+export const MEMORY_SOURCES = ["reflect", "user"] as const;
+
+export const EmbeddingSchema = object({
+  /** The model that computed the vector; a vector from another model is computed again. */
+  model: string({ min: 1, max: 200 }),
+  vector: array(number({ min: -1, max: 1 }), { max: 4096 }),
+});
+export type Embedding = Infer<typeof EmbeddingSchema>;
+
+export const MemoryVersionSchema = object({
+  /** Sorts in the order versions were written. */
+  id: ID,
+  storyId: ID,
+  /** Stays the same across an entry's versions. */
+  entryId: ID,
+  /** The message this version was written after; editing or deleting it, or an earlier one, discards it. */
+  afterMessageId: ID,
+  source: oneOf(MEMORY_SOURCES),
+  createdAt: number({ int: true, min: 0 }),
+  entry: MemoryEntrySchema,
+  /** Set on the version that deletes its entry; `entry` then repeats the last value. */
+  isDeleted: optional(boolean()),
+  embedding: optional(EmbeddingSchema),
+});
+export type MemoryVersion = Infer<typeof MemoryVersionSchema>;
