@@ -20,16 +20,16 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <a href={`#${MAIN_ID}`} className="btn sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50">
+      <a href={`#${MAIN_ID}`} className="btn skip-link">
         {t("frame.skipToContent")}
       </a>
       <header className="border-border border-b">
         <div className="section-content cluster between px-4 py-2">
-          <NavLink to="/" className="cluster tight text-label-lg">
+          <NavLink to="/" className="frame-brand cluster tight text-label-lg">
             <Mark className="size-8" />
             <span>{t("brand.name")}</span>
           </NavLink>
-          <nav aria-label={t("frame.navLabel")}>
+          <nav aria-label={t("frame.navLabel")} className="frame-nav">
             <ul className="cluster tight">
               {LINKS.map(({ to, icon, label }) => (
                 <li key={to}>
@@ -38,7 +38,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
                     end={to === "/"}
                     className={({ isActive }) => `btn sm ${isActive ? "soft" : "ghost"}`}
                   >
-                    <i className={icon} aria-hidden="true" />
+                    <i className={`nav-icon ${icon}`} aria-hidden="true" />
                     {t(label)}
                   </NavLink>
                 </li>

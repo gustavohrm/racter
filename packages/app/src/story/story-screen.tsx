@@ -382,7 +382,7 @@ export function StoryScreen({
 
       {isDetailsOpen ? (
         <aside id="story-details" className="story-details" aria-labelledby="story-details-heading">
-          <div className="cluster between">
+          <div className="story-details-header">
             <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1} className="text-title-sm">
               {t("story.details.heading")}
             </h2>

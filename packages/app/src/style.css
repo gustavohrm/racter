@@ -184,3 +184,101 @@
     border-radius: 0;
   }
 }
+
+/* The skip link waits above the page and drops in on keyboard focus. It cannot use `sr-only`: the button class
+   sets its own position and size, so the link showed on every screen. */
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 50;
+}
+.skip-link:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Programmatic focus targets (the page, a screen's heading) are not controls: they take focus so the reader's
+   place moves, and a ring around a title would only read as a stray box. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* The header: the name and the theme share the first row on a phone, and the links take the second. */
+.theme-switch {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.theme-switch .select {
+  width: auto;
+}
+.frame-nav {
+  order: 1;
+  flex-basis: 100%;
+}
+.frame-nav ul {
+  justify-content: space-between;
+}
+@media (min-width: 48rem) {
+  .frame-nav {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+@media (max-width: 29.99rem) {
+  .nav-icon {
+    display: none;
+  }
+  .frame-nav ul {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .frame-nav .btn {
+    padding-inline: 0.5rem;
+  }
+}
+@media (max-width: 22.5rem) {
+  .frame-nav .btn {
+    padding-inline: 0.25rem;
+  }
+}
+
+/* The sheet's title and its close button stay in reach while a long memory scrolls under them. */
+.story-details-header {
+  position: sticky;
+  inset-block-start: -1rem;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: -1rem -1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--color-background);
+}
+.story-details-header .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* A finger needs 44px. The kit's controls are 32 or 40, which suits a pointer, so a touch screen gets more. */
+@media (pointer: coarse) {
+  :root {
+    --control-height: 2.75rem;
+  }
+  .frame-brand {
+    min-height: 2.75rem;
+  }
+  .btn,
+  .ipt,
+  .select {
+    min-height: 2.75rem;
+  }
+  label:has(> input.checkbox, > input.radio) {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+}
