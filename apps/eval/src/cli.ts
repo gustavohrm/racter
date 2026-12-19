@@ -10,6 +10,7 @@ import { draft } from "./draft.ts";
 import { checked, EvalError, missing, readJson, safe } from "./files.ts";
 import { calibrate, Pairs, type Choice, type Pair } from "./judge.ts";
 import { findModel, run } from "./run.ts";
+import { trackSpend, describeSpending } from "./spend.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const USAGE = [
@@ -72,15 +73,10 @@ async function execute(args: string[]) {
     throw new EvalError("Set OPENROUTER_API_KEY before making paid requests.");
   }
   const { createOpenRouterProvider } = await import("@racter/app/ai/openrouter");
+  const spend = trackSpend(key, fetch);
   const provider = createOpenRouterProvider({
     getKey: async () => key,
-    fetch: async (request, init) => {
-      const url = new URL(request instanceof Request ? request.url : request);
-      if (url.origin !== "https://openrouter.ai") {
-        throw new EvalError("Unexpected provider origin.");
-      }
-      return fetch(request, { ...init, redirect: "error" });
-    },
+    fetch: spend.fetch,
   });
   let terminal: ReturnType<typeof createInterface> | undefined;
   async function question(text: string) {
@@ -112,6 +108,7 @@ async function execute(args: string[]) {
       );
       const embedder = createTransformersEmbedder({ modelPath: resolve(ROOT, "../../.cache/models") });
       await run({
+        spend,
         root: ROOT,
         transcripts: await loadCorpus(ROOT, config.transcripts),
         provider,
@@ -123,21 +120,26 @@ async function execute(args: string[]) {
       });
       return;
     }
-    if (input.command === "draft") {
-      const plan = await readJson(input.plan);
+    await spend.start();
+    try {
+      if (input.command === "draft") {
+        const plan = await readJson(input.plan);
+        const model = findModel(await provider.listModels(), input.model);
+        await draft({ root: ROOT, provider, model, plan });
+        print("Draft saved. Review the manifest, write probes and approve the transcript before running.");
+        return;
+      }
+      const pairs = checked(Pairs, await readJson(input.pairs), "pairs file (at least 30 pairs)");
       const model = findModel(await provider.listModels(), input.model);
-      await draft({ root: ROOT, provider, model, plan });
-      print("Draft saved. Review the manifest, write probes and approve the transcript before running.");
-      return;
-    }
-    const pairs = checked(Pairs, await readJson(input.pairs), "pairs file (at least 30 pairs)");
-    const model = findModel(await provider.listModels(), input.model);
-    const result = await calibrate({ root: ROOT, provider, model, pairs, ask });
-    print(
-      `Agreement ${result.matched}/${result.total} excluding human ties. Calibration ${result.passed ? "passed" : "failed"}.`,
-    );
-    if (!result.passed) {
-      process.exitCode = 1;
+      const result = await calibrate({ root: ROOT, provider, model, pairs, ask });
+      print(
+        `Agreement ${result.matched}/${result.total} excluding human ties. Calibration ${result.passed ? "passed" : "failed"}.`,
+      );
+      if (!result.passed) {
+        process.exitCode = 1;
+      }
+    } finally {
+      print(describeSpending(await spend.finish()));
     }
   } finally {
     terminal?.close();
@@ -162,7 +164,7 @@ export async function main(args: string[]): Promise<void> {
     } else if (error instanceof TypeError) {
       message = "Invalid arguments. See --help.";
     }
-    process.stderr.write(message + "\n");
+    process.stderr.write(safe(message + "\n"));
     process.exitCode = 1;
   }
 }

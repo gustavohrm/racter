@@ -1,4 +1,5 @@
 import type { Probe, RunConfig, Transcript, Version } from "./data.ts";
+import { describeSpending, type Spending } from "./spend.ts";
 import { accuracy, score } from "./stats.ts";
 
 interface Observation {
@@ -24,6 +25,7 @@ interface Report {
   transcripts: Transcript[];
   estimate: number;
   spent: number;
+  spending: Spending;
   replies: Reply[];
   comparisons: Comparison[];
   completed: string[];
@@ -45,6 +47,7 @@ export function renderReport(input: Report): string {
     transcripts,
     estimate,
     spent,
+    spending,
     replies,
     comparisons,
     completed,
@@ -70,6 +73,8 @@ export function renderReport(input: Report): string {
       ", budget " +
       config.budget +
       ").",
+    "- " + describeSpending(spending),
+    ...(spending.fallback ? ["- The budget relied on the estimate alone when key usage was unavailable."] : []),
     "- Completed: " + replies.length + " probe replies, " + comparisons.length + " comparisons.",
     "- Memory ready: " + (completed.join(", ") || "none") + ".",
     "",

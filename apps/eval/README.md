@@ -67,7 +67,9 @@ Choose three distinct panel models across price tiers and a judge from a differe
 
 The budget is a positive USD amount. `--budget` overrides the file. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and judge calls. It includes requested ablations even if they later get skipped. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
 
-The provider contract exposes no billed usage. Running estimates count the instructions, messages and returned text or structured answer at the same rates. They cannot see internal retries, tool exchanges, schema overhead, reasoning tokens or cache discounts. The host checks spending before each provider call. A call can cross the budget, so use a provider-side limit for a hard cap.
+The host checks both the running estimate and OpenRouter's reported spending. It reads the key's cumulative usage before paid work, between batches of 20 model requests and at the end of each command. The difference from the initial reading includes **all activity on that key**, so use a dedicated key for attributable results. The request count includes retries and tool exchanges. Draft and calibration print the measured cost. The run report records both figures.
+
+A run stops when either figure reaches the budget. The estimate counts instructions, messages and returned text or structured answers at the listed rates. It cannot see hidden reasoning, internal retries, tool exchanges, schema overhead or cache discounts. If a usage check fails, the estimate remains in force and the report flags the gap. A missing initial or final reading leaves the real total unavailable. Requests between checks and delays in OpenRouter's usage updates can take spending past the budget. Use a provider-side limit for a hard cap.
 
 ## Reading the result
 

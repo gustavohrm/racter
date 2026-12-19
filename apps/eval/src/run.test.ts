@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createScriptedProvider } from "@racter/app/ai/scripted";
+import type { ObjectRequest, TextProvider } from "@racter/app/ai/types";
 import { createFakeEmbedder } from "@racter/app/memory/fake";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -10,6 +11,7 @@ import { parseConfig, loadTranscript } from "./data.ts";
 import { config, models, pair, temporary, reflection } from "./fixtures.ts";
 import { calibrate } from "./judge.ts";
 import { run } from "./run.ts";
+import { trackSpend } from "./spend.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 const verdict = { choice: "A", reason: "More consistent." };
@@ -43,6 +45,7 @@ async function setup(cached = false) {
     root,
     provider,
     config: parseConfig(config),
+    spend: trackSpend(randomUUID(), async () => Response.json({ data: { usage: 0 } })),
     transcripts: [await loadTranscript(root, "harbour")],
     embedder: createFakeEmbedder(),
     logs,
@@ -113,6 +116,46 @@ it("stops at the first request over budget and reports progress", async () => {
   const result = await run({ ...options, config: { ...options.config, budget: 0.00000001 } });
   expect(options.provider.log.map((x) => x.operation)).toEqual(["listModels", "generateObject"]);
   expect(await readFile(result!.report, "utf8")).toContain("Budget reached");
+});
+it("stops on key usage even when token estimates are below budget and reports the final delta", async () => {
+  const options = await setup();
+  const usage = [23, 44, 45];
+  const spend = trackSpend(randomUUID(), async (input) =>
+    String(input).endsWith("/key") ? Response.json({ data: { usage: usage.shift() } }) : Response.json({}),
+  );
+  const post = () => spend.fetch("https://openrouter.ai/api/v1/chat/completions", { method: "POST" });
+  const provider: TextProvider = {
+    ...options.provider,
+    async generateObject<T>(request: ObjectRequest<T>) {
+      await post();
+      return options.provider.generateObject(request);
+    },
+    async *streamText(request) {
+      await post();
+      yield* options.provider.streamText(request);
+    },
+  };
+  const result = await run({ ...options, provider, spend });
+  const report = await readFile(result!.report, "utf8");
+  expect(options.provider.log.filter((entry) => entry.operation !== "listModels")).toHaveLength(20);
+  expect(report).toContain("Budget reached");
+  expect(report).toContain("Estimated spending");
+  expect(report).toContain("Real spending: USD 22.000000");
+});
+it("reports estimate-only fallback when final usage is unavailable and never prints the body", async () => {
+  const options = await setup();
+  const marker = randomUUID();
+  let reads = 0;
+  const spend = trackSpend(randomUUID(), async () =>
+    ++reads === 1 ? Response.json({ data: { usage: 10 } }) : new Response(marker, { status: 500 }),
+  );
+  const result = await run({ ...options, spend, config: { ...options.config, budget: 0.00000001 } });
+  const report = await readFile(result!.report, "utf8");
+  expect(report).toContain("Budget reached");
+  expect(report).toContain("Real spending unavailable");
+  expect(report).toContain("estimate alone");
+  expect([report, ...options.logs].some((line) => line.includes(marker))).toBe(false);
+  expect(reads).toBe(2);
 });
 it("does not misreport a provider failure as a normal budget stop", async () => {
   const options = await setup();

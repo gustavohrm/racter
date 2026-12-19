@@ -35,7 +35,8 @@ export function meter(provider: TextProvider, budget: number) {
       throw new ProviderError({ provider: provider.id, kind: "aborted" });
     }
     const input = request.messages.reduce((sum, m) => sum + m.content.length, request.instructions.length);
-    spent += price(request.model, { input, output: 0 });
+    // The key usage check can still refuse this request before dispatch.
+    return price(request.model, { input, output: 0 });
   }
   // Reflect and summary can run together. Serialize their billing so the second checks
   // the budget after the first answer, before another paid request leaves the host.
@@ -48,26 +49,30 @@ export function meter(provider: TextProvider, budget: number) {
       pending = promise;
       await prior;
       try {
-        start(request);
+        const prompt = start(request);
         const result = await provider.generateObject(request);
-        spent += price(request.model, { input: 0, output: JSON.stringify(result).length });
+        spent += prompt + price(request.model, { input: 0, output: JSON.stringify(result).length });
         return result;
       } finally {
         resolve();
       }
     },
     async *streamText(request) {
-      start(request);
+      const prompt = start(request);
+      let received = false;
       let output = 0;
       try {
         for await (const event of provider.streamText(request)) {
+          received = true;
           if (event.type === "text") {
             output += event.text.length;
           }
           yield event;
         }
       } finally {
-        spent += price(request.model, { input: 0, output });
+        if (received) {
+          spent += prompt + price(request.model, { input: 0, output });
+        }
       }
     },
   };

@@ -11,9 +11,11 @@ import { EvalError, save } from "./files.ts";
 import { HISTORY, judge, orderPair, requireCalibration, type Pair } from "./judge.ts";
 import { buildMemory, cacheFile, probeReply, readCache, simulationHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison } from "./report.ts";
+import type { SpendTracker } from "./spend.ts";
 import { exactWin, matches, score } from "./stats.ts";
 
 interface RunOptions {
+  spend: SpendTracker;
   root: string;
   config: RunConfig;
   transcripts: Transcript[];
@@ -170,6 +172,9 @@ export async function run(options: RunOptions) {
   const report = join(root, "reports", slug + ".md");
   const data = evidence(seed, { provider: wallet.provider, model: judgeModel });
   let ablations = false;
+  const { spend } = options;
+  let spending;
+  await spend.start(config.budget);
   try {
     for (const opponent of plays.filter((p) => p.version === "baseline")) {
       // One shared budget, checked between paid requests.
@@ -185,10 +190,11 @@ export async function run(options: RunOptions) {
       }
     }
   } catch (error) {
-    if (!wallet.blocked()) {
+    if (!wallet.blocked() && !spend.blocked()) {
       throw error;
     }
   } finally {
+    spending = await spend.finish();
     await Promise.all([
       save(join(raw, "replies.json"), data.replies),
       save(join(raw, "pairs.json"), data.pairs),
@@ -206,7 +212,8 @@ export async function run(options: RunOptions) {
       transcripts,
       estimate,
       spent: wallet.spent(),
-      stopped: wallet.blocked(),
+      spending,
+      stopped: wallet.blocked() || spend.blocked(),
       ablations,
       ...data,
     }),
