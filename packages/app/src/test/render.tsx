@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import type { RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 
@@ -10,7 +11,10 @@ import { createTestServices, ServicesProvider } from "./services";
  *
  * @returns Testing Library's result, and the services, so a test can read what the screen saved.
  */
-export function renderScreen(ui: ReactNode, options: { route?: string; services?: AppServices } = {}) {
+export function renderScreen(
+  ui: ReactNode,
+  options: { route?: string; services?: AppServices } = {},
+): RenderResult & { services: AppServices } {
   const services = options.services ?? createTestServices();
   const result = render(
     <ServicesProvider services={services}>
