@@ -79,7 +79,9 @@ The host retries rate limits, server errors and network failures up to three tim
 
 ## Reading the result
 
-The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, panel model ID, embedding model and app source hash (all non-test `.ts` files under `packages/app/src/`). Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
+The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, panel model ID, embedding model and app source hash. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots.
+
+Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
 
 Run `pnpm eval clean` to remove all generated memory snapshots, including stale ones. It needs no key and keeps calibrations, raw replies and reports. The next run pays to rebuild memory.
 

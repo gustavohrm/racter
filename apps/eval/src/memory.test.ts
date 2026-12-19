@@ -9,16 +9,63 @@ import { loadTranscript } from "./data.ts";
 import { models, temporary, reflection } from "./fixtures.ts";
 import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, cleanCache } from "./memory.ts";
 
-it("invalidates memory for app sources outside simulation but excludes tests and TSX", async () => {
-  const dir = join(await temporary(), "app");
-  await mkdir(join(dir, "memory"), { recursive: true });
-  const file = join(dir, "memory", "model.ts");
-  await writeFile(file, "first");
-  const original = await appSourceHash(dir);
-  await Promise.all([writeFile(join(dir, "app.tsx"), "ui"), writeFile(join(dir, "model.test.ts"), "test")]);
-  expect(await appSourceHash(dir)).toBe(original);
-  await writeFile(file, "changed");
-  expect(await appSourceHash(dir)).not.toBe(original);
+async function importGraph() {
+  const root = await temporary();
+  const entry = join(root, "cli.ts");
+  const pkg = join(root, "node_modules", "@racter", "app");
+  const dir = join(pkg, "src");
+  await mkdir(join(dir, "simulation"), { recursive: true });
+  const exports = {
+    "./simulation": "./src/simulation/index.ts",
+    "./memory": "./src/model.ts",
+    "./ai": "./src/provider.ts",
+    "./ui": "./src/ui.ts",
+  };
+  await Promise.all([
+    writeFile(join(pkg, "package.json"), JSON.stringify({ name: "@racter/app", type: "module", exports })),
+    writeFile(entry, 'import "./run.ts"; void import("@racter/app/ai");'),
+    writeFile(join(root, "run.ts"), 'import { play } from "@racter/app/simulation";'),
+    writeFile(join(root, "run.test.ts"), 'import "@racter/app/ui";'),
+    writeFile(join(dir, "simulation", "index.ts"), 'export { play } from "./engine";'),
+    writeFile(join(dir, "simulation", "engine.ts"), 'import "@racter/app/memory"; export function play() {}'),
+    writeFile(join(dir, "model.ts"), 'import manifest from "./model.json"; import "./simulation/index";'),
+    writeFile(join(dir, "model.json"), '{"revision":1}'),
+    writeFile(join(dir, "provider.ts"), "export const version=1;"),
+    writeFile(join(dir, "ui.ts"), 'export const label="first";'),
+  ]);
+  async function key() {
+    const source = await appSourceHash(dir, entry);
+    return cacheFile(root, {
+      source,
+      transcript: "abc",
+      version: "full",
+      options: {},
+      model: "a/cheap",
+      embedder: "mini",
+    });
+  }
+  return { dir, entry, key };
+}
+
+it("keeps cached memory when only UI code, tests or host text change", async () => {
+  const { dir, entry, key } = await importGraph();
+  const original = await key();
+  await Promise.all([
+    writeFile(join(dir, "ui.ts"), 'export const label="changed";'),
+    writeFile(join(dir, "model.test.ts"), "export {};"),
+    writeFile(entry, 'import "./run.ts"; void import("@racter/app/ai"); // import "@racter/app/ui";'),
+  ]);
+  expect(await key()).toBe(original);
+});
+it.each([
+  ["simulation/engine.ts", 'import "@racter/app/memory"; export function play(){return 1;}'],
+  ["provider.ts", "export const version=2;"],
+  ["model.json", '{"revision":2}'],
+])("invalidates memory when a transitive app import changes in %s", async (file, change) => {
+  const { dir, key } = await importGraph();
+  const original = await key();
+  await writeFile(join(dir, file), change);
+  expect(await key()).not.toBe(original);
 });
 it("cleans only generated memory files including caches no longer in any run", async () => {
   const root = await temporary();

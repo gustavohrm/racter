@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import { lstat, readFile, readdir, rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { memoryDriver } from "@codenhub/store";
 import { array, object, string } from "@codenhub/validation";
@@ -16,10 +18,41 @@ import type { Probe, Transcript, Version } from "./data.ts";
 import { EvalError, hash, missing, readJson, save } from "./files.ts";
 
 const APP_SOURCE = fileURLToPath(new URL("../../../packages/app/src/", import.meta.url));
-export async function appSourceHash(dir = APP_SOURCE): Promise<string> {
-  const files = (await readdir(dir, { recursive: true }))
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+const ENTRY = join(import.meta.dirname, "cli.ts");
+const TSC = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
+const listFiles = promisify(execFile);
+
+export async function appSourceHash(dir = APP_SOURCE, entry = ENTRY): Promise<string> {
+  // Give the compiler just the CLI entry so it follows imports, re-exports and
+  // literal import() calls without pulling in test roots from the project config.
+  const { stdout } = await listFiles(
+    process.execPath,
+    [
+      TSC,
+      "--ignoreConfig",
+      "--listFilesOnly",
+      "--noEmit",
+      "--noLib",
+      "--module",
+      "preserve",
+      "--moduleResolution",
+      "bundler",
+      "--resolveJsonModule",
+      "--allowImportingTsExtensions",
+      entry,
+    ],
+    { cwd: dirname(entry), env: {}, windowsHide: true },
+  );
+  const files = stdout
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((path) => relative(dir, path))
+    .filter((name) => !isAbsolute(name) && !name.startsWith(".." + sep))
+    .map((name) => name.replaceAll(sep, "/"))
     .sort();
+  if (!files.length) {
+    throw new EvalError("Could not resolve the app imports for the memory cache.");
+  }
   return hash(await Promise.all(files.map(async (name) => [name, await readFile(join(dir, name), "utf8")])));
 }
 
