@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
-scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, what the user sees of them, and how their cost is kept down.
+last_updated: 2026-12-19
+scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, the structured answers the steps ask for, what the user sees of them, how their cost is kept down, and the values they start from.
 ---
 
 # Simulation
@@ -105,13 +105,35 @@ The evaluation calls real models, costs money, and needs a key, so it runs by ha
 
 ## Open questions
 
-Settled by the evaluation, and recorded here when they are:
+Settled by the evaluation, and recorded here when they are. Until then, the [starting values](#starting-values) below hold:
 
 - How many recent messages to send, and whether that is fixed or computed from the model's context window.
 - How often beliefs are revised, and how many recalled memories reach Appraise.
 - Which relationship levels a character has, and their scales.
 - Whether Check earns its latency on every reply, and whether a check of the finished reply catches enough more to be worth revising text the user is reading.
 - Whether a cheaper model can take Recall or Reflect without lowering the scores.
+- Whether the embedding model searches stories written in other languages than English well enough, as [Architecture](../architecture.md#embeddings) records.
+
+### Starting values
+
+Until a run settles a question above, the simulation plays on these values, chosen by judgment, not measured. Each lives as one named constant in `packages/app/src/simulation/`, so a run can vary it and a settled value replaces it in one place:
+
+- **Recent messages:** as many of the latest messages as fit in a quarter of the model's context window, and never fewer than 12, counted at four characters per token.
+- **Relationship:** trust, affection, and tension, each on seven named steps, from the lowest to the highest, with the middle step as neutral. The names are the interface's, and Appraise and Reflect see the same ones.
+- **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament.
+- **Beliefs** are written and revised every 5 replies.
+- **Recall** writes at most 4 queries, and the 6 best matches reach Appraise.
+- **Check** runs on every reply, and sends an appraisal back at most once.
+
+## Structured answers
+
+Recall, Appraise, Check, Reflect, and drafting a character's personality each ask the model for an answer in a fixed shape, checked against a schema written with `@codenhub/validation`. Models differ in what they promise about that shape, so the request uses the strongest promise the model makes, as the provider lists it:
+
+1. A model that supports structured outputs is sent the schema and held to it by the provider.
+2. A model with only a JSON mode is asked for JSON, with the schema in the instruction.
+3. Any other model is asked for JSON in the instruction alone.
+
+Every answer is checked against the schema whatever the model promised, and an answer that fails is asked for again once, with the failure named. A second failure fails the step, as [A reply](#a-reply) says a failed step does. Rejected: only offering models that support structured outputs, which would drop most models tuned for roleplay, the ones people choose for how they write. Rejected: a separate model for the analytical steps, which is an open question above for the evaluation to settle, not a default.
 
 ## Contract
 
