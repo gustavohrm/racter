@@ -6,7 +6,7 @@ export function StorageNotice() {
 
   return (
     <section className="stack tight" aria-labelledby="storage-heading">
-      <h2 id="storage-heading" className="text-subtitle">
+      <h2 id="storage-heading" className="text-title-sm">
         {t("settings.storage.heading")}
       </h2>
       <p>{t("settings.storage.body")}</p>

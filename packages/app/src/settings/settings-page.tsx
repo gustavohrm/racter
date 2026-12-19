@@ -40,7 +40,7 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
       <KeySection redirect={redirect} />
 
       <section className="stack tight" aria-labelledby="personas-heading">
-        <h2 id="personas-heading" className="text-subtitle">
+        <h2 id="personas-heading" className="text-title-sm">
           {t("settings.personas.heading")}
         </h2>
         <p>{t("settings.personas.body")}</p>

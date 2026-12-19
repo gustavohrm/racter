@@ -216,7 +216,7 @@ export function CharacterEditor({ character }: { character: Character | undefine
           <PersonalityFields personality={personality} onChange={setPersonality} drafted={drafted} />
         ) : (
           <section className="stack tight" aria-labelledby="draft-heading">
-            <h2 id="draft-heading" className="text-subtitle">
+            <h2 id="draft-heading" className="text-title-sm">
               {t("characters.personality.heading")}
             </h2>
             <p>{t("characters.draft.intro")}</p>
@@ -323,7 +323,7 @@ function PersonalityFields({
 
   return (
     <section className="stack" aria-labelledby="personality-heading">
-      <h2 id="personality-heading" className="text-subtitle">
+      <h2 id="personality-heading" className="text-title-sm">
         {t("characters.personality.heading")}
       </h2>
       {drafted ? <output>{t("characters.draft.ready")}</output> : null}
@@ -397,7 +397,7 @@ function CharacterStories({ character }: { character: Character }) {
   return (
     <section className="stack tight" aria-labelledby="character-stories-heading">
       <div className="cluster between">
-        <h2 id="character-stories-heading" className="text-subtitle">
+        <h2 id="character-stories-heading" className="text-title-sm">
           {t("characters.stories.heading")}
         </h2>
         <Link className="btn primary" to={`/stories/new?character=${encodeURIComponent(character.id)}`}>

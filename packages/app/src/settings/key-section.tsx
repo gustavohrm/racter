@@ -98,7 +98,7 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
 
   return (
     <section className="stack" aria-labelledby="key-heading">
-      <h2 id="key-heading" className="text-subtitle">
+      <h2 id="key-heading" className="text-title-sm">
         {t("settings.key.heading")}
       </h2>
       <p>{t("settings.key.intro")}</p>

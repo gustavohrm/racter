@@ -199,7 +199,7 @@ function PersonaForm({
       aria-labelledby="persona-form-title"
       onSubmit={(event) => void submit(event)}
     >
-      <h2 id="persona-form-title" className="text-subtitle">
+      <h2 id="persona-form-title" className="text-title-sm">
         {persona ? t("personas.editTitle", { name: persona.name }) : t("personas.newTitle")}
       </h2>
       <div className="field">
