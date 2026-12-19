@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 scope: How Racter measures whether a version of the reply pipeline plays a character better than another: the stories, the probes, the judge, what counts as a result, cost control, and reports.
 ---
 
@@ -16,15 +16,19 @@ It answers one question at a time: does this version of the pipeline play a char
 
 It is run by hand, with the maintainer's OpenRouter key in the `OPENROUTER_API_KEY` environment variable. The key goes only to OpenRouter, as [Providers](providers.md#keys) requires of every key; no report, log, cache file, or error contains it. It is never run by `pnpm verify` or CI, because it calls real models, costs money, and needs a key, as [Tests](tests.md#not-covered-by-automated-tests) records.
 
+Node runs the host's TypeScript as it is, with no build step. The app's files import each other without file extensions, which Node does not resolve, so the host registers a resolver that adds them for the app's own files and nothing else. A bundler would give the evaluation a second build of the app to keep in step with the real one. Its requests to a provider may reach only OpenRouter's origin, and a redirect is an error, as the content security policy holds the browser to the same origins.
+
 Rejected: a script under `scripts/`, which holds repository tooling. The evaluation runs the product, and a host is what runs the product.
 
 ## Stories
 
-The evaluation plays against three to five long transcripts, each of 300 to 600 messages, chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its character and persona, as [Stories](stories.md) defines them.
+The evaluation plays against three to five long transcripts, each of 300 to 600 messages (a run needs at least 300), chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its character and persona, as [Stories](stories.md) defines them.
 
 - A strong model drafts each transcript from a plan of what to plant in it: facts, promises, mood turns, scene changes, and old events that should shape a later reaction without being mentioned again.
 - The maintainer reads and approves each transcript before it is used. A transcript that reads badly tests nothing.
 - A manifest next to each transcript lists every planted item and the message it is in. Probes are written from the manifest.
+- A transcript is used only once the maintainer has marked its manifest approved, by hand.
+- A run accepts one to five transcripts. The roadmap's MVP asks for one approved transcript and a first run that settles only whether the full pipeline beats the baseline, so a run with fewer than three says so in its report, and settles nothing else. The evaluation proper needs three to five.
 
 The transcript is history, not play: each pipeline version under test runs Reflect over it, message by message and in order, to build its own memory, and keeps a snapshot of that memory at each probe point. A probe at message 450 is answered from the messages up to 450 and the snapshot taken there, never from memory built over later messages, which would let the character know what has not happened yet. Every version is tested on the same past, so two runs differ only in what is being compared.
 
@@ -52,15 +56,34 @@ A version is a configuration of the pipeline, built from the app's code:
 - **Full:** the pipeline as [Simulation](simulation.md#a-reply) specifies it.
 - **Ablations:** the full pipeline without one part, such as without Check or without Recall, one ablation per part in question.
 
+Each version is the same engine with different options, not a second implementation, so a part that is switched off is the only difference:
+
+| Version                    | The engine runs                                                              |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `baseline`                 | The one-request design, with no steps of the pipeline.                       |
+| `full`                     | Every step.                                                                  |
+| `without-recall`           | Without Recall. Appraise works from the scene and the open intentions alone. |
+| `without-appraise`         | Without Appraise, and so without Check, which reads its output.              |
+| `without-check`            | Without Check.                                                               |
+| `without-tools`            | Without the tools that search memory during Appraise.                        |
+| `without-repeated-voice`   | Without the personality's voice and limits repeated before the reply.        |
+| `without-bounded-emotions` | With the emotional change applied as proposed, not bounded to one step.      |
+
+A run may also override a starting value of Simulation for a version, which the report records.
+
 A run names the versions it compares. Each version is played by a panel of three OpenRouter models: one cheap, one mid-range, and one strong roleplay model, so a part that helps only weak models, or only strong ones, shows up as that. The panel is recorded in each report and changes when the models people play on do.
 
 ## Judging
 
-The judge is one fixed, strong model, from a different family than every model on the panel, since a model tends to prefer its own style. For a probe, it sees the character, the relevant history, the probe's message, and two versions' replies in random order, and answers which reply better fits the character and the story, or that they tie, with one sentence saying why.
+The judge is one fixed, strong model, from a different family than every model on the panel, since a model tends to prefer its own style. For a probe, it sees the character, the last 12 messages before the probe, the planted events at or before the probe's point, the probe's message, and two versions' replies, and answers which reply better fits the character and the story, or that they tie, with one sentence saying why. Which version is A and which is B is decided by a coin flip from a seed recorded in the report, so a run can be replayed and the position of a reply never decides a result.
 
 Pairwise, because a judge picking the better of two replies is far more consistent between runs than one scoring a reply alone on a scale.
 
 Before the judge's results count, it is calibrated: the maintainer judges about 30 pairs blind, and the judge must agree on at least 80% of the pairs the maintainer did not call a tie. A judge that fails is replaced, or its prompt revised and calibrated again. A new judge model is calibrated before its first run.
+
+- A calibration holds for one judge model and for everything the judge reads: its instruction, the shape of its answer, the history it is shown, and how a pair is put together. A change to any of them makes the calibration stale, and a run refuses to start without a passing one for exactly what it will use.
+- The pairs are sampled from a run's own replies, round-robin across stories, models, and probe kinds, so no one of them fills the sample.
+- A pair the maintainer calls a tie drops out. A judge's tie against a pair the maintainer did not call a tie counts as a disagreement.
 
 ## What counts as a result
 
@@ -68,17 +91,22 @@ Before the judge's results count, it is calibrated: the maintainer judges about 
 - A difference counts only when the interval lies entirely on one side of 50%. Anything else is no difference.
 - The full pipeline must beat the baseline before ablations mean anything.
 - A part of the pipeline stays while the ablation without it loses to the full pipeline. A part whose ablation does not lose is removed from Simulation, or kept with a stated reason, such as a probe kind the transcripts do not yet cover.
+- An exact check passes when the answer appears as a whole word, ignoring case, with letters of any script counting as part of a word, so "Kestrels" is not "Kestrel". It does not read negation: an answer that names the right word in a denial passes.
+- A reply the provider filtered, or one stopped at the length limit, is judged as it was saved, empty or cut short, and the report counts each by version and model, so a version that is filtered more often is seen to be.
 - Exact checks report accuracy per version and model, with the same interval. They count toward the rule above as paired results: on each exact probe, a version that answers correctly where the other does not wins it, and two right or two wrong answers tie. A full pipeline that recalls every planted fact against an ablation that recalls none wins every exact probe, and with four or more such probes the interval lies entirely above 50% and the ablation loses. With three, the interval still reaches below 50%, and the result is no difference.
 
 ## Cost
 
-- Before a run starts, it estimates its cost from OpenRouter's listed prices and waits for the maintainer to confirm.
-- A run stops when it reaches the budget given with `--budget`, and reports what it completed.
-- The memory a version's Reflect builds over a transcript, with its snapshot at each probe point, is cached on disk, per transcript, version, and model, so rerunning probes does not rebuild it. The cache is discarded when the transcript or the version's code changes.
+- Before a run starts, it estimates its cost and waits for the maintainer to confirm. The estimate is OpenRouter's listed prices at four characters per token, over what the app would send: its own window, each reflection, the periodic beliefs and summaries, the steps of a reply with the revisions they may need, and the judge's calls. It counts every ablation the run asks for, though one may be skipped. A model with no listed price blocks the run, since its cost could not be bounded.
+- The estimate is not what is spent. The run also reads the key's real spending from OpenRouter before it starts, after every 20 paid requests, and at the end, and stops at whichever reaches the budget given with `--budget` first. The report states both numbers. The key's spending counts everything done with that key, so other use of it during a run counts against the budget. When the real spending cannot be read, the run goes on the estimate alone, and the report says so.
+- A request that fails for a reason that may pass, throttling, a server error, or no connection, is made again, up to three times, with a longer wait each time or the provider's own, when it is longer. Every attempt is counted against the budget, including one that failed after some text arrived. Only a successful attempt's text is used.
+- Any stop, whether the budget, a provider failure, or the estimate failing before the run began, writes a report of what was completed, and says why it stopped. The results in it are partial and say so.
+- Ablations run only after the full pipeline has beaten the baseline by the rule above across the whole panel, and they reuse the full pipeline's replies, so each costs only its own.
+- The memory a version's Reflect builds over a transcript is cached on disk. The cache holds the memory as versions added in order, each recording the message it was written after, so the snapshot for any probe point is the versions up to it, and a probe is played on a fresh in-memory store that holds only the messages and the memory up to its point. The cache is keyed on the transcript, the version, its options, the model, the embedding model, and a hash of the app's source, so rerunning probes does not rebuild it and a change to the app can never reuse memory the old code wrote. A snapshot that no longer matches is left unused, and `pnpm eval clean` removes every snapshot.
 
 ## Reports
 
-Each run writes a short Markdown report to `apps/eval/reports/`, which is committed: the date, the versions compared, the panel, the judge, the transcripts, the results above, and what the run cost. A question settled by a run, in Simulation or elsewhere, cites its report.
+Each run writes a short Markdown report to `apps/eval/reports/`, which is committed: the date, the versions compared and any overrides, the panel, the judge, the seed, the embedding model, a hash of the app's source and of each transcript, the results above, and what the run cost. A question settled by a run, in Simulation or elsewhere, cites its report.
 
 Raw replies, judge answers, and the memory cache stay in a git-ignored folder: they are megabytes of generated prose that nobody reviews, and the report holds what a decision needs.
 
