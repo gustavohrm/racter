@@ -74,8 +74,48 @@ describe("recent messages", () => {
       contextLength: CONTEXT,
       values: STARTING_VALUES,
     });
-    // 14,000 characters pass 80% of the budget; the summary takes the oldest, leaving the twelve kept at least.
-    expect(retiring).toEqual(messages.slice(0, 2));
+    // 14,000 characters pass 80% of the budget; half the budget holds the latest eight, so six go to the
+    // summary, though the window still shows twelve.
+    expect(retiring).toEqual(messages.slice(0, 6));
+  });
+
+  it("rewrites the summary in blocks of several exchanges when twelve messages nearly fill the budget", () => {
+    // An 8,192-token model budgets 8,192 characters, and twelve 550-character messages fill 80% of it.
+    const messages = story(200, 550);
+    let summaryThroughMessageId: string | undefined;
+    const blocks: number[] = [];
+    for (let count = 1; count <= messages.length; count++) {
+      const retiring = planSummaryRetirement({
+        messages: messages.slice(0, count),
+        summaryThroughMessageId,
+        contextLength: 8192,
+        values: STARTING_VALUES,
+      });
+      if (retiring.length > 0) {
+        blocks.push(retiring.length);
+        summaryThroughMessageId = retiring.at(-1)!.id;
+      }
+    }
+    expect(blocks.length).toBeGreaterThan(0);
+    expect(Math.min(...blocks)).toBeGreaterThanOrEqual(6);
+  });
+
+  it("still shows twelve messages after a block leaves for the summary", () => {
+    const messages = story(13, 550);
+    const retiring = planSummaryRetirement({
+      messages,
+      summaryThroughMessageId: undefined,
+      contextLength: 8192,
+      values: STARTING_VALUES,
+    });
+    const recent = selectRecentMessages({
+      messages,
+      summaryThroughMessageId: retiring.at(-1)?.id,
+      contextLength: 8192,
+      values: STARTING_VALUES,
+    });
+    expect(retiring.length).toBeGreaterThan(1);
+    expect(recent).toHaveLength(12);
   });
 
   it("retires down to half the budget when more than twelve messages fit in it", () => {

@@ -75,10 +75,31 @@ function anchorOf(item: SearchableEntry): string {
     : item.version.afterMessageId;
 }
 
-function recencyOf(item: SearchableEntry, messageIds: readonly string[]): number {
-  const anchor = anchorOf(item);
-  const since = messageIds.filter((id) => id > anchor).length;
-  return 0.5 ** (since / RECENCY_HALF_LIFE_MESSAGES);
+/**
+ * How many messages came after each anchor. Message ids sort in the order they were written, so an anchor whose
+ * message is gone, such as one deleted since, is placed by binary search where it stood.
+ */
+function createRecency(messageIds: readonly string[]): (item: SearchableEntry) => number {
+  const ids = [...messageIds];
+  const positions = new Map(ids.map((id, index) => [id, index]));
+  const countAfter = (anchor: string): number => {
+    const position = positions.get(anchor);
+    if (position !== undefined) {
+      return ids.length - position - 1;
+    }
+    let low = 0;
+    let high = ids.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (ids[middle]! > anchor) {
+        high = middle;
+      } else {
+        low = middle + 1;
+      }
+    }
+    return ids.length - low;
+  };
+  return (item) => 0.5 ** (countAfter(anchorOf(item)) / RECENCY_HALF_LIFE_MESSAGES);
 }
 
 /** The positions of the matching items, best first; only items with a positive score match. */
@@ -130,15 +151,17 @@ export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
   if (best === 0) {
     return [];
   }
+  const recencyOf = createRecency(messageIds);
   return items
-    .map((item, index) => {
+    .flatMap((item, index) => {
       const relevance = fused[index]! / best;
+      if (relevance === 0) {
+        return [];
+      }
       const importance = (importanceOf(item) - 1) / (MAX_IMPORTANCE - 1);
-      const score =
-        RELEVANCE_WEIGHT * relevance + IMPORTANCE_WEIGHT * importance + RECENCY_WEIGHT * recencyOf(item, messageIds);
-      return { item, relevance, score, index };
+      const score = RELEVANCE_WEIGHT * relevance + IMPORTANCE_WEIGHT * importance + RECENCY_WEIGHT * recencyOf(item);
+      return [{ item, relevance, score, index }];
     })
-    .filter(({ relevance }) => relevance > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, limit)
     .map(({ item, relevance, score }) => ({ item, relevance, score }));

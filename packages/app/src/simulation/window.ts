@@ -72,10 +72,13 @@ export function selectRecentMessages({
  * The oldest messages the summary should take over now, or none.
  *
  * @remarks
- * Once the messages the summary does not cover fill `SUMMARY_TRIGGER_SHARE` of the budget, the next replies
- * would push some out of the window, so a large block is retired at once: the oldest, until those left fill at
- * most `SUMMARY_KEEP_SHARE` of it, never leaving fewer than `minRecentMessages`. One block holds at most a whole
- * budget, so a summary far behind catches up over several reflections rather than in one huge request.
+ * Once the messages the summary does not cover fill `SUMMARY_TRIGGER_SHARE` of the budget, and number more than
+ * `minRecentMessages`, the next replies would push some out of the window, so a large block is retired at once:
+ * the oldest, until those left fill at most `SUMMARY_KEEP_SHARE` of it, keeping at least the latest message. The
+ * floor is the window's to keep, not the summary's: when `minRecentMessages` messages fill most of the budget,
+ * keeping them all uncovered would retire a message or two on every reply, and rewrite the start of every
+ * prompt each time, so the window shows some the summary already covers instead. One block holds at most a
+ * whole budget, so a summary far behind catches up over several reflections rather than in one huge request.
  */
 export function planSummaryRetirement({
   messages,
@@ -89,7 +92,7 @@ export function planSummaryRetirement({
   if (total <= budget * SUMMARY_TRIGGER_SHARE || uncovered.length <= values.minRecentMessages) {
     return [];
   }
-  const keep = Math.max(values.minRecentMessages, countFitting(uncovered, budget * SUMMARY_KEEP_SHARE));
+  const keep = Math.max(1, countFitting(uncovered, budget * SUMMARY_KEEP_SHARE));
   const retiring = uncovered.slice(0, uncovered.length - keep);
   let size = 0;
   const block: Message[] = [];

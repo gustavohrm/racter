@@ -406,7 +406,8 @@ describe("Reflect", () => {
 
     expect(requestsNamed(playground, "summary")).toHaveLength(1);
     const { summary } = await playground.engine.readMemory(STORY_ID);
-    expect(summary?.entry.throughMessageId).toBe(seeded[2]!.id);
+    // Half the budget holds the latest two short messages and seven long ones, so six go to the summary.
+    expect(summary?.entry.throughMessageId).toBe(seeded[5]!.id);
   });
 
   it("writes nothing when the story changed while it ran", async () => {

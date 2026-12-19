@@ -172,4 +172,53 @@ describe("rankMemories", () => {
     expect(ranked).toHaveLength(6);
     expect(texts(ranked)).not.toContain("Calm seas");
   });
+
+  it("ranks an episode whose message is gone by where that message stood", () => {
+    const items = episodes([
+      { text: "The storm took a boat", lastMessageId: "0015" },
+      { text: "The storm took a net", lastMessageId: "2495" },
+    ]);
+    const ranked = rankMemories({
+      items,
+      queries: ["storm"],
+      queryVectors: undefined,
+      embedderModel: MODEL,
+      // Neither anchor is among the ids, which are four digits long and none ends in 5.
+      messageIds: MESSAGE_IDS.map((id) => `${id}0`),
+      limit: 6,
+    });
+    expect(texts(ranked)).toEqual(["The storm took a net", "The storm took a boat"]);
+  });
+
+  it("reads the story's message ids a bounded number of times, however many memories it holds", () => {
+    const count = 4000;
+    const ids = Array.from({ length: count }, (_, index) => String(index).padStart(5, "0"));
+    let reads = 0;
+    const messageIds = new Proxy(ids, {
+      get(target, property, receiver) {
+        if (typeof property === "string" && /^\d+$/.test(property)) {
+          reads++;
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const items = episodes(
+      Array.from({ length: count }, (_, index) => ({
+        text: index === 7 ? "The lighthouse keeper's sister" : `Plain day number ${index}`,
+        lastMessageId: ids[index],
+      })),
+    );
+
+    const ranked = rankMemories({
+      items,
+      queries: ["sister"],
+      queryVectors: undefined,
+      embedderModel: MODEL,
+      messageIds,
+      limit: 6,
+    });
+
+    expect(texts(ranked)).toEqual(["The lighthouse keeper's sister"]);
+    expect(reads).toBeLessThan(count * 4);
+  });
 });

@@ -187,8 +187,8 @@ function writeRecalledNotes(
  * @remarks
  * Yields a `thinking` event as each step before the reply starts, and `text` events as the reply streams. A
  * signal aborted before Speak ends the reply as stopped, with nothing saved; aborted during Speak, the reply is
- * saved with what was written and `isStopped`. A reply the provider's content filter ended is saved with
- * `isFiltered`. Saving is the engine's.
+ * saved with what was written and `isStopped`, as is a reply that reaches the length a message keeps, which ends
+ * there. A reply the provider's content filter ended is saved with `isFiltered`. Saving is the engine's.
  *
  * @throws {@link ProviderError} when a step fails, and {@link EmbedderError} never: search by meaning that cannot
  * run gives way to search by words.
@@ -330,19 +330,28 @@ export async function* runPipeline(
       id: deps.ids(),
       storyId: cast.story.id,
       author: "character",
-      // A reply longer than storage keeps is cut to fit; one that failed the schema would be lost entirely.
-      text: text.slice(0, MAX_MESSAGE_TEXT),
+      text,
       createdAt: deps.now(),
       ...flags,
       ...(thoughts ? { thoughts } : {}),
     };
     return MessageSchema(message).ok ? message : { ...message, thoughts: undefined };
   };
+  let isCut = false;
   try {
     for await (const event of deps.provider.streamText({ model, ...prompt, signal })) {
       if (event.type === "text") {
-        text += event.text;
-        yield { type: "text", text: event.text };
+        // A reply longer than storage keeps ends at the limit, as if stopped there, so the story shows exactly
+        // what it saves; one that failed the schema would be lost entirely.
+        const more = fitText(event.text, MAX_MESSAGE_TEXT - text.length);
+        isCut = more.length < event.text.length;
+        if (more) {
+          text += more;
+          yield { type: "text", text: more };
+        }
+        if (isCut) {
+          break;
+        }
       } else {
         isFiltered = event.reason === "content-filter";
       }
@@ -353,5 +362,18 @@ export async function* runPipeline(
     }
     throw error;
   }
+  if (isCut) {
+    return { kind: "stopped", message: writeReply({ isStopped: true }) };
+  }
   return { kind: "finished", message: writeReply(isFiltered ? { isFiltered: true } : {}) };
+}
+
+/** At most `room` characters of `text`, never ending on half of a surrogate pair. */
+function fitText(text: string, room: number): string {
+  if (text.length <= room) {
+    return text;
+  }
+  const cut = text.slice(0, Math.max(0, room));
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
