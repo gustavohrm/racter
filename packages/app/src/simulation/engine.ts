@@ -172,6 +172,13 @@ export interface StoryEngine {
    * @throws {@link EmbedderError} when the model could not be loaded or run.
    */
   reembed(storyId: string, signal?: AbortSignal): Promise<number>;
+  /**
+   * Switches the story to another model, for its next reply and each reflection after; a reply or reflection
+   * already running finishes on the model it started with. When the story was last played does not change.
+   *
+   * @throws {@link SimulationError} `simulation.story-missing` when the story no longer exists.
+   */
+  switchModel(storyId: string, modelId: string, signal?: AbortSignal): Promise<void>;
   /** Runs the reflections memory has missed, in order, now. */
   catchUp(storyId: string, signal?: AbortSignal): Promise<StoryStatus>;
   /** Resolves once the reflections running or queued for the story have finished. */
@@ -1077,6 +1084,21 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         } finally {
           publish(state);
         }
+      });
+    },
+
+    async switchModel(storyId, modelId, signal) {
+      signal?.throwIfAborted();
+      await inStory(storyId, async (state) => {
+        await holding(state, signal, async () => {
+          // Read under the lock: a story deleted, or played, while this waited is never written back as it was.
+          const story = await storage.stories.get(storyId);
+          if (!story) {
+            throw new SimulationError("simulation.story-missing");
+          }
+          signal?.throwIfAborted();
+          await storage.stories.put({ ...story, modelId });
+        });
       });
     },
 
