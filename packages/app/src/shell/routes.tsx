@@ -2,7 +2,9 @@ import { Route, Routes, useLocation } from "react-router";
 
 import { CharacterPage, CharactersPage } from "../characters";
 import { ScreenErrorBoundary } from "../errors";
+import { HomePage } from "../home";
 import { useT } from "../i18n";
+import { NewStoryPage } from "../new-story";
 import { PersonasPage } from "../personas";
 import { ConnectPage, SettingsPage } from "../settings";
 import { NotFoundPage } from "./not-found-page";
@@ -16,7 +18,8 @@ export function AppRoutes() {
   return (
     <ScreenErrorBoundary resetKeys={[pathname]}>
       <Routes>
-        <Route path="/" element={<PlaceholderPage title={t("pages.home.title")} />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/stories/new" element={<NewStoryPage />} />
         <Route path="/stories/:storyId" element={<PlaceholderPage title={t("pages.story.title")} />} />
         <Route path="/characters" element={<CharactersPage />} />
         <Route path="/characters/new" element={<CharacterPage />} />
