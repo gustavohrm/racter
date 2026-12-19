@@ -226,7 +226,7 @@ function signed(value: number): string {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="stack tight">
-      <h3 className="text-subtitle">{title}</h3>
+      <h3 className="text-subtitle font-bold">{title}</h3>
       {children}
     </section>
   );

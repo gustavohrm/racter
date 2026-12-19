@@ -345,7 +345,7 @@ export function StoryScreen({ story, character, persona, initialMessages, showSt
       {isDetailsOpen ? (
         <aside id="story-details" className="story-details" aria-labelledby="story-details-heading">
           <div className="cluster between">
-            <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1} className="text-subtitle">
+            <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1} className="text-subtitle font-bold">
               {t("story.details.heading")}
             </h2>
             <button
