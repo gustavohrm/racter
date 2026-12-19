@@ -1,0 +1,180 @@
+import { ProviderError } from "./types";
+import type { ProviderErrorKind } from "./types";
+
+const MAX_PROVIDER_MESSAGE_LENGTH = 300;
+
+type ErrorLike = {
+  status?: unknown;
+  statusCode?: unknown;
+  code?: unknown;
+  message?: unknown;
+  responseHeaders?: unknown;
+  headers?: unknown;
+  data?: unknown;
+  error?: unknown;
+  name?: unknown;
+};
+
+/** A small, secret-free summary retained as the cause of a provider failure. */
+export interface SanitizedProviderCause {
+  status?: number;
+  providerCode?: string;
+  providerMessage?: string;
+}
+
+function numberValue(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function stringValue(value: unknown, secret?: string): string | undefined {
+  if (typeof value !== "string" || value.length === 0) {
+    return undefined;
+  }
+  const redacted = secret && secret.length > 0 ? value.split(secret).join("[redacted]") : value;
+  return redacted.slice(0, MAX_PROVIDER_MESSAGE_LENGTH);
+}
+
+/** Creates a cause containing only bounded provider metadata and never a caught error object. */
+export function sanitizeProviderCause(error: unknown, status?: number, secret?: string): SanitizedProviderCause {
+  const source = (typeof error === "object" && error !== null ? error : {}) as ErrorLike;
+  const nested = typeof source.error === "object" && source.error !== null ? (source.error as ErrorLike) : undefined;
+  const resolvedStatus = numberValue(source.statusCode) ?? numberValue(source.status) ?? status;
+  const providerCode = stringValue(source.code, secret) ?? stringValue(nested?.code, secret);
+  // Provider message text can quote the entire request. Keep a fixed summary instead of retaining it.
+  const providerMessage = resolvedStatus === undefined ? undefined : `HTTP ${resolvedStatus}`;
+  return {
+    ...(resolvedStatus === undefined ? {} : { status: resolvedStatus }),
+    ...(providerCode === undefined ? {} : { providerCode }),
+    ...(providerMessage === undefined ? {} : { providerMessage }),
+  };
+}
+
+function headerValue(headers: unknown, name: string): string | undefined {
+  if (!headers) {
+    return undefined;
+  }
+  if (headers instanceof Headers) {
+    return headers.get(name) ?? headers.get(name.toLowerCase()) ?? undefined;
+  }
+  if (typeof headers === "object") {
+    const record = headers as Record<string, unknown>;
+    const value = record[name] ?? record[name.toLowerCase()] ?? record[name.toUpperCase()];
+    return typeof value === "string" ? value : undefined;
+  }
+  return undefined;
+}
+
+/** Parses Retry-After seconds or an HTTP date into milliseconds. */
+export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const seconds = Number(value.trim());
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) {
+    return undefined;
+  }
+  return Math.max(0, timestamp - now);
+}
+
+function statusKind(status: number | undefined, error: ErrorLike): ProviderErrorKind {
+  if (status === 401) {
+    return "auth";
+  }
+  if (status === 402) {
+    return "quota";
+  }
+  if (status === 429) {
+    return "rate-limit";
+  }
+  if (status === 403) {
+    const metadata = error.data;
+    return metadata && typeof metadata === "object" ? "invalid-request" : "auth";
+  }
+  if (status === 400 || status === 404 || status === 413 || status === 422) {
+    return "invalid-request";
+  }
+  if (status === 408 || status === 500 || status === 502 || status === 503 || status === 504) {
+    return "unavailable";
+  }
+  return "unknown";
+}
+
+function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) {
+    return true;
+  }
+  return (
+    (error instanceof DOMException && error.name === "AbortError") ||
+    (typeof error === "object" && error !== null && (error as { name?: unknown }).name === "AbortError")
+  );
+}
+
+/** Maps SDK, HTTP, fetch, and stream failures to the provider contract. */
+export function toProviderError(error: unknown, signal?: AbortSignal, secret?: string): ProviderError {
+  if (error instanceof ProviderError) {
+    return error;
+  }
+  if (isAbortError(error, signal)) {
+    return new ProviderError({ provider: "openrouter", kind: "aborted" });
+  }
+
+  const source = (typeof error === "object" && error !== null ? error : {}) as ErrorLike;
+  const status = numberValue(source.statusCode) ?? numberValue(source.status);
+  if (status !== undefined) {
+    const kind = statusKind(status, source);
+    const retryAfterMs =
+      kind === "rate-limit"
+        ? parseRetryAfter(
+            headerValue(source.responseHeaders, "retry-after") ?? headerValue(source.headers, "retry-after"),
+          )
+        : undefined;
+    return new ProviderError({
+      provider: "openrouter",
+      kind,
+      retryAfterMs,
+      cause: sanitizeProviderCause(error, status, secret),
+    });
+  }
+  if (error instanceof TypeError || source.name === "TypeError") {
+    return new ProviderError({
+      provider: "openrouter",
+      kind: "network",
+      cause: sanitizeProviderCause(error, undefined, secret),
+    });
+  }
+  return new ProviderError({
+    provider: "openrouter",
+    kind: "unknown",
+    cause: sanitizeProviderCause(error, undefined, secret),
+  });
+}
+
+/** Turns a stream error payload into a safe provider failure. */
+export function streamErrorToProviderError(error: unknown, signal?: AbortSignal, secret?: string): ProviderError {
+  if (signal?.aborted) {
+    return new ProviderError({ provider: "openrouter", kind: "aborted" });
+  }
+  if (typeof error === "object" && error !== null) {
+    const value = error as { code?: unknown; message?: unknown; metadata?: unknown; status?: unknown };
+    const status = numberValue(value.status) ?? numberValue(value.code);
+    if (status !== undefined) {
+      return toProviderError(
+        { status, code: value.code, message: value.message, data: value.metadata },
+        signal,
+        secret,
+      );
+    }
+    if (typeof value.message === "string") {
+      return new ProviderError({
+        provider: "openrouter",
+        kind: "unknown",
+        cause: sanitizeProviderCause(value, undefined, secret),
+      });
+    }
+  }
+  return toProviderError(error, signal, secret);
+}

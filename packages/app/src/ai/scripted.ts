@@ -1,0 +1,193 @@
+import { formatIssue } from "@codenhub/validation";
+
+import type {
+  KeyCheck,
+  ModelInfo,
+  ObjectRequest,
+  ProviderErrorKind,
+  TextEvent,
+  TextProvider,
+  TextRequest,
+  FinishReason,
+} from "./types";
+import { ProviderError } from "./types";
+
+export interface ScriptedStreamFailure {
+  kind: ProviderErrorKind;
+  at: number;
+}
+
+export interface ScriptedStreamReply {
+  chunks: readonly string[];
+  finishReason?: FinishReason;
+  failure?: ScriptedStreamFailure;
+  /** Shorthand accepted by evaluation tests. */
+  failureKind?: ProviderErrorKind;
+  /** Optional delay before each chunk, in scheduler units. */
+  delayMs?: number;
+}
+
+export interface ScriptedToolCall {
+  name: string;
+  input: unknown;
+}
+
+export interface ScriptedObjectReply {
+  value?: unknown;
+  raw?: string;
+  toolCalls?: readonly ScriptedToolCall[];
+}
+
+export interface ScriptedRequestLog {
+  operation: "listModels" | "checkKey" | "streamText" | "generateObject";
+  key?: string;
+  request?: TextRequest;
+}
+
+export interface ScriptedProviderScript {
+  models?: readonly ModelInfo[];
+  keyAnswers?: Readonly<Record<string, KeyCheck | ProviderErrorKind>>;
+  streamReplies?: readonly ScriptedStreamReply[];
+  objectReplies?: readonly (ScriptedObjectReply | unknown)[];
+  /** Aliases make the reference provider convenient in external evaluation tests. */
+  streams?: readonly ScriptedStreamReply[];
+  objects?: readonly (ScriptedObjectReply | unknown)[];
+  scheduler?: { delay(ms: number, signal?: AbortSignal): Promise<void> };
+  log?: ScriptedRequestLog[];
+}
+
+const defaultModel: ModelInfo = {
+  id: "scripted/model",
+  name: "Scripted model",
+  contextLength: 16_000,
+  pricing: { input: 0, output: 0 },
+  supports: { tools: true, structuredOutputs: true, jsonMode: true },
+};
+
+/** Creates a deterministic, no-network provider used by app and conformance tests. */
+export function createScriptedProvider(
+  script: ScriptedProviderScript = {},
+): TextProvider & { readonly log: ScriptedRequestLog[] } {
+  const logs = script.log ?? [];
+  const streamReplies = [...(script.streamReplies ?? script.streams ?? [])];
+  const objectReplies = [...(script.objectReplies ?? script.objects ?? [])];
+  const scheduler = script.scheduler ?? { delay: async () => undefined };
+  const provider: TextProvider & { readonly log: ScriptedRequestLog[] } = {
+    id: "openrouter",
+    log: logs,
+    async listModels() {
+      logs.push({ operation: "listModels" });
+      return [...(script.models ?? [defaultModel])];
+    },
+    async checkKey(_key) {
+      // The key is deliberately omitted from the request log. Logs must remain safe to inspect.
+      logs.push({ operation: "checkKey" });
+      const answer = script.keyAnswers?.[_key];
+      if (typeof answer === "string") {
+        throw new ProviderError({ provider: "openrouter", kind: answer });
+      }
+      return answer ?? { valid: true };
+    },
+    streamText(request) {
+      logs.push({ operation: "streamText", request });
+      const reply = streamReplies.shift() ?? { chunks: [""], finishReason: "stop" as const };
+      return (async function* (): AsyncGenerator<TextEvent> {
+        if (request.signal?.aborted) {
+          throw new ProviderError({ provider: "openrouter", kind: "aborted" });
+        }
+        for (let index = 0; index < reply.chunks.length; index += 1) {
+          if (request.signal?.aborted) {
+            throw new ProviderError({ provider: "openrouter", kind: "aborted" });
+          }
+          if (reply.delayMs) {
+            // Streaming is intentionally ordered so the scheduler can abort between chunks.
+            // oxlint-disable-next-line no-await-in-loop
+            await scheduler.delay(reply.delayMs, request.signal);
+          }
+          if (request.signal?.aborted) {
+            throw new ProviderError({ provider: "openrouter", kind: "aborted" });
+          }
+          if (
+            (reply.failure && index === reply.failure.at) ||
+            (reply.failureKind && index === (reply.failure?.at ?? 0))
+          ) {
+            throw new ProviderError({ provider: "openrouter", kind: reply.failure?.kind ?? reply.failureKind! });
+          }
+          yield { type: "text", text: reply.chunks[index]! };
+        }
+        if ((reply.failure && reply.failure.at >= reply.chunks.length) || (reply.failureKind && !reply.failure)) {
+          throw new ProviderError({ provider: "openrouter", kind: reply.failure?.kind ?? reply.failureKind! });
+        }
+        yield { type: "finish", reason: reply.finishReason ?? "stop" };
+      })();
+    },
+    async generateObject<T>(request: ObjectRequest<T>): Promise<T> {
+      logs.push({ operation: "generateObject", request });
+      const maxToolCalls = request.maxToolCalls ?? 3;
+      let calls = 0;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const queued = objectReplies.shift();
+        const reply: ScriptedObjectReply =
+          queued &&
+          typeof queued === "object" &&
+          ("value" in (queued as object) || "raw" in (queued as object) || "toolCalls" in (queued as object))
+            ? (queued as ScriptedObjectReply)
+            : { value: queued };
+        for (const call of reply.toolCalls ?? []) {
+          if (calls >= maxToolCalls) {
+            break;
+          }
+          calls += 1;
+          const selected = request.tools?.find((tool) => tool.name === call.name);
+          if (!selected) {
+            throw new ProviderError({
+              provider: "openrouter",
+              kind: "invalid-request",
+              cause: { providerMessage: "Unknown scripted tool" },
+            });
+          }
+          // Tool calls are ordered as the model emitted them.
+          // oxlint-disable-next-line no-await-in-loop
+          const checked = await selected.input(call.input);
+          if (!checked.ok) {
+            throw new ProviderError({
+              provider: "openrouter",
+              kind: "invalid-request",
+              cause: { providerMessage: formatIssue(checked.error.issues[0]) },
+            });
+          }
+          // oxlint-disable-next-line no-await-in-loop
+          await selected.execute(checked.value as never, request.signal);
+        }
+        let value: unknown =
+          reply.raw === undefined
+            ? reply.value
+            : (() => {
+                try {
+                  return JSON.parse(reply.raw) as unknown;
+                } catch {
+                  return reply.raw;
+                }
+              })();
+        // Attempts are sequential so the next queued answer represents the retry.
+        // oxlint-disable-next-line no-await-in-loop
+        const checked = await request.schema(value);
+        if (checked.ok) {
+          return checked.value;
+        }
+        if (attempt === 1) {
+          break;
+        }
+        // The real adapter names this issue in the retry prompt. The scripted implementation consumes the next queue item.
+        void formatIssue(checked.error.issues[0]);
+        value = undefined;
+      }
+      throw new ProviderError({
+        provider: "openrouter",
+        kind: "invalid-output",
+        cause: { providerMessage: "The model returned an invalid structured answer" },
+      });
+    },
+  };
+  return provider;
+}
