@@ -8,6 +8,7 @@ export {
   type StoryEngineDependencies,
   type StoryEngineOptions,
   type StoryFailure,
+  type StoryLockManager,
   type StoryStatus,
 } from "./engine";
 export { SIMULATION_ERROR_CODES, SimulationError, type SimulationErrorCode } from "./errors";

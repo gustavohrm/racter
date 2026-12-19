@@ -93,6 +93,15 @@ export const PIPELINE_VERSIONS = {
   "without-bounded-emotions": { steps: { boundedEmotions: false } },
 } as const satisfies Record<string, StoryEngineOptions>;
 
+/** The part of the Web Locks API the engine uses, as `navigator.locks` provides it. */
+export interface StoryLockManager {
+  request(
+    name: string,
+    options: { mode: "exclusive"; signal?: AbortSignal },
+    callback: () => Promise<void>,
+  ): Promise<unknown>;
+}
+
 export interface StoryEngineDependencies {
   storage: Storage;
   provider: TextProvider;
@@ -106,6 +115,11 @@ export interface StoryEngineDependencies {
    */
   resolveModel?: (modelId: string, signal: AbortSignal | undefined) => Promise<ModelInfo>;
   options?: StoryEngineOptions;
+  /**
+   * Keeps work on a story in one tab from running while another tab works on it. Defaults to `navigator.locks`;
+   * without one, as in Node or an older browser, the engine keeps its own work in order alone.
+   */
+  locks?: StoryLockManager;
 }
 
 /**
@@ -293,6 +307,29 @@ async function* failFast(error: unknown, signal: AbortSignal | undefined): Async
   throw error;
 }
 
+/** Holds the Web Lock `name` until the returned function is called. */
+async function holdAcrossTabs(
+  locks: StoryLockManager,
+  name: string,
+  signal: AbortSignal | undefined,
+): Promise<Release> {
+  let release!: Release;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let grant!: () => void;
+  const granted = new Promise<void>((resolve) => {
+    grant = resolve;
+  });
+  const request = locks.request(name, signal ? { mode: "exclusive", signal } : { mode: "exclusive" }, async () => {
+    grant();
+    await released;
+  });
+  // The request settles only once released, unless it is aborted while it waits, which rejects it.
+  await Promise.race([granted, request]);
+  return release;
+}
+
 /**
  * Runs a reply's work while it holds a lock; a stop while it waits ends the reply before it began.
  *
@@ -331,6 +368,7 @@ async function* whileHolding(
  */
 export function createStoryEngine(dependencies: StoryEngineDependencies): StoryEngine {
   const { storage, provider, embedder, ids, now } = dependencies;
+  const locks = dependencies.locks ?? globalThis.navigator?.locks;
   const settings: PipelineSettings = {
     design: dependencies.options?.design ?? "pipeline",
     steps: { ...DEFAULT_STEPS, ...dependencies.options?.steps },
@@ -412,9 +450,29 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     }
   }
 
-  /** Takes the lock everything that changes a story or its memory holds. */
-  function holdStory(state: StoryState, signal: AbortSignal | undefined): Promise<Release> {
-    return state.lock.acquire(signal);
+  /**
+   * Takes the lock everything that changes a story or its memory holds.
+   *
+   * Other tabs play the same story over the same storage, which has no transactions: without a lock between
+   * them, one tab's reflection or re-embed can write over what another just changed, such as memory an edit
+   * discarded or a fact the user deleted. The tab's own lock keeps its work in the order it asked; the Web Lock
+   * then holds the story against the other tabs for as long as the work runs.
+   */
+  async function holdStory(state: StoryState, signal: AbortSignal | undefined): Promise<Release> {
+    const release = await state.lock.acquire(signal);
+    if (!locks) {
+      return release;
+    }
+    try {
+      const releaseAcrossTabs = await holdAcrossTabs(locks, `racter:story:${state.storyId}`, signal);
+      return () => {
+        releaseAcrossTabs();
+        release();
+      };
+    } catch (error) {
+      release();
+      throw error;
+    }
   }
 
   async function holding<T>(state: StoryState, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {

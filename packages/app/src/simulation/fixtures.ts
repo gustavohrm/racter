@@ -16,7 +16,14 @@ import { character, persona, story } from "../storage/fixtures";
 import { createStoreStorage } from "../storage/store";
 import type { Storage } from "../storage/types";
 import type { Message } from "../stories/schema";
-import { createStoryEngine, type ReplyEvent, type StoryEngine, type StoryEngineOptions } from "./engine";
+import {
+  createStoryEngine,
+  type ReplyEvent,
+  type StoryEngine,
+  type StoryEngineOptions,
+  type StoryLockManager,
+} from "./engine";
+import { createLock, type Lock } from "./lock";
 import type { Appraisal, CheckAnswer, Reflection } from "./schemas";
 
 /*
@@ -194,9 +201,44 @@ export function createCountingIds(prefix = "") {
   return () => `${prefix}${String(++count).padStart(6, "0")}`;
 }
 
+export interface FakeLockManager extends StoryLockManager {
+  /** The name of every lock requested, in order. */
+  readonly names: string[];
+}
+
+/** A stand-in for `navigator.locks` that several engines share, as the tabs of one browser do. */
+export function createFakeLockManager(): FakeLockManager {
+  const locks = new Map<string, Lock>();
+  const names: string[] = [];
+  return {
+    names,
+    async request(name, options, callback) {
+      names.push(name);
+      let lock = locks.get(name);
+      if (!lock) {
+        lock = createLock();
+        locks.set(name, lock);
+      }
+      const release = await lock.acquire(options.signal);
+      try {
+        return await callback();
+      } finally {
+        release();
+      }
+    },
+  };
+}
+
+/** Another tab of the app: its own engine and provider, over the same storage and locks. */
+export interface Tab {
+  engine: StoryEngine;
+  provider: StepProvider;
+}
+
 export interface Playground {
   engine: StoryEngine;
   storage: Storage;
+  locks: FakeLockManager | null;
   provider: StepProvider;
   embedder: Embedder;
   ids: () => string;
@@ -204,12 +246,16 @@ export interface Playground {
   seed(texts: readonly string[], first?: Message["author"]): Promise<Message[]>;
   /** Saves memory versions as they are. */
   seedMemory(versions: readonly MemoryVersion[]): Promise<void>;
+  /** Opens another tab on the story, reading and writing through `storage` when given, such as a wrapped one. */
+  openTab(overrides?: { storage?: Storage }): Tab;
 }
 
 export interface PlaygroundOptions {
   options?: StoryEngineOptions;
   embedder?: Embedder;
   model?: ModelInfo;
+  /** `null` gives the engine none, so it falls back to `navigator.locks`, or to none. */
+  locks?: FakeLockManager | null;
 }
 
 /** A story with a character and a persona, an engine to play it, and no messages. */
@@ -221,21 +267,29 @@ export async function createPlayground(settings: PlaygroundOptions = {}): Promis
   const provider = createStepProvider(settings.model);
   const embedder = settings.embedder ?? createFakeEmbedder();
   const ids = createCountingIds();
+  const locks = settings.locks === undefined ? createFakeLockManager() : settings.locks;
   let clock = 10;
-  const engine = createStoryEngine({
-    storage,
-    provider,
-    embedder,
-    ids,
-    now: () => ++clock,
-    options: settings.options,
-  });
+  const createEngine = (tabStorage: Storage, tabProvider: StepProvider) =>
+    createStoryEngine({
+      storage: tabStorage,
+      provider: tabProvider,
+      embedder,
+      ids,
+      now: () => ++clock,
+      options: settings.options,
+      locks: locks ?? undefined,
+    });
   return {
-    engine,
+    engine: createEngine(storage, provider),
     storage,
+    locks,
     provider,
     embedder,
     ids,
+    openTab(overrides = {}) {
+      const tabProvider = createStepProvider(settings.model);
+      return { engine: createEngine(overrides.storage ?? storage, tabProvider), provider: tabProvider };
+    },
     async seed(texts, first = "user") {
       const messages = texts.map((text, index): Message => ({
         id: ids(),
