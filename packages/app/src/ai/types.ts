@@ -72,6 +72,8 @@ export interface Tool<TInput = unknown> {
 
 /** A request for an answer in a fixed shape, as docs/specs/simulation.md#structured-answers describes. */
 export interface ObjectRequest<T> extends TextRequest {
+  /** The evaluation judge keeps the model's own reasoning setting. Story requests use the least it allows. */
+  useDefaultReasoning?: boolean;
   /** Names the answer to the model, such as `appraisal`. */
   name: string;
   /** Checks the answer. It must be representable as JSON Schema. */

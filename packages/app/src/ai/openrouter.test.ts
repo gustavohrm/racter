@@ -87,7 +87,11 @@ function streamFailure(response: Response | Error): () => Promise<unknown> {
     consume(provider, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] });
 }
 
-function objectProvider(replies: readonly Response[], onBody?: (body: Record<string, unknown>) => void): TextProvider {
+function objectProvider(
+  replies: readonly Response[],
+  onBody?: (body: Record<string, unknown>) => void,
+  listedModel: typeof baseModel & { reasoning?: unknown } = baseModel,
+): TextProvider {
   let index = 0;
   return createOpenRouterProvider({
     getKey: async () => WORKING_KEY,
@@ -99,7 +103,7 @@ function objectProvider(replies: readonly Response[], onBody?: (body: Record<str
         index += 1;
         return reply!;
       }
-      return jsonResponse({ data: [baseModel] });
+      return jsonResponse({ data: [listedModel] });
     },
   });
 }
@@ -322,6 +326,80 @@ describeProviderContract("openrouter", createOpenRouterHarness);
 it("parses Retry-After seconds and HTTP dates", () => {
   expect(parseRetryAfter("2", 1_000)).toBe(2_000);
   expect(parseRetryAfter(new Date(4_000).toUTCString(), 1_000)).toBe(3_000);
+});
+
+it.each([
+  { mandatory: false, supported_efforts: ["high", "low", "none"], expected: { effort: "none" } },
+  { mandatory: false, supported_efforts: ["high", "low"], expected: { enabled: false } },
+  { mandatory: false, supported_efforts: undefined, expected: { enabled: false } },
+  { mandatory: true, supported_efforts: ["max", "high", "low"], expected: { effort: "low" } },
+  { mandatory: true, supported_efforts: ["high", "low", "minimal"], expected: { effort: "minimal" } },
+  { mandatory: true, supported_efforts: null, expected: { effort: "minimal" } },
+  { mandatory: true, supported_efforts: undefined, expected: undefined },
+  { mandatory: undefined, supported_efforts: undefined, expected: undefined },
+])(
+  "asks for the least reasoning on streamed and structured replies with mandatory=$mandatory and efforts=$supported_efforts",
+  async ({ mandatory, supported_efforts, expected }) => {
+    const settings: unknown[] = [];
+    const provider = objectProvider(
+      [
+        streamResponse([
+          { choices: [{ delta: { content: "ok" }, finish_reason: null }] },
+          { choices: [{ delta: {}, finish_reason: "stop" }] },
+        ]),
+        chatResponse('{"answer":"ok"}'),
+      ],
+      (body) => settings.push(body.reasoning),
+      { ...baseModel, supported_parameters: ["reasoning"], reasoning: { mandatory, supported_efforts } },
+    );
+    const [model] = await provider.listModels();
+    const request = { model: model!, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] } as const;
+    await consume(provider, request);
+    await provider.generateObject({ ...request, name: "answer", schema: answerSchema });
+    expect(settings).toEqual([expected, expected]);
+  },
+);
+
+it("leaves reasoning alone when the model does not support the parameter", async () => {
+  const settings: unknown[] = [];
+  const provider = objectProvider([chatResponse('{"answer":"ok"}')], (body) => settings.push(body.reasoning), {
+    ...baseModel,
+    reasoning: { mandatory: false },
+  });
+  const [model] = await provider.listModels();
+  const answer = await provider.generateObject({
+    model: model!,
+    instructions: PROMPT,
+    messages: [{ role: "user", content: PROMPT }],
+    name: "answer",
+    schema: answerSchema,
+  });
+  expect(answer).toEqual({ answer: "ok" });
+  expect(settings).toEqual([undefined]);
+});
+
+it("keeps the judge's default reasoning even when the same model plays the story", async () => {
+  const settings: unknown[] = [];
+  const provider = objectProvider(
+    [chatResponse('{"answer":"play"}'), chatResponse('{"answer":"judge"}')],
+    (body) => settings.push(body.reasoning),
+    {
+      ...baseModel,
+      supported_parameters: ["reasoning"],
+      reasoning: { mandatory: true, supported_efforts: ["high", "low"] },
+    },
+  );
+  const [model] = await provider.listModels();
+  const request = {
+    model: model!,
+    instructions: PROMPT,
+    messages: [{ role: "user", content: PROMPT }],
+    name: "answer",
+    schema: answerSchema,
+  } as const;
+  await provider.generateObject(request);
+  await provider.generateObject({ ...request, useDefaultReasoning: true });
+  expect(settings).toEqual([{ effort: "low" }, undefined]);
 });
 
 it("selects structured, JSON, and instruction-only output tiers", async () => {
