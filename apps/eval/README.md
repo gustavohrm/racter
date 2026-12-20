@@ -86,7 +86,7 @@ The host checks both the running estimate and OpenRouter's reported spending. It
 
 A run stops when either figure reaches the budget. The estimate counts instructions, messages and returned text or structured answers at the listed rates. It cannot see hidden reasoning, internal retries, tool exchanges, schema overhead or cache discounts. If a usage check fails, the estimate remains in force and the report flags the gap. A missing initial or final reading leaves the real total unavailable. Requests between checks and delays in OpenRouter's usage updates can take spending past the budget. Use a provider-side limit for a hard cap.
 
-The host retries rate limits, server errors and network failures up to three times after the initial attempt. It waits one, two and four seconds, or longer if the provider asks. The running estimate counts each dispatched attempt, including the prompt and any text received before an interruption. The judge gets only the successful attempt's text. A retry can cost money even when the preceding attempt returned no usable answer.
+The host retries rate limits, server errors and network failures up to six times after the initial attempt. It waits one second and doubles the wait each time, about a minute in all, or longer if the provider asks. The running estimate counts each dispatched attempt, including the prompt and any text received before an interruption. The judge gets only the successful attempt's text. A retry can cost money even when the preceding attempt returned no usable answer.
 
 ## Reading the result
 

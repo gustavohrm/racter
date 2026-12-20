@@ -8,7 +8,7 @@ import {
   type TextEvent,
 } from "@racter/app/ai/types";
 
-const RETRIES = 3;
+const RETRIES = 6;
 const INITIAL_DELAY_MS = 1000;
 const MAX_MESSAGE = 100_000;
 export type Wait = (ms: number, signal?: AbortSignal) => Promise<void>;
