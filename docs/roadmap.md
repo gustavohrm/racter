@@ -53,6 +53,7 @@ Ideas worth keeping, with no promise attached:
 - **Character library:** ready-made characters, universes, and scenarios, and sharing them as files.
 - **Getting past provider refusals:** presets or prompts that make a model refuse less. Racter ships none in the MVP and makes no promise either way; worth a look once the core works.
 - **Picking a model that allows the story:** the model picker marks the models OpenRouter runs behind a content filter of its own, and a reply the model refused offers another model to try. Both leave the rules to the provider, as [Content](specs/content.md#your-provider-your-rules) records; they only make the rules visible before a story runs into them.
+- **Reply style per story:** a setting for how long replies run and how much humour they carry, changed whenever the player's mood does. The evaluation measures the simulation, not one reader's taste, so style is the player's to set rather than something tuned into the pipeline.
 - **Branching** a story from any message.
 - **A site** for Racter, separate from the app.
 - **Offline use** through a service worker, for the parts that do not need a model, which is most of reading.
