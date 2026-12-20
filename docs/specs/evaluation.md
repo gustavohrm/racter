@@ -116,7 +116,11 @@ To calibrate, the maintainer judges about 30 pairs blind, and the judge must agr
 
 Each run writes a short Markdown report to `apps/eval/reports/`, which is committed: the date, the versions compared and any overrides, the panel, the baseline's note budget for each model on it, the judge, the seed, the embedding model, a hash of the code the run imports and of each transcript, the results above, and what the run cost. A question settled by a run, in Simulation or elsewhere, cites its report.
 
-Raw replies, judge answers, and the memory cache stay in a git-ignored folder: they are megabytes of generated prose that nobody reviews, and the report holds what a decision needs.
+Beside the estimate, the report totals [OpenRouter usage](https://openrouter.ai/docs/guides/guides/usage-accounting) by model, version and step. It counts every request, including retries, and shows how many were Appraise requests carrying tool results. It gives input and output tokens, the number and share of input tokens read from cache, cache writes when reported, reasoning tokens within output, and the sum of reported costs. This makes extra tool requests, hidden reasoning and cache savings visible when the estimate misses. The key-wide spending checks still govern the budget.
+
+Memory work counts once, under the version that built it. Judge requests count under the judge model and the opponent compared with full. A stopped or resumed run keeps earlier measurements and identifies missing usage rather than treating it as free. Each run keeps one local record per request with only these labels, the tool-round flag and numeric usage, never headers, credentials or message text.
+
+Raw replies, request records, judge answers, and the memory cache stay in a git-ignored folder: they are megabytes of generated prose that nobody reviews, and the report holds what a decision needs.
 
 ## Tests
 
