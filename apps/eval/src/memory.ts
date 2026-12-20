@@ -62,7 +62,7 @@ export async function appSourceHash(dir = APP_SOURCE, entry = ENTRY): Promise<st
 }
 
 interface Identity {
-  transcript: string;
+  memoryHash: string;
   values: SimulationValues;
   boundedEmotions: boolean;
   model: string;

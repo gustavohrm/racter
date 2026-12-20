@@ -6,7 +6,7 @@ import { createFakeEmbedder } from "@racter/app/memory/fake";
 import { expect, it } from "vitest";
 
 import { loadTranscript } from "./data.ts";
-import { models, temporary, reflection } from "./fixtures.ts";
+import { files, models, temporary, reflection } from "./fixtures.ts";
 import { buildMemory, cacheFile, memoryInputs, probeReply, readCache, appSourceHash, cleanCache } from "./memory.ts";
 
 async function importGraph() {
@@ -37,7 +37,7 @@ async function importGraph() {
     const source = await appSourceHash(dir, entry);
     return cacheFile(root, {
       source,
-      transcript: "abc",
+      memoryHash: "abc",
       ...memoryInputs({}),
       model: "a/cheap",
       embedder: "mini",
@@ -84,7 +84,7 @@ it("cleans only generated memory files including caches no longer in any run", a
 
 it("changes cache identity for every input to memory", async () => {
   const key = {
-    transcript: "abc",
+    memoryHash: "abc",
     values: {
       recentMessagesContextShare: 0.25,
       charactersPerToken: 4,
@@ -106,7 +106,7 @@ it("changes cache identity for every input to memory", async () => {
   };
   const variants = [
     key,
-    { ...key, transcript: "def" },
+    { ...key, memoryHash: "def" },
     { ...key, values: { ...key.values, minRecentMessages: 7 } },
     { ...key, boundedEmotions: false },
     { ...key, model: "b/mid" },
@@ -114,6 +114,38 @@ it("changes cache identity for every input to memory", async () => {
     { ...key, embedder: "other" },
   ];
   expect(new Set(variants.map((item) => cacheFile("root", item))).size).toBe(7);
+});
+it("keeps the memory cache identity when probes or manifest text changes", async () => {
+  const root = await temporary();
+  const before = await loadTranscript(root, "harbour");
+  const file = cacheFile(root, {
+    memoryHash: before.memoryHash,
+    ...memoryInputs({}),
+    model: "a/cheap",
+    source: "code",
+    embedder: "mini",
+  });
+  await writeFile(
+    join(root, "transcripts", "harbour", "probes.json"),
+    JSON.stringify([{ ...files["probes.json"][1], checks: "Changed check." }]),
+  );
+  await writeFile(
+    join(root, "transcripts", "harbour", "manifest.json"),
+    JSON.stringify({
+      ...files["manifest.json"],
+      items: [{ ...files["manifest.json"].items[0], text: "Changed event." }],
+    }),
+  );
+  const after = await loadTranscript(root, "harbour");
+  expect(
+    cacheFile(root, {
+      memoryHash: after.memoryHash,
+      ...memoryInputs({}),
+      model: "a/cheap",
+      source: "code",
+      embedder: "mini",
+    }),
+  ).toBe(file);
 });
 
 it("does not reflect after a probe reply is done", async () => {
@@ -131,7 +163,7 @@ it("does not reflect after a probe reply is done", async () => {
     provider,
   };
   const file = cacheFile(root, {
-    transcript: transcript.hash,
+    memoryHash: transcript.memoryHash,
     values: {
       recentMessagesContextShare: 0.25,
       charactersPerToken: 4,
@@ -190,7 +222,7 @@ it("restores the early snapshot from disk without future facts, messages or anot
     },
   };
   const file = cacheFile(root, {
-    transcript: transcript.hash,
+    memoryHash: transcript.memoryHash,
     ...memoryInputs(session.options),
     model: session.model.id,
     source: "code",
