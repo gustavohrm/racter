@@ -57,7 +57,7 @@ export function parsePlan(input: unknown) {
 }
 
 export type Version = keyof typeof PIPELINE_VERSIONS;
-const VersionName = oneOf(Object.keys(PIPELINE_VERSIONS) as Version[]);
+export const VersionName = oneOf(Object.keys(PIPELINE_VERSIONS) as Version[]);
 const Count = optional(number({ int: true, min: 1, max: Number.MAX_SAFE_INTEGER }));
 const Values = object({
   recentMessagesContextShare: optional(number({ min: Number.EPSILON, max: 1 })),
@@ -80,6 +80,12 @@ const Config = object({
   seed: optional(Seed),
 });
 export type RunConfig = Infer<typeof Config>;
+export async function loadConfig(configFile: string, budget?: number) {
+  const raw = await readJson(configFile);
+  const config = parseConfig(budget !== undefined && raw && typeof raw === "object" ? { ...raw, budget } : raw);
+  return { config, configFile, configHash: hash(raw) };
+}
+
 export function parseConfig(input: unknown): RunConfig {
   const config = checked(Config, input, "run config");
   for (const list of [config.panel, config.versions, config.transcripts]) {

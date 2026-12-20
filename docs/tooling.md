@@ -85,12 +85,13 @@ The embedding model's files are downloaded by `node scripts/models.ts` into `.ca
 
 `pnpm eval` has four commands, and [Evaluation](specs/evaluation.md) says what each decides:
 
-| Command                                                                | Does                                                                               |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `pnpm eval run --config <file> [--budget <usd>]`                       | Estimates, asks to confirm (`--yes` skips it), plays, judges, and writes a report. |
-| `pnpm eval calibrate --judge <model> (--pairs <file> \| --run <slug>)` | Records the maintainer's blind choices against the judge's, for a judge model.     |
-| `pnpm eval draft --plan <file> --model <model>`                        | Drafts a transcript from a plan, for the maintainer to read and approve.           |
-| `pnpm eval clean`                                                      | Removes every cached memory snapshot.                                              |
+| Command                                                                | Does                                                                           |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm eval run --config <file> [--budget <usd>] [--yes]`               | Saves replies, judges if calibrated, and writes a report.                      |
+| `pnpm eval run --resume <slug> [--budget <usd>] [--yes]`               | Estimates remaining judge calls, asks to confirm and updates the same report.  |
+| `pnpm eval calibrate --judge <model> (--pairs <file> \| --run <slug>)` | Records the maintainer's blind choices against the judge's, for a judge model. |
+| `pnpm eval draft --plan <file> --model <model>`                        | Drafts a transcript from a plan, for the maintainer to read and approve.       |
+| `pnpm eval clean`                                                      | Removes every cached memory snapshot.                                          |
 
 The paid commands read the key from `OPENROUTER_API_KEY`, never from a file or an argument. Nothing in `pnpm verify` or CI runs them; the evaluation's own tests use the scripted provider. Its output goes to `apps/eval/.out/`, which git ignores, except the reports in `apps/eval/reports/`, which are committed.
 

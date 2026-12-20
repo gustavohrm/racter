@@ -1,5 +1,4 @@
 import type { Probe, RunConfig, Transcript, Version } from "./data.ts";
-import type { Spending } from "./spend.ts";
 import { accuracy, score } from "./stats.ts";
 
 interface Observation {
@@ -19,7 +18,9 @@ export interface Comparison extends Observation {
   opponent: Version;
   point: number;
 }
-export interface PhaseCost extends Spending {
+export interface PhaseCost {
+  actual?: number;
+  fallback: boolean;
   spent: number;
 }
 interface Report {
@@ -92,12 +93,8 @@ export function renderReport(input: Report): string {
     ...transcripts.map((t) => "- " + t.name + " SHA-256: " + t.hash),
     ...(replyCost && judgeCost && estimate !== undefined
       ? [
-          `- Estimated spending: ${breakdown(replyCost.spent, judgeCost.spent)}. Initial preflight USD ${estimate.toFixed(6)}, budget ${config.budget}.`,
-          "- Real spending" +
-            (replyCost.actual === undefined || judgeCost.actual === undefined ? " unavailable" : "") +
-            ": " +
-            breakdown(replyCost.actual, judgeCost.actual) +
-            " across this key.",
+          `- Estimated spending${breakdown(replyCost.spent, judgeCost.spent)}. Initial preflight USD ${estimate.toFixed(6)}, budget ${config.budget}.`,
+          `- Real spending${breakdown(replyCost.actual, judgeCost.actual)} across this key.`,
         ]
       : ["- No paid requests."]),
     ...(replyCost?.fallback || judgeCost?.fallback
@@ -185,5 +182,6 @@ export function renderReport(input: Report): string {
 function breakdown(replies: number | undefined, judging: number | undefined) {
   const total = replies === undefined || judging === undefined ? undefined : replies + judging;
   const usd = (amount: number | undefined) => amount?.toFixed(6) ?? "unavailable";
-  return `USD ${usd(total)} (replies ${usd(replies)}, judging ${usd(judging)})`;
+  const summary = total === undefined ? " unavailable" : ": USD " + usd(total);
+  return `${summary} (replies ${usd(replies)}, judging ${usd(judging)})`;
 }

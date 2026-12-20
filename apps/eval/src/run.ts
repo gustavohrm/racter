@@ -1,19 +1,20 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { ProviderError, type ModelInfo, type TextProvider } from "@racter/app/ai/types";
 import type { Embedder } from "@racter/app/memory/types";
 import { PIPELINE_VERSIONS, STARTING_VALUES, type StoryEngineOptions } from "@racter/app/simulation";
 import { recentMessageBudget } from "@racter/app/simulation/window";
 
-import { estimateJudgments, estimatePlay, meter, price } from "./cost.ts";
-import type { RunConfig, Transcript, Version } from "./data.ts";
-import { EvalError, save } from "./files.ts";
-import { contextFor, judge, orderPair, calibrated, type RunPair } from "./judge.ts";
+import { estimateJudgments, estimatePlay, estimateSavedPair, meter, price } from "./cost.ts";
+import { RunName, type RunConfig, type Transcript, type Version } from "./data.ts";
+import { checked, EvalError, hash, save } from "./files.ts";
+import { contextFor, judge, orderPair, calibrated, requireCalibration, type RunPair } from "./judge.ts";
 import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison, type PhaseCost } from "./report.ts";
 import { withRetries, type Wait } from "./retry.ts";
 import type { SpendTracker } from "./spend.ts";
+import { readRun, type SavedRun } from "./state.ts";
 import { exactWin, matches, score } from "./stats.ts";
 
 interface Services {
@@ -27,6 +28,8 @@ interface Services {
 }
 
 interface RunOptions extends Services {
+  configFile: string;
+  configHash: string;
   config: RunConfig;
   transcripts: Transcript[];
   now: () => Date;
@@ -120,7 +123,7 @@ function evidence(seed: number) {
   const exact: Comparison[] = [];
   const pairs: RunPair[] = [];
   const targets: Omit<Comparison, "point">[] = [];
-  const judgments: { swapped: boolean; answer: Awaited<ReturnType<typeof judge>> }[] = [];
+  const judgments: { index: number; spent: number; swapped: boolean; answer: Awaited<ReturnType<typeof judge>> }[] = [];
   const completed: string[] = [];
   function compare(transcript: Transcript, full: Reply, other: Reply) {
     const { index, model, story, kind } = full;
@@ -202,7 +205,10 @@ function results(data: Evidence, complete: boolean) {
   return { comparisons: ablations ? comparisons : baseline, ablations };
 }
 
-async function judgeRemaining(data: Evidence, context: { provider: TextProvider; model: ModelInfo; raw: string }) {
+async function judgeRemaining(
+  data: Evidence,
+  context: { provider: TextProvider; model: ModelInfo; raw: string; spent: () => number },
+) {
   // Baseline pairs come first. Decide whether to pay for ablations only once all baseline scores are in.
   let startedAblations = false;
   for (let index = data.judgments.length; index < data.pairs.length; index++) {
@@ -215,7 +221,7 @@ async function judgeRemaining(data: Evidence, context: { provider: TextProvider;
     // Persist each verdict before paying for the next one.
     /* oxlint-disable no-await-in-loop */
     const answer = await judge(context, data.pairs[index]!.pair);
-    data.judgments.push({ swapped: orderPair(data.seed, index), answer });
+    data.judgments.push({ index, spent: context.spent(), swapped: orderPair(data.seed, index), answer });
     await save(join(context.raw, "judgments.json"), data.judgments);
     /* oxlint-enable no-await-in-loop */
   }
@@ -295,59 +301,192 @@ export async function run(options: RunOptions) {
       }
     },
   });
-  const replyCost = play.cost;
-  let judgeCost = zeroCost();
-  const { stopped } = play;
-  let { failure } = play;
-  let stopReason = stopped ? "Budget reached." : undefined;
+  const state: SavedRun = {
+    configFile: relative(root, options.configFile),
+    configHash: hash([options.configHash, config, seed]),
+    budget: config.budget,
+    seed,
+    source,
+    embedder: metadata.embedder,
+    transcripts: transcripts.map((t) => t.hash),
+    repliesHash: hash(data.replies),
+    estimate,
+    noteBudgets,
+    replyCost: play.cost,
+    judgeCost: zeroCost(),
+    judging: false,
+  };
+  const session = { slug, raw, report, config, transcripts, state, data, print };
   try {
     await Promise.all([
       save(join(raw, "replies.json"), data.replies),
       save(join(raw, "pairs.json"), { seed, pairs: data.pairs }),
       save(join(raw, "judgments.json"), data.judgments),
     ]);
-    if (!stopped && !ready) {
-      stopReason = `Judge ${config.judge} needs calibration. Run \`pnpm eval calibrate --judge ${config.judge} --run ${slug}\`, then \`pnpm eval run --resume ${slug}\`.`;
-    } else if (!stopped && data.pairs.length) {
-      const budget = config.budget - (replyCost.actual ?? 0);
-      if (budget <= 0 || wallet.stopAtBudget()) {
-        stopReason = "Budget reached.";
-      } else {
-        const judging = await phase({
-          spend,
-          wallet,
-          budget,
-          work: () => judgeRemaining(data, { provider, model: judgeModel, raw }),
-        });
-        judgeCost = judging.cost;
-        failure = judging.failure;
-        if (judging.stopped) {
-          stopReason = "Budget reached.";
-        }
-      }
+    if (!play.stopped) {
+      await save(join(raw, "state.json"), state);
     }
   } catch (error) {
-    failure ??= { error, reason: "Could not save raw results." };
+    return finish(session, {
+      complete: false,
+      failure: play.failure ?? { error, reason: "Could not save raw results." },
+    });
   }
-  const scores = results(data, !stopped);
-  await save(join(raw, "comparisons.json"), scores.comparisons);
+  if (play.stopped) {
+    return finish(session, { complete: false, failure: play.failure, stopReason: "Budget reached." });
+  }
+  if (!ready) {
+    return finish(session, {
+      complete: true,
+      stopReason: `Judge ${config.judge} needs calibration. Run \`pnpm eval calibrate --judge ${config.judge} --run ${slug}\`, then \`pnpm eval run --resume ${slug}\`.`,
+    });
+  }
+  return judgeRun(session, {
+    provider,
+    model: judgeModel,
+    wallet,
+    spend,
+    budget: config.budget - (play.cost.actual ?? 0),
+  });
+}
+
+interface Evaluation {
+  slug: string;
+  raw: string;
+  report: string;
+  config: RunConfig;
+  transcripts: Transcript[];
+  state: SavedRun;
+  data: Evidence;
+  print: Services["print"];
+}
+
+function pendingPairs(data: Evidence) {
+  const pending = data.pairs.slice(data.judgments.length);
+  return data.targets[data.judgments.length]?.opponent === "baseline" || results(data, true).ablations ? pending : [];
+}
+
+async function judgeRun(
+  session: Evaluation,
+  options: ReturnType<typeof paid> & { model: ModelInfo; spend: SpendTracker; budget: number },
+) {
+  const { data, raw, state } = session;
+  const { provider, model, wallet, spend, budget } = options;
+  if (!pendingPairs(data).length) {
+    return finish(session, { complete: true });
+  }
+  if (budget <= 0 || wallet.stopAtBudget()) {
+    return finish(session, { complete: true, stopReason: "Budget reached." });
+  }
+  const before = wallet.spent();
+  const previous = state.judgeCost;
+  const spent = () => previous.spent + (wallet.spent() - before);
+  const file = join(raw, "state.json");
+  await save(file, { ...state, judging: true });
+  const judging = await phase({
+    spend,
+    wallet,
+    budget,
+    work: () => judgeRemaining(data, { provider, model, raw, spent }),
+  });
+  const { cost } = judging;
+  state.judgeCost = {
+    spent: previous.spent + cost.spent,
+    actual: previous.actual === undefined || cost.actual === undefined ? undefined : previous.actual + cost.actual,
+    fallback: previous.fallback || cost.fallback,
+  };
+  state.judging = false;
+  await save(file, state);
+  return finish(session, {
+    complete: true,
+    failure: judging.failure,
+    stopReason: judging.stopped ? "Budget reached." : undefined,
+  });
+}
+
+async function finish(
+  session: Evaluation,
+  outcome: { complete: boolean; stopReason?: string; failure?: { error: unknown; reason: string } },
+) {
+  const { slug, raw, report, config, transcripts, state, data, print } = session;
+  const scores = results(data, outcome.complete);
+  let failure = outcome.failure;
+  try {
+    await save(join(raw, "comparisons.json"), scores.comparisons);
+  } catch (error) {
+    failure ??= { error, reason: "Could not save comparisons." };
+  }
   await save(
     report,
     renderReport({
-      ...metadata,
+      ...state,
       ...scores,
-      noteBudgets,
-      estimate,
-      replyCost,
-      judgeCost,
-      stopReason: failure?.reason ?? stopReason,
+      date: slug.slice(0, 10),
+      config,
+      transcripts,
       replies: data.replies,
       completed: data.completed,
+      stopReason: failure?.reason ?? outcome.stopReason,
     }),
   );
   print("Report saved in reports/" + slug + ".md");
   if (failure) {
     throw failure.error;
   }
+  return { report, estimate: state.estimate };
+}
+
+function restoreEvidence(saved: Awaited<ReturnType<typeof readRun>>) {
+  const { state, transcripts, replies, pairs, judgments } = saved;
+  const data = evidence(state.seed);
+  const full = new Map<string, Reply>();
+  const completed = new Set<string>();
+  for (const reply of replies) {
+    const { story, model, index, version } = reply;
+    const key = story + "/" + model + "/" + index;
+    completed.add(story + "/" + model + "/" + version);
+    if (version === "full") {
+      full.set(key, reply);
+    } else {
+      const first = full.get(key);
+      const transcript = transcripts.find((t) => t.name === story);
+      if (!first || !transcript?.probes[index]) {
+        throw new EvalError("Invalid saved reply order.");
+      }
+      data.compare(transcript, first, reply);
+    }
+  }
+  if (hash(data.pairs) !== hash(pairs)) {
+    throw new EvalError("Invalid saved pairs. The replies or their order changed.");
+  }
+  return { ...data, judgments, replies, completed: [...completed] };
+}
+
+/** Resume only the judge phase. A new approval and budget cover this invocation's outstanding pairs. */
+export async function resume(options: Services & { slug: string; budget?: number }) {
+  const { root, print, spend } = options;
+  const slug = checked(RunName, options.slug, "run name");
+  const raw = join(root, ".out", slug);
+  const report = join(root, "reports", slug + ".md");
+  const saved = await readRun({ root, raw, embedder: options.embedder.model });
+  const { config, transcripts, state } = saved;
+  if (state.source !== (await appSourceHash())) {
+    throw new EvalError("The app source hash changed.");
+  }
+  const data = restoreEvidence(saved);
+  await requireCalibration(root, config.judge);
+  const budget = options.budget ?? config.budget;
+  const { provider, wallet } = paid(options, budget);
+  const model = findModel(await provider.listModels(), config.judge);
+  const pairs = pendingPairs(data);
+  const estimate = pairs.reduce((sum, entry) => sum + estimateSavedPair(model, entry.pair), 0);
+  print(`Estimated cost USD ${estimate.toFixed(6)} for ${pairs.length} remaining judgments. Budget USD ${budget}.`);
+  if (!(await options.confirm())) {
+    return undefined;
+  }
+  await judgeRun(
+    { slug, raw, report, config, transcripts, state, data, print },
+    { provider, wallet, model, spend, budget },
+  );
   return { report, estimate };
 }
