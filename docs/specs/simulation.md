@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, the structured answers the steps ask for, what the user sees of them, how their cost is kept down, and the values they start from.
 ---
 
@@ -24,7 +24,7 @@ Each reply runs these steps, in order:
 2. **Appraise.** A private step, in character: given the personality, the scene, the current emotional state, open intentions, and what was recalled, what the character notices, how they feel about it and why, what they want, and what they do. Its output is the character's inner state for this reply and a proposed change to their emotions, with its cause.
 3. **Check.** A critic reads the appraisal against the personality, the scene, the facts in memory, and the emotional state, before a word of the reply is written. A contradiction, such as a change of mood the story gives no cause for, a decision the character's limits rule out, or a fact the character has wrong, sends the appraisal back once with the critic's note.
 4. **Speak.** The model writes the reply from the appraisal: it puts a decision already made into the character's voice. The personality's voice and limits are repeated right before the reply. This is the step that streams to the user.
-5. **Reflect.** In the background, after the reply: new episodes and facts, the emotional state, and, every so often, new or revised beliefs, as [Memory](#memory) describes.
+5. **Reflect.** In the background, after the reply: the scene, what of the exchange will last as episodes, facts, and intentions, the emotional state, and, every so often, new or revised beliefs, as [Memory](#memory) describes.
 
 Every step uses the story's model. A failed step before Speak fails the reply, which keeps the user's message and offers to try again, as [Providers](providers.md#replies) describes. A failed Reflect leaves the reply as it is, and the details panel says memory is behind.
 
@@ -43,14 +43,18 @@ Rejected: **one request per reply, with the notes in the prompt**, which is what
 A story's memory has layers, like a person's. The recent messages and what Recall brings up for a reply are its working memory, what the character holds in mind while answering; the rest is long-term memory, split the way people's is: what happened, what is true, what they concluded, and what they mean to do.
 
 - **Recent messages:** the last stretch of the conversation, sent as it is.
-- **Scene:** where they are, who is present, the time and how much has passed, and the physical situation, such as an injury, the weather, or a locked door. Models lose these inside prose, which is how a character sits down twice or someone who left the room speaks, so the scene is kept apart and sent with every step.
+- **Scene:** where they are, who is present, the time and how much has passed, and the physical situation, such as an injury, the weather, a locked door, or who is holding the lantern. Models lose these inside prose, which is how a character sits down twice or someone who left the room speaks, so the scene is kept apart and sent with every step. It is one entry, replaced by each reflection rather than added to, so it is where the state of the moment goes.
 - **Summary:** the story so far, in a paragraph or a few, covering what has left the recent messages.
-- **Episodes:** what happened, one entry each, such as "Mara burned her brother's letter after you read it aloud", with the messages it came from, when in the story it happened, how important it was to the character, and how strongly it affected them.
-- **Facts:** what is true, about the user's character, the world, and other people, such as "Mara's sister is called Ana" or "you are afraid of deep water". A fact that changes gets a new value, never a second fact beside the old one.
+- **Episodes:** what happened that the character would still remember days later, one entry per event, such as "Mara burned her brother's letter after you read it aloud", with the messages it came from, when in the story it happened, how important it was to the character, and how strongly it affected them. Passing an object or crossing a room is not an episode.
+- **Facts:** what stays true, about the user's character, the world, and other people, such as "Mara's sister is called Ana", "the cat is called Tuppence", or "you are afraid of deep water". A state that lasts only for the moment, such as "Pip is holding the lantern", is the scene's, not a fact. A fact that changes gets a new value, never a second fact beside the old one.
 - **Beliefs:** what the character has concluded, especially about the user's character, such as "they keep their promises, even when it costs them". Beliefs are formed from episodes over time, cite the episodes behind them, and are revised when new episodes contradict them. They are the opinions about you that change with what you do.
-- **Intentions:** plans, promises, and goals, the character's own and those made to them, such as "confront my brother at the harbour" or "you promised not to tell the crew", each open, kept, or broken. They are what makes a character follow through and want something beyond the next message, and a promise broken is an episode that beliefs are formed from.
+- **Intentions:** real plans, promises, and goals, the character's own and those made to them, such as "confront my brother at the harbour" or "you promised not to tell the crew", each open, kept, or broken. What someone is about to do in the next line is not an intention. They are what makes a character follow through and want something beyond the next message, and a promise broken is an episode that beliefs are formed from.
 
 Reflect writes the scene, episodes, facts, and intentions after every reply, and the emotional state last. It writes and revises beliefs every few replies, from the episodes since the last time. It rewrites the summary only when messages are about to leave the recent messages, and then retires a large block at once, so the start of the prompt changes rarely, which [Cost](#cost) depends on. The recent messages are the latest ones that fit a budget, and the summary is rewritten when the messages it does not cover fill most of that budget, retiring the oldest of them until about half remains, as the [fixed values](#fixed-values) set. The window keeps a minimum of latest messages even when they exceed the budget, so it can still show some the summary already covers.
+
+Reflect records only what lasts and is not already in memory, because every entry it adds is one more that Recall ranks against the rest: a memory that grows by twenty entries a reply buries the one fact a later reply needs, such as the name of an old teacher, under near-identical episodes and passing states, and the reply invents what it could not find. Each exchange is reflected once, so a reflection records what happened in the latest exchange and never retells an earlier event. It is shown the facts and open intentions it may revise, those the exchange mentions and those changed most recently, and does not record again what they already say. It is not shown the episodes: the latest exchange is the only one whose episodes are not yet written.
+
+One reflection adds at most a few new episodes, facts, and intentions, as the [starting values](#starting-values) set. The instruction states the limits, and when a model returns more, Racter keeps the first of each kind up to its limit and drops the rest. A revision, a new value for a known fact or a new status for a known intention, does not count: it adds no entry, and dropping it would leave memory saying what the story has since changed. Rejected: **the limits in the schema alone**, which not every provider enforces, so they hold only for some models. Rejected: **refusing an answer over the limits and asking again**, which costs the player a request for an answer whose first entries are usable.
 
 Memory is never overwritten. A change to any entry, such as a fact's new value, a belief revised, an intention kept, the scene, the emotional state, or the summary, is stored as a new version of it, and every version records the message it was written after; a step reads each entry's latest version. When a message is edited or deleted, or the latest reply regenerated, as [Stories](stories.md#playing) describes, any reflection running for the story is cancelled, every version written from that message on is discarded, which returns each entry to what it was at that point, and Reflect runs again over each reply that follows, in order. A reflection writes nothing unless the messages it read are still the story's as they were when it started, so one that finishes after an edit cannot bring back memory of a message the user took back. The character then remembers the story as it now reads, never a version the user took back. A correction the user made by hand is a version like any other, so one made after that point is discarded with the rest, except that the user's correction keeps precedence over what Reflect writes: where Reflect runs again over a reply after a correction, it writes nothing for an entry the user corrected at or after that reply, and writes a corrected emotional state again after its own. A correction made before the first message is allowed, and is kept apart from every message, so no change to a message discards it.
 
@@ -119,7 +123,7 @@ The evaluation calls real models, costs money, and needs a key, so it runs by ha
 Settled by the evaluation, and recorded here when they are. Until then, the [starting values](#starting-values) below hold:
 
 - How many recent messages to send, and whether that is fixed or computed from the model's context window.
-- How often beliefs are revised, and how many recalled memories reach Appraise.
+- How often beliefs are revised, how many recalled memories reach Appraise, and how much one reflection may add.
 - Which relationship levels a character has, and their scales.
 - Whether Check earns its latency on every reply, and whether a check of the finished reply catches enough more to be worth revising text the user is reading.
 - Whether a cheaper model can take Recall or Reflect without lowering the scores.
@@ -134,6 +138,7 @@ Until a run settles a question above, the simulation plays on these values, chos
 - **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament.
 - **Beliefs** are written and revised every 5 replies.
 - **Recall** writes at most 4 queries, and the 6 best matches reach Appraise.
+- **Reflect** adds at most 3 episodes, 3 facts, and 2 intentions per reply, not counting revisions of known facts and intentions.
 - **Check** runs on every reply, and sends an appraisal back at most once.
 
 ### Fixed values
