@@ -74,7 +74,7 @@ Include `baseline` and `full`. Optional versions are `without-recall`, `without-
 
 Choose three distinct panel models across price tiers and a judge from a different vendor prefix (before the slash) than all three. A missing price blocks the run. The optional unsigned 32-bit `seed` fixes A/B presentation order. The report records the generated seed if omitted. Provider replies can still vary.
 
-The budget is a positive USD amount. `--budget` overrides the file. A new run shares one budget across replies and judging. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and, when calibrated, judge calls. The baseline's notes count as everything the reflections before each probe may have written, up to the notes' budget. The estimate includes all requested ablations. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
+The budget is a positive USD amount. `--budget` overrides the file. A new run shares one budget across replies and judging. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, and, when calibrated, judge calls. A probe reply is not reflected on. The baseline's notes count as everything the reflections before each probe may have written, up to the notes' budget. The estimate includes all requested ablations. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
 
 ### Resume judging
 
@@ -90,7 +90,7 @@ The host retries rate limits, server errors and network failures up to three tim
 
 ## Reading the result
 
-The engine reflects on every reply in order. Its append-only versions share one disk cache per transcript hash, version and options, panel model ID, embedding model and app source hash. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots.
+The engine reflects on every transcript reply in order. Its append-only versions share one disk cache per transcript hash, panel model ID, embedding model, effective Reflect values, effective bounded-emotions setting and app source hash. Versions with the same Reflect inputs share a memory build, so full and baseline answer from the same snapshot. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots. A probe reply is saved without reflecting on it.
 
 Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
 
