@@ -1,5 +1,6 @@
 import type { Probe, RunConfig, Transcript, Version } from "./data.ts";
 import { accuracy, score } from "./stats.ts";
+import type { RequestUsage } from "./usage.ts";
 
 interface Observation {
   story: string;
@@ -24,6 +25,7 @@ export interface PhaseCost {
   spent: number;
 }
 interface Report {
+  usage?: RequestUsage[];
   date: string;
   config: RunConfig;
   seed: number;
@@ -46,6 +48,67 @@ function percent(value: number): string {
 }
 function interval(result: ReturnType<typeof score>): string {
   return percent(result.rate) + " [" + percent(result.low) + ", " + percent(result.high) + "]";
+}
+function usageLines(records: RequestUsage[]) {
+  if (!records.length) {
+    return [];
+  }
+  const lines: string[] = [];
+  const missing = records.filter((record) => record.cost === undefined).length;
+  const sum = (rows: RequestUsage[], key: "input" | "cached" | "output" | "written" | "reasoning" | "cost") =>
+    rows.reduce((total, row) => total + (row[key] ?? 0), 0);
+  const cost = missing === records.length ? "unavailable" : "USD " + sum(records, "cost").toFixed(6);
+  lines.push(
+    "## Request usage",
+    "",
+    `Reported cost ${cost} across ${records.length} requests. ${missing} without reported cost.`,
+    ...(records.every((row) => row.step === "judge") ? ["Earlier reply usage is unavailable."] : []),
+    "",
+    "Totals include reported values only. A dash means unavailable. Memory counts under the version that built it, judging under the opponent of full.",
+    "",
+  );
+  for (const [label, group] of Map.groupBy(records, (row) => row.model + " / " + row.version)) {
+    lines.push(
+      "### " + label,
+      "",
+      "| Step | Requests | Tool rounds | Input | Cached | Cache share | Written | Output | Reasoning | USD |",
+      "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    );
+    const steps = Map.groupBy(group, (row): string => row.step);
+    steps.set("Total", group);
+    for (const [step, rows] of steps) {
+      function total(key: Parameters<typeof sum>[1]) {
+        if (!rows.some((row) => row[key] !== undefined)) {
+          return "-";
+        }
+        const value = sum(rows, key);
+        return key === "cost" ? value.toFixed(6) : value;
+      }
+      const input = sum(rows, "input");
+      const share =
+        input && rows.every((row) => row.input !== undefined && row.cached !== undefined)
+          ? percent(sum(rows, "cached") / input)
+          : "-";
+      lines.push(
+        "| " +
+          [
+            step,
+            rows.length,
+            rows.filter((row) => row.toolRound).length,
+            total("input"),
+            total("cached"),
+            share,
+            total("written"),
+            total("output"),
+            total("reasoning"),
+            total("cost"),
+          ].join(" | ") +
+          " |",
+      );
+    }
+    lines.push("");
+  }
+  return lines;
 }
 export function renderReport(input: Report): string {
   const {
@@ -103,6 +166,7 @@ export function renderReport(input: Report): string {
     "- Completed: " + replies.length + " probe replies, " + comparisons.length + " comparisons.",
     "- Memory ready: " + (completed.join(", ") || "none") + ".",
     "",
+    ...usageLines(input.usage ?? []),
     "## Paired wins",
     "",
     "Ties count half. A difference counts only if the 95% Wilson interval excludes 50%.",

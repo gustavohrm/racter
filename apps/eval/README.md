@@ -90,6 +90,10 @@ The host retries rate limits, server errors and network failures up to six times
 
 ## Reading the result
 
+Compare the estimate and key-wide spending with **Request usage**. Each model and version has a table of [OpenRouter's reported usage](https://openrouter.ai/docs/guides/guides/usage-accounting) by step. Tool rounds are Appraise requests carrying tool results and count toward requests. Cached reads are part of input and reasoning is part of output. Cache share divides total cached reads by total input. A dash means the provider did not supply enough data. Missing costs are counted separately.
+
+Memory counts once under the version that built it. Judge calls appear under the judge model and the version compared with full. The local `.out/<slug>/usage.json` keeps one record per attempt in dispatch order, including failed attempts, without headers or message text. Resume keeps earlier records when available. Runs made before usage tracking cannot recover earlier charges by step.
+
 The engine reflects on every transcript reply in order. Its append-only versions share one disk cache per transcript hash, panel model ID, embedding model, effective Reflect values, effective bounded-emotions setting and app source hash. Versions with the same Reflect inputs share a memory build, so full and baseline answer from the same snapshot. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots. A probe reply is saved without reflecting on it.
 
 Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
