@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { createScriptedProvider } from "@racter/app/ai/scripted";
 import { ProviderError, type ObjectRequest, type TextProvider } from "@racter/app/ai/types";
@@ -8,8 +8,9 @@ import { createFakeEmbedder } from "@racter/app/memory/fake";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { parseConfig, loadTranscript } from "./data.ts";
-import { config, models, pair, temporary, reflection } from "./fixtures.ts";
-import { calibrate } from "./judge.ts";
+import { readJson, save } from "./files.ts";
+import { config, files, models, pair, temporary, reflection } from "./fixtures.ts";
+import { calibrate, sampleRun } from "./judge.ts";
 import { run } from "./run.ts";
 import { trackSpend } from "./spend.ts";
 
@@ -30,8 +31,7 @@ const steps = [
   reflection,
 ];
 
-async function setup(cached = false) {
-  const root = await temporary();
+async function pass(root: string) {
   await calibrate({
     root,
     provider: createScriptedProvider({ objects: Array(30).fill(verdict) }),
@@ -39,10 +39,21 @@ async function setup(cached = false) {
     pairs: Array(30).fill(pair),
     ask: async () => "A",
   });
+}
+async function setup(calibrated = true, voices = 1) {
+  const root = await temporary({
+    "probes.json": [files["probes.json"][0], ...Array(voices).fill(files["probes.json"][1])],
+  });
+  const configFile = join(root, "run.json");
+  await save(configFile, config);
+  if (calibrated) {
+    await pass(root);
+  }
   const logs: string[] = [];
-  const provider = scripted(cached);
+  const provider = scripted(false, voices);
   return {
     root,
+    configFile,
     provider,
     config: parseConfig(config),
     spend: trackSpend(randomUUID(), async () => Response.json({ data: { usage: 0 } })),
@@ -54,13 +65,31 @@ async function setup(cached = false) {
     now: () => new Date("2026-12-19T00:00:00Z"),
   };
 }
-function scripted(cached = false) {
+function scripted(cached = false, voices = 1, ablation = false) {
   const history = cached ? [] : [reflection, reflection, reflection, reflection];
+  const probes = Array.from({ length: voices + 1 }, () => [...steps, reflection]).flat();
+  const extra = ablation
+    ? Array.from({ length: 3 }, () => [
+        reflection,
+        reflection,
+        steps[0],
+        steps[1],
+        reflection,
+        steps[0],
+        steps[1],
+        reflection,
+      ]).flat()
+    : [];
   return createScriptedProvider({
     models,
-    objects: Array.from({ length: 3 }, () => [...history, ...steps, reflection, ...steps, reflection, verdict]).flat(),
-    streams: Array.from({ length: 3 }, () => ["Kestrel", "Unknown", "Row", "Wait"])
+    objects: [
+      ...Array.from({ length: 3 }, () => [...history, ...probes]).flat(),
+      ...extra,
+      ...Array(3 * voices).fill(verdict),
+    ],
+    streams: Array.from({ length: 3 }, () => ["Kestrel", "Unknown", ...Array(voices).fill(["Row", "Wait"]).flat()])
       .flat()
+      .concat(ablation ? Array(6).fill("Wait") : [])
       .map((text) => ({ chunks: [text] })),
   });
 }
@@ -283,14 +312,73 @@ it("writes a partial report with the last completed comparison and a safe reason
   const report = await readFile(join(dir, (await readdir(dir))[0]!), "utf8");
   expect(report).toContain("Partial results");
   expect(report).toContain("auth");
-  expect(report).toContain("4 probe replies, 1 comparison");
+  expect(report).toContain("12 probe replies, 3 comparisons");
   expect(report).toContain("harbour");
   expect([report, ...options.logs].some((line) => line.includes(marker))).toBe(false);
 });
-it("refuses to run before calibration without requesting models", async () => {
+it("saves replies and exact results before calibration and gives both next commands without judging", async () => {
+  const options = await setup(false);
+  const result = await run(options);
+  const slug = basename(result!.report, ".md");
+  const dir = join(options.root, ".out", slug);
+  const report = await readFile(result!.report, "utf8");
+  expect(report).toContain("Partial results");
+  expect(report).toContain("pnpm eval calibrate --judge d/judge --run " + slug);
+  expect(report).toContain("pnpm eval run --resume " + slug);
+  expect(report).toContain("12 probe replies, 3 comparisons");
+  expect(report).toContain("| baseline | all | recall | 3 | 100.0%");
+  expect(await readJson(join(dir, "replies.json"))).toContainEqual(expect.objectContaining({ correct: true }));
+  expect(await readJson(join(dir, "judgments.json"))).toEqual([]);
+  expect(options.provider.log.filter((entry) => entry.request?.modelId === config.judge)).toHaveLength(0);
+});
+it("calibrates from the first run's own blind pairs and seed", async () => {
+  const options = await setup(false, 10);
+  const result = await run(options);
+  const slug = basename(result!.report, ".md");
+  const sample = sampleRun(await readJson(join(options.root, ".out", slug, "pairs.json")));
+  expect(sample.seed).toBe(config.seed);
+  expect(sample.pairs).toHaveLength(30);
+  const resultOfCalibration = await calibrate({
+    root: options.root,
+    model: models[3]!,
+    provider: createScriptedProvider({ objects: Array(30).fill(verdict) }),
+    ...sample,
+    ask: async ({ A, B }) => {
+      expect([A, B].sort()).toEqual(["Row", "Wait"]);
+      return "A";
+    },
+  });
+  expect(resultOfCalibration.passed).toBe(true);
+});
+it("charges the same command's reply and judge phases separately and saves each judgment before the next call", async () => {
   const options = await setup();
-  await expect(run({ ...options, root: await temporary() })).rejects.toThrow(/calibrat/);
-  expect(options.provider.log).toHaveLength(0);
+  const readings = [10, 12, 12, 15];
+  const spend = trackSpend(randomUUID(), async () => Response.json({ data: { usage: readings.shift() } }));
+  const checkpoints: unknown[] = [];
+  const provider: TextProvider = {
+    ...options.provider,
+    async generateObject<T>(request: ObjectRequest<T>) {
+      if (request.name === "judgment") {
+        const dir = join(options.root, ".out");
+        const slug = (await readdir(dir)).find((name) => name.startsWith("2026-"))!;
+        checkpoints.push(await readJson(join(dir, slug, "judgments.json")));
+      }
+      return options.provider.generateObject(request);
+    },
+  };
+  const result = await run({ ...options, provider, spend });
+  expect(checkpoints.map((saved) => Array.isArray(saved) && saved.length)).toEqual([0, 1, 2]);
+  expect(await readFile(result!.report, "utf8")).toMatch(
+    /Real spending: USD 5.000000.*replies 2.000000.*judging 3.000000/,
+  );
+});
+it("stops before judging when measured reply spending uses the shared budget", async () => {
+  const options = await setup();
+  const readings = [10, 30];
+  const spend = trackSpend(randomUUID(), async () => Response.json({ data: { usage: readings.shift() } }));
+  const result = await run({ ...options, spend });
+  expect(await readFile(result!.report, "utf8")).toMatch(/Budget reached.*Partial results/);
+  expect(await readJson(join(options.root, ".out", basename(result!.report, ".md"), "judgments.json"))).toEqual([]);
 });
 it("prints the estimate and makes no paid request if declined", async () => {
   const options = await setup();
@@ -309,13 +397,16 @@ it("refuses missing prices instead of treating them as free", async () => {
   expect(report).toMatch(/Preflight.*price.*Partial results/);
   expect(report).toContain("No paid requests");
 });
-it("does not play ablations if the full pipeline has not won", async () => {
+it("saves ablation replies but skips their judgments when full has not won", async () => {
   const options = await setup();
+  const provider = scripted(false, 1, true);
   const result = await run({
     ...options,
+    provider,
     config: parseConfig({ ...config, versions: [...config.versions, "without-check"] }),
   });
-  expect(options.provider.log.filter((x) => x.operation === "streamText")).toHaveLength(12);
+  expect(provider.log.filter((x) => x.operation === "streamText")).toHaveLength(18);
+  expect(await readJson(join(options.root, ".out", basename(result!.report, ".md"), "judgments.json"))).toHaveLength(3);
   expect(await readFile(result!.report, "utf8")).toContain("Ablations skipped");
 });
 it("tests ablations against the same full replies once full wins the panel", async () => {

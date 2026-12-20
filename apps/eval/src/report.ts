@@ -1,5 +1,5 @@
 import type { Probe, RunConfig, Transcript, Version } from "./data.ts";
-import { describeSpending, type Spending } from "./spend.ts";
+import type { Spending } from "./spend.ts";
 import { accuracy, score } from "./stats.ts";
 
 interface Observation {
@@ -19,6 +19,9 @@ export interface Comparison extends Observation {
   opponent: Version;
   point: number;
 }
+export interface PhaseCost extends Spending {
+  spent: number;
+}
 interface Report {
   date: string;
   config: RunConfig;
@@ -29,8 +32,8 @@ interface Report {
   // How many characters of memory the baseline's notes may hold, on each panel model.
   noteBudgets?: { model: string; characters: number }[];
   estimate?: number;
-  spent: number;
-  spending?: Spending;
+  replyCost?: PhaseCost;
+  judgeCost?: PhaseCost;
   replies: Reply[];
   comparisons: Comparison[];
   completed: string[];
@@ -51,8 +54,8 @@ export function renderReport(input: Report): string {
     source,
     transcripts,
     estimate,
-    spent,
-    spending,
+    replyCost,
+    judgeCost,
     replies,
     comparisons,
     completed,
@@ -87,13 +90,19 @@ export function renderReport(input: Report): string {
     "- Embedding model: " + input.embedder,
     "- App source SHA-256: " + source,
     ...transcripts.map((t) => "- " + t.name + " SHA-256: " + t.hash),
-    ...(spending && estimate !== undefined
+    ...(replyCost && judgeCost && estimate !== undefined
       ? [
-          `- Estimated spending: USD ${spent.toFixed(6)} (preflight ${estimate.toFixed(6)}, budget ${config.budget}).`,
-          "- " + describeSpending(spending),
+          `- Estimated spending: ${breakdown(replyCost.spent, judgeCost.spent)}. Initial preflight USD ${estimate.toFixed(6)}, budget ${config.budget}.`,
+          "- Real spending" +
+            (replyCost.actual === undefined || judgeCost.actual === undefined ? " unavailable" : "") +
+            ": " +
+            breakdown(replyCost.actual, judgeCost.actual) +
+            " across this key.",
         ]
       : ["- No paid requests."]),
-    ...(spending?.fallback ? ["- The budget relied on the estimate alone when key usage was unavailable."] : []),
+    ...(replyCost?.fallback || judgeCost?.fallback
+      ? ["- The budget relied on the estimate alone when key usage was unavailable."]
+      : []),
     "- Completed: " + replies.length + " probe replies, " + comparisons.length + " comparisons.",
     "- Memory ready: " + (completed.join(", ") || "none") + ".",
     "",
@@ -171,4 +180,10 @@ export function renderReport(input: Report): string {
     }
   }
   return lines.join("\n") + "\n";
+}
+
+function breakdown(replies: number | undefined, judging: number | undefined) {
+  const total = replies === undefined || judging === undefined ? undefined : replies + judging;
+  const usd = (amount: number | undefined) => amount?.toFixed(6) ?? "unavailable";
+  return `USD ${usd(total)} (replies ${usd(replies)}, judging ${usd(judging)})`;
 }

@@ -118,7 +118,7 @@ function calibrationFile(root: string, model: string) {
   return join(root, ".out", "calibration", hash(model) + ".json");
 }
 
-export async function requireCalibration(root: string, model: string, prompt = PROMPT_HASH): Promise<void> {
+export async function calibrated(root: string, model: string, prompt = PROMPT_HASH): Promise<boolean> {
   let data: unknown;
   try {
     data = await readJson(calibrationFile(root, model));
@@ -139,10 +139,16 @@ export async function requireCalibration(root: string, model: string, prompt = P
         record.answers.map((v) => v.choice),
       ).passed
     ) {
-      return;
+      return true;
     }
   }
-  throw new EvalError("Run calibrate for this judge and prompt before evaluating.");
+  return false;
+}
+
+export async function requireCalibration(root: string, model: string, prompt = PROMPT_HASH): Promise<void> {
+  if (!(await calibrated(root, model, prompt))) {
+    throw new EvalError("Run calibrate for this judge and prompt before judging.");
+  }
 }
 
 interface CalibrationOptions {
