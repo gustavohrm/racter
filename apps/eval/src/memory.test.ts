@@ -86,8 +86,18 @@ it("cleans only generated memory files including caches no longer in any run", a
 it("changes cache identity for every input to memory", async () => {
   const key = {
     transcript: "abc",
-    version: "baseline" as const,
-    options: {},
+    values: {
+      recentMessagesContextShare: 0.25,
+      charactersPerToken: 4,
+      minRecentMessages: 12,
+      maxRelationshipChange: 1,
+      driftAfterQuietReplies: 6,
+      beliefRevisionInterval: 5,
+      maxRecallQueries: 4,
+      recalledMemories: 6,
+      maxAppraisalRevisions: 1,
+    },
+    boundedEmotions: true,
     model: "a/cheap",
     source: await appSourceHash(),
     embedder: "mini",
@@ -95,8 +105,8 @@ it("changes cache identity for every input to memory", async () => {
   const variants = [
     key,
     { ...key, transcript: "def" },
-    { ...key, version: "full" as const },
-    { ...key, options: { values: { minRecentMessages: 7 } } },
+    { ...key, values: { ...key.values, minRecentMessages: 7 } },
+    { ...key, boundedEmotions: false },
     { ...key, model: "b/mid" },
     { ...key, source: "changed" },
     { ...key, embedder: "other" },

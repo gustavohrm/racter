@@ -65,20 +65,9 @@ async function setup(calibrated = true, voices = 1) {
   };
 }
 function scripted(cached = false, voices = 1, ablation = false) {
-  const history = cached ? [] : [reflection, reflection, reflection, reflection];
-  const probes = Array.from({ length: voices + 1 }, () => [...steps, reflection]).flat();
-  const extra = ablation
-    ? Array.from({ length: 3 }, () => [
-        reflection,
-        reflection,
-        steps[0],
-        steps[1],
-        reflection,
-        steps[0],
-        steps[1],
-        reflection,
-      ]).flat()
-    : [];
+  const history = cached ? [] : [reflection, reflection];
+  const probes = Array.from({ length: voices + 1 }, () => steps.slice(0, 3)).flat();
+  const extra = ablation ? Array.from({ length: 3 }, () => [steps[0], steps[1], steps[0], steps[1]]).flat() : [];
   return createScriptedProvider({
     models,
     objects: [
@@ -96,7 +85,10 @@ function scripted(cached = false, voices = 1, ablation = false) {
 it("states the baseline's note budget on each panel model, with the run's overrides", async () => {
   const options = await setup();
   // Half of a 16,000-token window, at four characters per token.
-  const values = { baseline: { recentMessagesContextShare: 0.5 } };
+  const values = {
+    baseline: { recentMessagesContextShare: 0.5 },
+    full: { recentMessagesContextShare: 0.5 },
+  };
 
   const result = await run({ ...options, config: parseConfig({ ...config, values }) });
 
@@ -181,8 +173,44 @@ it("reuses cached reflections and removes them from the preflight estimate", asy
   const provider = scripted(true);
   const second = await run({ ...options, provider });
   expect(second!.estimate).toBeLessThan(first!.estimate);
-  expect(options.provider.log.length - provider.log.length).toBe(12);
+  expect(options.provider.log.length - provider.log.length).toBe(6);
   expect(second!.report).not.toBe(first!.report);
+});
+it("builds one memory for full and baseline when Reflect inputs match", async () => {
+  const options = await setup();
+  const names: string[] = [];
+  const base = options.provider;
+  const provider: TextProvider = {
+    ...base,
+    generateObject<T>(request: ObjectRequest<T>) {
+      names.push(request.name);
+      return base.generateObject(request);
+    },
+  };
+  await run({ ...options, provider });
+  expect(names.filter((name) => name === "reflection")).toHaveLength(6);
+});
+it("estimates a shared memory build once and separates changed Reflect inputs", async () => {
+  const shared = await setup(false);
+  await run({
+    ...shared,
+    confirm: async () => false,
+    config: parseConfig({
+      ...config,
+      values: { full: { minRecentMessages: 12 }, baseline: { minRecentMessages: 12 } },
+    }),
+  });
+  const separate = await setup(false);
+  await run({
+    ...separate,
+    confirm: async () => false,
+    config: parseConfig({
+      ...config,
+      values: { full: { minRecentMessages: 12 }, baseline: { minRecentMessages: 11 } },
+    }),
+  });
+  const estimate = (lines: string[]) => Number(lines.join(" ").match(/Estimated cost USD ([0-9.]+)/)![1]);
+  expect(estimate(shared.logs)).toBeLessThan(estimate(separate.logs));
 });
 it("rebuilds all snapshots on an embedding model change and records the new model", async () => {
   const options = await setup();
@@ -571,23 +599,10 @@ it("tests ablations against the same full replies once full wins the panel", asy
   const first = Array.from({ length: 3 }, () => [
     reflection,
     reflection,
-    reflection,
-    reflection,
-    ...steps,
-    reflection,
-    ...steps,
-    reflection,
+    ...steps.slice(0, 3),
+    ...steps.slice(0, 3),
   ]).flat();
-  const second = Array.from({ length: 3 }, () => [
-    reflection,
-    reflection,
-    steps[0],
-    steps[1],
-    reflection,
-    steps[0],
-    steps[1],
-    reflection,
-  ]).flat();
+  const second = Array.from({ length: 3 }, () => [steps[0], steps[1], steps[0], steps[1]]).flat();
   const streams = Array.from({ length: 3 }, () => ["Kestrel", "Unknown", "shipwreck", "Unknown"])
     .flat()
     .concat(Array(6).fill("Unknown"))
