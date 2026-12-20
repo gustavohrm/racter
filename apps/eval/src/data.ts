@@ -68,6 +68,9 @@ const Values = object({
   beliefRevisionInterval: Count,
   maxRecallQueries: Count,
   recalledMemories: Count,
+  maxNewEpisodes: Count,
+  maxNewFacts: Count,
+  maxNewIntentions: Count,
   maxAppraisalRevisions: optional(number({ int: true, min: 0, max: Number.MAX_SAFE_INTEGER })),
 });
 const Config = object({

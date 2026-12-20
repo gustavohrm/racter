@@ -28,6 +28,20 @@ export const MAX_RECALL_QUERIES = 4;
 /** How many of the best matches reach Appraise. */
 export const RECALLED_MEMORIES = 6;
 
+/*
+ * What one reflection may add at most, of each kind. A revision of a known fact or intention is not counted:
+ * it adds no entry. Reflect keeps the first of each kind up to its limit and drops the rest.
+ */
+
+/** At most this many episodes per reflection. */
+export const MAX_NEW_EPISODES = 3;
+
+/** At most this many new facts per reflection. */
+export const MAX_NEW_FACTS = 3;
+
+/** At most this many new intentions per reflection. */
+export const MAX_NEW_INTENTIONS = 2;
+
 /** How many times Check sends an appraisal back at most. */
 export const MAX_APPRAISAL_REVISIONS = 1;
 
@@ -46,6 +60,9 @@ export interface SimulationValues {
   beliefRevisionInterval: number;
   maxRecallQueries: number;
   recalledMemories: number;
+  maxNewEpisodes: number;
+  maxNewFacts: number;
+  maxNewIntentions: number;
   maxAppraisalRevisions: number;
 }
 
@@ -59,6 +76,9 @@ export const STARTING_VALUES: Readonly<SimulationValues> = Object.freeze({
   beliefRevisionInterval: BELIEF_REVISION_INTERVAL,
   maxRecallQueries: MAX_RECALL_QUERIES,
   recalledMemories: RECALLED_MEMORIES,
+  maxNewEpisodes: MAX_NEW_EPISODES,
+  maxNewFacts: MAX_NEW_FACTS,
+  maxNewIntentions: MAX_NEW_INTENTIONS,
   maxAppraisalRevisions: MAX_APPRAISAL_REVISIONS,
 });
 
