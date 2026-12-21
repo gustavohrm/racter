@@ -66,6 +66,7 @@ The scene and the open intentions go to Appraise with every reply. The latest me
 
 - Each query makes two ranked lists, one by meaning and one by words, and merges them by reciprocal rank fusion, which needs no common scale between a similarity and a word match. A match by meaning counts only above a similarity floor, so a story with nothing related brings up nothing. An entry that neither list found is never recalled, however important it is.
 - An entry's score is its relevance, its importance, and its recency, weighted. Facts and beliefs have no importance of their own, so a fact counts as 3 of 5 and a belief as 4. Recency halves with the messages since the entry was written.
+- The best scores take half the places. The rest go first to the entries some list ranked first or second, best score first, and then by score. The merge makes a first place in a list barely outweigh a tenth, so without this, an old fact that one query found first loses every place to recent, weightier memories that another query found, as [#58](https://github.com/gustavohrm/racter/issues/58) measured: a question about who ran the club before the character never brought up the stored answer.
 - A fact is found by any of its values, current or earlier, and ranks by the best of them. A recalled fact brings its latest earlier values, each with how many messages ago it stopped being true, so the character knows both what was and what is.
 - Only a vector from the embedding model in use is searched by meaning. An entry embedded by another model is found by words until the story's vectors are computed again, which the next opening of the story does.
 - Computing them again writes a new version of the entry, written after the same message as the one it replaces, and only when that version is still the entry's latest, so a correction or a reflection made meanwhile is never overwritten.
@@ -148,7 +149,7 @@ These are engineering bounds, not questions for the evaluation, so they are set 
 
 - **Summary:** rewritten when the messages it does not cover fill 80% of the recent-messages budget, retiring the oldest down to 50%.
 - **Fact history:** a recalled fact brings at most its 3 latest earlier values.
-- **Recall ranking:** reciprocal rank fusion with a damping of 60, the latest message's lists counted 3 times, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, and a recency that halves every 100 messages.
+- **Recall ranking:** reciprocal rank fusion with a damping of 60, the latest message's lists counted 3 times, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, a recency that halves every 100 messages, and each list's first 2 matches kept for the places the score does not take.
 
 ## Structured answers
 

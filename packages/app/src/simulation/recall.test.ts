@@ -205,6 +205,60 @@ describe("rankMemories", () => {
     expect(search("what time it was", [1, 0])).toEqual(["watch"]);
   });
 
+  it("keeps a query's best match that older, weightier memories outscore", () => {
+    const items = episodes([
+      ...Array.from({ length: 8 }, (_, index) => ({
+        text: `The storm took boat ${index}`,
+        importance: 5,
+        lastMessageId: "250",
+      })),
+      { text: "Ferro owned the club", importance: 1, lastMessageId: "001" },
+    ]);
+    const ranked = rankMemories({
+      items,
+      queries: ["Ferro", "storm"],
+      weights: [1, 3],
+      queryVectors: undefined,
+      embedderModel: MODEL,
+      messageIds: MESSAGE_IDS,
+      limit: 4,
+    });
+    expect(texts(ranked)).toEqual([
+      "The storm took boat 0",
+      "The storm took boat 1",
+      "The storm took boat 2",
+      "Ferro owned the club",
+    ]);
+  });
+
+  it("gives the best scores half the places, and the best of the other best matches the rest", () => {
+    const items = episodes([
+      ...Array.from({ length: 8 }, (_, index) => ({
+        text: `The storm took boat ${index}`,
+        importance: 5,
+        lastMessageId: "250",
+      })),
+      { text: "Gertrude is the engine", importance: 1, lastMessageId: "001" },
+      { text: "Hesketh taught her", importance: 2, lastMessageId: "001" },
+      { text: "Ferro owned the club", importance: 3, lastMessageId: "001" },
+    ]);
+    const ranked = rankMemories({
+      items,
+      queries: ["Gertrude", "Hesketh", "Ferro", "storm"],
+      weights: [1, 1, 1, 3],
+      queryVectors: undefined,
+      embedderModel: MODEL,
+      messageIds: MESSAGE_IDS,
+      limit: 4,
+    });
+    expect(texts(ranked)).toEqual([
+      "The storm took boat 0",
+      "The storm took boat 1",
+      "Ferro owned the club",
+      "Hesketh taught her",
+    ]);
+  });
+
   it("returns at most the limit, and never a memory no search found", () => {
     const items = episodes(Array.from({ length: 10 }, (_, index) => ({ text: `Storm number ${index}` })));
     const ranked = rankMemories({
