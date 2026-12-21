@@ -14,6 +14,8 @@ export interface Reply extends Observation {
   isFiltered: boolean;
   isStopped: boolean;
   correct?: boolean;
+  /** What Recall asked to search for, as the model wrote it; only a reply that ran Recall has it. */
+  queries?: string[];
 }
 export interface Comparison extends Observation {
   opponent: Version;

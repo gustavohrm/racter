@@ -100,7 +100,7 @@ Each probe starts in a fresh memory store with just the history and versions thr
 
 Run `pnpm eval clean` to remove all generated memory snapshots, including stale ones. It needs no key and keeps calibrations, raw replies and reports. The next run pays to rebuild memory.
 
-Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. If preflight fails, the budget runs out or an error ends the run, the report gives the reason and lists completed work. A provider failure still exits with an error.
+Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. Each full reply in `replies.json` keeps the queries Recall wrote for it, so a run shows what the reply searched for; the memories found follow from those queries, the cached memory and the code. If preflight fails, the budget runs out or an error ends the run, the report gives the reason and lists completed work. A provider failure still exits with an error.
 
 The baseline's notes hold as much memory as fits a budget equal to the recent-message window's: the scene and mood, then facts and open intentions, beliefs and episodes, each kind newest first. The report states that budget in characters for each panel model. With today's million-token models the whole memory fits.
 

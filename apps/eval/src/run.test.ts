@@ -13,6 +13,7 @@ import { config, files, models, pair, temporary, reflection } from "./fixtures.t
 import { calibrate, sampleRun } from "./judge.ts";
 import { run, resume } from "./run.ts";
 import { trackSpend } from "./spend.ts";
+import { readRun } from "./state.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 const verdict = { choice: "A", reason: "More consistent." };
@@ -358,6 +359,24 @@ it("saves replies and exact results before calibration and gives both next comma
   expect(await readJson(join(dir, "replies.json"))).toContainEqual(expect.objectContaining({ correct: true }));
   expect(await readJson(join(dir, "judgments.json"))).toEqual([]);
   expect(options.provider.log.filter((entry) => entry.request?.modelId === config.judge)).toHaveLength(0);
+});
+it("saves what Recall searched for with each full reply, and nothing for the baseline", async () => {
+  const options = await setup(false);
+  const provider: TextProvider = {
+    ...options.provider,
+    async generateObject<T>(request: ObjectRequest<T>) {
+      const answer = await options.provider.generateObject(request);
+      return request.name === "recall" ? ({ queries: ["the ship's name"] } as T) : answer;
+    },
+  };
+  const result = await run({ ...options, provider });
+  const dir = join(options.root, ".out", basename(result!.report, ".md"));
+  const replies = (await readJson(join(dir, "replies.json"))) as { version: string; queries?: string[] }[];
+  expect(replies.filter((reply) => reply.version === "full").map((reply) => reply.queries)).toEqual(
+    Array(6).fill(["the ship's name"]),
+  );
+  expect(replies.filter((reply) => reply.version === "baseline").some((reply) => "queries" in reply)).toBe(false);
+  expect((await readRun({ root: options.root, raw: dir, embedder: options.embedder.model })).replies).toEqual(replies);
 });
 it("calibrates from the first run's own blind pairs and seed", async () => {
   const options = await setup(false, 10);
