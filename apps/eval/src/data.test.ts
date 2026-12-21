@@ -83,6 +83,10 @@ it.each([
 ] as const)("rejects invalid or unapproved %s data", async (file, value) => {
   await expect(loadTranscript(await temporary({ [file]: value }), "harbour")).rejects.toThrow(file);
 });
+it("accepts a panel of up to eight models", () => {
+  const panel = Array.from({ length: 8 }, (_, index) => `m${index}/x`);
+  expect(parseConfig({ ...config, panel }).panel).toEqual(panel);
+});
 it("refuses a judge from a panel family", () => {
   expect(() => parseConfig({ ...config, judge: "B/different" })).toThrow(/family/);
 });
@@ -92,6 +96,7 @@ it.each([
   { transcripts: ["../escape"] },
   { budget: 0 },
   { panel: ["a/x", "a/x", "b/y"] },
+  { panel: Array.from({ length: 9 }, (_, index) => `m${index}/x`) },
 ])("rejects invalid run settings %o", (change) => {
   expect(() => parseConfig({ ...config, ...change })).toThrow(/config/);
 });

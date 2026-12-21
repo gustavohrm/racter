@@ -77,7 +77,9 @@ Each version is the same engine with different options, not a second implementat
 
 A run may also override a starting value of Simulation for a version, which the report records.
 
-A run names the versions it compares. Each version is played by a panel of three OpenRouter models: one cheap, one mid-range, and one strong roleplay model, so a part that helps only weak models, or only strong ones, shows up as that. The panel is recorded in each report and changes when the models people play on do.
+A run names the versions it compares. Each version is played by a panel of three to eight OpenRouter models, chosen from what people play on: the cheap models most used on OpenRouter, at least one Mistral model, and models made or tuned to refuse less, since a story one model refuses or softens plays differently on another. A part that helps only some of them shows up as that. A strong, expensive model is not on the panel; a result the panel settles can be confirmed on one in a run of its own. The panel is recorded in each report and changes when the models people play on do.
+
+Rejected: **a panel of one cheap, one mid-range, and one strong model**. On the [first run](../../apps/eval/reports/2026-12-20-harbour-7b367e5e.md) the mid-range and strong models were nearly all of its cost, and neither is among the models people use most.
 
 ## Judging
 
