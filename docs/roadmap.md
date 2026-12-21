@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
 ---
 
@@ -39,6 +39,7 @@ The MVP is a preview. These land before anything is called stable:
 - **Direct providers:** OpenAI, Anthropic, and Google, behind the same contract as OpenRouter.
 - **Humour, and the rest of the person:** the modules [Simulation](specs/simulation.md) does not cover yet, each with its own spec, and each measured by the evaluation.
 - **A judge that agrees with people:** calibration asks a person and the judge which reply does better at what each probe checks, and needs them to agree on 80% of pairs. The first try reached 59%, on a story its reader did not enjoy: on most pairs they split, the judge followed the check and the reader followed taste in length and humour. Readers who enjoy the story, more than one of them, or checks that leave less room for taste come first, along with enough transcripts for a lead like the first run's to count.
+- **A fact's history in the details panel:** a fact keeps its earlier values, which Recall already finds and shows the character, as [Simulation](specs/simulation.md#memory) describes; the details panel still shows only the current one.
 - **The Lore mode:** one to many, with a universe, a cast, and a story written around the user.
 - **Images:** pictures of scenes and characters, inline in the story, with the user's image provider and key.
 - **Voice:** characters read aloud on request, with the user's speech provider and key, and voice settings that stick.
