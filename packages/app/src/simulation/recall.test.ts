@@ -159,6 +159,21 @@ describe("rankMemories", () => {
     expect(texts(ranked)[0]).toBe("The lantern broke in the storm");
   });
 
+  it("counts each query's lists by its weight", () => {
+    const items = episodes([{ text: "The lantern broke" }, { text: "The storm came" }]);
+    const ranked = rankMemories({
+      items,
+      queries: ["lantern", "storm"],
+      weights: [1, 3],
+      queryVectors: undefined,
+      embedderModel: MODEL,
+      messageIds: MESSAGE_IDS.slice(0, 11),
+      limit: 6,
+    });
+    expect(texts(ranked)).toEqual(["The storm came", "The lantern broke"]);
+    expect(ranked[1]!.relevance).toBeCloseTo(1 / 3);
+  });
+
   it("returns at most the limit, and never a memory no search found", () => {
     const items = episodes(Array.from({ length: 10 }, (_, index) => ({ text: `Storm number ${index}` })));
     const ranked = rankMemories({

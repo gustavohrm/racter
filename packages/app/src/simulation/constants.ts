@@ -26,7 +26,7 @@ export const BELIEF_REVISION_INTERVAL = 5;
 export const MAX_RECALL_QUERIES = 4;
 
 /** How many of the best matches reach Appraise. */
-export const RECALLED_MEMORIES = 6;
+export const RECALLED_MEMORIES = 10;
 
 /*
  * What one reflection may add at most, of each kind. A revision of a known fact or intention is not counted:

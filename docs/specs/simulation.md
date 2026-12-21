@@ -20,7 +20,7 @@ Nobody has shown that any design fixes these, so none of this is taken on faith:
 
 Each reply runs these steps, in order:
 
-1. **Recall.** Given the character, the recent messages, and the user's new message, the model writes what the character would think of in this moment, as short queries such as "has this person lied to me about money?". Racter searches the story's memory with them, as [Recall](#recall) describes.
+1. **Recall.** Given the character, the recent messages, and the user's new message, the model writes what the character would think of in this moment, as short queries such as "has this person lied to me about money?". Racter searches the story's memory with them and with the new message itself, as [Recall](#recall) describes.
 2. **Appraise.** A private step, in character: given the personality, the scene, the current emotional state, open intentions, and what was recalled, what the character notices, how they feel about it and why, what they want, and what they do. Its output is the character's inner state for this reply and a proposed change to their emotions, with its cause.
 3. **Check.** A critic reads the appraisal against the personality, the scene, the facts in memory, and the emotional state, before a word of the reply is written. A contradiction, such as a change of mood the story gives no cause for, a decision the character's limits rule out, or a fact the character has wrong, sends the appraisal back once with the critic's note.
 4. **Speak.** The model writes the reply from the appraisal: it puts a decision already made into the character's voice. The personality's voice and limits are repeated right before the reply. This is the step that streams to the user.
@@ -62,7 +62,7 @@ A reflection that was cut short, by an error or a closed tab, wrote no emotional
 
 ### Recall
 
-The scene and the open intentions go to Appraise with every reply. Each recall query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter. The ranking is built from the [fixed values](#fixed-values) below:
+The scene and the open intentions go to Appraise with every reply. The latest message is searched as one more query, and counts more than any query the model wrote: the model's queries follow what matters to the character, and miss what the message plainly asks, such as the name of a ship said fifty messages earlier, which the message's own words find. The model's queries still bring up what the message does not say. Each query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter. The ranking is built from the [fixed values](#fixed-values) below:
 
 - Each query makes two ranked lists, one by meaning and one by words, and merges them by reciprocal rank fusion, which needs no common scale between a similarity and a word match. A match by meaning counts only above a similarity floor, so a story with nothing related brings up nothing. An entry that neither list found is never recalled, however important it is.
 - An entry's score is its relevance, its importance, and its recency, weighted. Facts and beliefs have no importance of their own, so a fact counts as 3 of 5 and a belief as 4. Recency halves with the messages since the entry was written.
@@ -137,7 +137,7 @@ Until a run settles a question above, the simulation plays on these values, chos
 - **Relationship:** trust, affection, and tension, each on seven named steps, from the lowest to the highest, with the middle step as neutral. The names are the interface's, and Appraise and Reflect see the same ones.
 - **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament.
 - **Beliefs** are written and revised every 5 replies.
-- **Recall** writes at most 4 queries, and the 6 best matches reach Appraise.
+- **Recall** writes at most 4 queries, and the 10 best matches reach Appraise.
 - **Reflect** adds at most 3 episodes, 3 facts, and 2 intentions per reply, not counting revisions of known facts and intentions.
 - **Check** runs on every reply, and sends an appraisal back at most once.
 
@@ -146,7 +146,7 @@ Until a run settles a question above, the simulation plays on these values, chos
 These are engineering bounds, not questions for the evaluation, so they are set in the code and are not among the values a run can vary. They are still chosen by judgment, not measured, and change when a reason to change them appears. A run that wants to compare two of them compares two builds of the code, which the [evaluation](evaluation.md#cost) keeps apart because its memory cache is keyed on the code the run imports.
 
 - **Summary:** rewritten when the messages it does not cover fill 80% of the recent-messages budget, retiring the oldest down to 50%.
-- **Recall ranking:** reciprocal rank fusion with a damping of 60, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, and a recency that halves every 100 messages.
+- **Recall ranking:** reciprocal rank fusion with a damping of 60, the latest message's lists counted 3 times, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, and a recency that halves every 100 messages.
 
 ## Structured answers
 
