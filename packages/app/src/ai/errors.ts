@@ -1,3 +1,6 @@
+import { formatIssue, formatPath } from "@codenhub/validation";
+import type { ValidationIssue } from "@codenhub/validation";
+
 import { ProviderError } from "./types";
 import type { ProviderErrorKind } from "./types";
 
@@ -47,6 +50,31 @@ export function sanitizeProviderCause(error: unknown, status?: number, secret?: 
     ...(providerCode === undefined ? {} : { providerCode }),
     ...(providerMessage === undefined ? {} : { providerMessage }),
   };
+}
+
+/**
+ * Words the first validation issue of a structured answer with the field it is about, such as
+ * `messages: Expected at most 20 items`, for the retry prompt and for {@link invalidOutput}.
+ */
+export function describeIssue(issue: ValidationIssue): string {
+  const path = formatPath(issue.path);
+  return path ? `${path}: ${formatIssue(issue)}` : formatIssue(issue);
+}
+
+/**
+ * The error for a structured answer that failed validation twice. The cause names the last failure, so a
+ * caller can say why. That wording describes the answer's shape; at most it quotes a short piece of it, such
+ * as a key the schema does not know, and it stays within the length every provider message keeps.
+ */
+export function invalidOutput(failure: string): ProviderError {
+  const reason = failure ? `: ${failure}` : "";
+  return new ProviderError({
+    provider: "openrouter",
+    kind: "invalid-output",
+    cause: {
+      providerMessage: `The model returned an invalid structured answer${reason}`.slice(0, MAX_PROVIDER_MESSAGE_LENGTH),
+    },
+  });
 }
 
 function headerValue(headers: unknown, name: string): string | undefined {

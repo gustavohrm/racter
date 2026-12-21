@@ -15,9 +15,9 @@ Replace the example model IDs with listed OpenRouter IDs. Review and approve the
 
 ## Draft and review
 
-[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. A draft never replaces an existing directory.
+[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. Each finished part is saved in `.out/drafts/<name>.json`. When a part fails, the error names its messages and why the answer did not fit, and running the same command continues from that part, with the same model or another. Saved parts belong to the plan that wrote them: after changing the plan, give it a new name or delete that file. The transcript directory is written only when every part is done, and a draft never replaces an existing directory.
 
-Review the five files in `apps/eval/transcripts/<name>/`. All message numbers start at **1** and include the message at that number.
+Review the five files in `apps/eval/transcripts/<name>/`. `draft.json` beside them records which model wrote each part, and needs no review. All message numbers start at **1** and include the message at that number.
 
 - `character.json` and `persona.json` hold one record each, following the [app schemas](../../packages/app/src/stories/schema.ts). Use IDs without colons. The character's scenario sets the scene.
 - `messages.json` is an ordered array of objects like `{"author":"user","text":"Who owns the ferry?"}`. Authors are `user` and `character`. Include any opening line in the history. Text is nonblank and at most 100,000 characters.
