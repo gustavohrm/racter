@@ -125,15 +125,30 @@ function rankedPositions(scores: readonly number[]): number[] {
  * Every query makes two lists: the items whose vectors are close to the query's, and the items that share its
  * rarer words. The lists are merged by reciprocal rank fusion, so an item first in any list ranks well, and one
  * found by several queries or both searches ranks better. An item no list found is never recalled, however
- * important. Ties keep the order the items were given in.
+ * important. A fact is found by any of its values, current or earlier, and ranks by the best of them. Ties keep the
+ * order the items were given in.
  */
 export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
   const { items, queries, weights, queryVectors, embedderModel, messageIds, limit } = input;
   if (items.length === 0 || queries.length === 0 || limit <= 0) {
     return [];
   }
-  const termIndex = createTermIndex(items.map(({ entry }) => entry.text));
-  const vectors = items.map((item) => usableEmbedding(item.version.embedding, embedderModel));
+  // Each value an item can be found by, with the item it belongs to: its current one, and a fact's earlier ones.
+  const values = items.flatMap((item, owner) => [
+    { owner, text: item.entry.text, embedding: item.version.embedding },
+    ...("earlier" in item ? item.earlier.map(({ text, embedding }) => ({ owner, text, embedding })) : []),
+  ]);
+  const termIndex = createTermIndex(values.map(({ text }) => text));
+  const vectors = values.map(({ embedding }) => usableEmbedding(embedding, embedderModel));
+  /** An item's score in one list is its best value's. */
+  const byItem = (scores: readonly number[]) => {
+    const best = Array.from({ length: items.length }, () => 0);
+    scores.forEach((score, index) => {
+      const { owner } = values[index]!;
+      best[owner] = Math.max(best[owner]!, score);
+    });
+    return best;
+  };
   const fused = Array.from({ length: items.length }, () => 0);
   const addList = (positions: readonly number[], weight: number) => {
     positions.forEach((position, rank) => {
@@ -142,15 +157,17 @@ export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
   };
   queries.forEach((query, queryIndex) => {
     const weight = weights?.[queryIndex] ?? 1;
-    addList(rankedPositions(termIndex.score(query)), weight);
+    addList(rankedPositions(byItem(termIndex.score(query))), weight);
     const queryVector = queryVectors?.[queryIndex];
     if (queryVector) {
       addList(
         rankedPositions(
-          vectors.map((vector) => {
-            const similarity = vector ? dot(vector, queryVector) : 0;
-            return similarity >= MIN_SIMILARITY ? similarity : 0;
-          }),
+          byItem(
+            vectors.map((vector) => {
+              const similarity = vector ? dot(vector, queryVector) : 0;
+              return similarity >= MIN_SIMILARITY ? similarity : 0;
+            }),
+          ),
         ),
         weight,
       );

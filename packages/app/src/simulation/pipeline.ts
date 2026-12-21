@@ -6,6 +6,7 @@ import { MessageSchema, type Message, type Thoughts } from "../stories/schema";
 import {
   MAX_APPRAISAL_TOOL_CALLS,
   MAX_ENTRIES_SHOWN,
+  RECALLED_EARLIER_VALUES,
   RECALLED_EPISODES_WITH_SOURCES,
   RECALLED_SOURCE_CHARACTERS,
   type SimulationValues,
@@ -197,6 +198,14 @@ function writeRecalledNotes(
   const byId = new Map(messages.map((message) => [message.id, message]));
   let withSources = 0;
   return ranked.map(({ item }) => {
+    if ("earlier" in item) {
+      const earlier = item.earlier.slice(-RECALLED_EARLIER_VALUES).map(({ text, untilMessageId }) => {
+        const after = messages.filter(({ id }) => id > untilMessageId).length;
+        const until = after === 0 ? "until the latest message" : `until ${after} message${after === 1 ? "" : "s"} ago`;
+        return `${until}: ${text}`;
+      });
+      return { text: item.entry.text, sources: [], earlier };
+    }
     if (item.entry.kind !== "episode" || withSources >= RECALLED_EPISODES_WITH_SOURCES) {
       return { text: item.entry.text, sources: [] };
     }

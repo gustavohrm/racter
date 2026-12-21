@@ -99,6 +99,9 @@ export const RECALLED_EPISODES_WITH_SOURCES = 2;
 /** At most this many characters of each source message travel with a recalled episode. */
 export const RECALLED_SOURCE_CHARACTERS = 600;
 
+/** A recalled fact brings at most this many of its earlier values, the latest ones. */
+export const RECALLED_EARLIER_VALUES = 3;
+
 /** At most this many tool calls during one appraisal. */
 export const MAX_APPRAISAL_TOOL_CALLS = 3;
 
