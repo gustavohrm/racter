@@ -174,6 +174,10 @@ export const en = {
     embedder: {
       failing: "Remembering by meaning is not working in this browser, so recall falls back to matching words.",
     },
+    summary: {
+      failing:
+        "The model could not update the story so far. The character still remembers what happens, and the summary is tried again in a few replies.",
+    },
     notice: {
       more: "More",
       dismiss: "Got it",

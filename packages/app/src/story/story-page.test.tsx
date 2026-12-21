@@ -508,6 +508,20 @@ describe("what the character remembers", () => {
     });
     expect(screen.queryByRole("button", { name: "Catch up" })).not.toBeInTheDocument();
   });
+
+  it("says the story so far could not be updated when the summary fails, without saying memory is behind", async () => {
+    const long = Array.from({ length: 15 }, (_, index) =>
+      seeded(index + 1, index % 2 === 0 ? "character" : "user", `${index} ${"x".repeat(1000)}`, {
+        id: `a-${String(index + 1).padStart(2, "0")}`,
+      }),
+    );
+    const { services, provider } = await setup({ messages: long });
+    provider.answer("summary", { raw: "not an answer" });
+    renderStory(services);
+
+    expect(await screen.findByText(/could not update the story so far/)).toBeVisible();
+    expect(screen.queryByText(/behind/)).not.toBeInTheDocument();
+  });
 });
 
 describe("the storage notice", () => {
