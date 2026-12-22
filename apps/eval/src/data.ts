@@ -78,7 +78,7 @@ const Values = object({
 const Config = object({
   versions: array(VersionName, { min: 2, max: Object.keys(PIPELINE_VERSIONS).length }),
   values: optional(record(VersionName, Values, { max: Object.keys(PIPELINE_VERSIONS).length })),
-  panel: array(Model, { min: 3, max: 3 }),
+  panel: array(Model, { min: 3, max: 8 }),
   judge: Model,
   transcripts: array(Name, { min: 1, max: 5 }),
   budget: number({ min: Number.MIN_VALUE, max: Number.MAX_SAFE_INTEGER }),
