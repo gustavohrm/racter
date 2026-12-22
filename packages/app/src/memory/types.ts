@@ -1,12 +1,12 @@
 /*
  * The embeddings contract: how memory gets vectors to search by meaning. docs/architecture.md#embeddings
- * states its rules, and `describeEmbedderContract` in ./embedder-contract.ts tests them for every
+ * states its rules, and `describeEmbedderContract` in ./contract.ts tests them for every
  * implementation. Only src/memory/ touches the model.
  */
 
 /** Turns text into vectors that are close when the texts mean similar things. */
 export interface Embedder {
-  /** The model's name, recorded with every vector stored, such as `all-MiniLM-L6-v2`. */
+  /** The model's name, recorded with every vector stored, such as `all-MiniLM-L6-v2-q8`, naming its weights too, so vectors from different weights never mix. */
   readonly model: string;
   /** How many numbers each vector holds. */
   readonly dimensions: number;

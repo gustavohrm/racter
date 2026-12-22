@@ -1,0 +1,10 @@
+export type { Embedder } from "./types";
+export { EmbedderError } from "./types";
+export { createWorkerEmbedder } from "./worker";
+export type { EmbedderWorker, WorkerEmbedderOptions } from "./worker";
+export { createTransformersEmbedder } from "./transformers";
+export type { ModelLocation } from "./transformers";
+export { describeEmbedderContract } from "./contract";
+export type { EmbedderContractOptions, EmbedderHarness } from "./contract";
+export { createFakeEmbedder } from "./fake";
+export type { FakeEmbedderOptions } from "./fake";
