@@ -2,12 +2,13 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import type { CSSProperties, KeyboardEvent } from "react";
 
 import type { ModelInfo } from "../ai/types";
-import { useT } from "../i18n";
+import { t, useT } from "../i18n";
 import { ErrorAlert } from "../ui/error-alert";
 import { IconButton } from "../ui/icon-button";
 import { formatContext, formatPrice } from "./format";
 import { MakerMark } from "./maker-mark";
 import { labelOf } from "./makers";
+import { PriceLevel } from "./price-level";
 import { indexModels, searchModels } from "./search-models";
 import { useFavorites } from "./use-favorites";
 import { useModels } from "./use-models";
@@ -24,7 +25,7 @@ interface ModelMenuProps {
   /** What opened the menu, which it opens beside. */
   anchor: HTMLElement;
   value: string | undefined;
-  /** What a choice waits for, said above the prices, or `undefined` when it happens at once. */
+  /** What a choice waits for, said above the price, or `undefined` when it happens at once. */
   note?: string;
   onChoose: (modelId: string) => void;
   onClose: () => void;
@@ -68,6 +69,8 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
   /** The favorites when the filter was turned on: taking a mark off must not pull the row from under the pointer. */
   const [kept, setKept] = useState<readonly string[] | undefined>(undefined);
   const [at, setAt] = useState<string | undefined>(undefined);
+  /** The row under the pointer, whose exact price the foot says. */
+  const [over, setOver] = useState<string | undefined>(undefined);
   const [place, setPlace] = useState(() => placeBeside(anchor));
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -121,6 +124,7 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
   const shown = [...(inUse ? [inUse] : []), ...shownFirst, ...shownOthers];
   const hidden = first.length + others.length - shownFirst.length - shownOthers.length;
   const active = shown.find((model) => model.id === at) ?? shown.find((model) => model.id === value) ?? shown[0];
+  const told = shown.find((model) => model.id === over) ?? active;
 
   function turn(next: Filter) {
     setPicked(filter === next ? "none" : next);
@@ -170,6 +174,9 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
       isFavorite={favorites?.includes(model.id) === true}
       onFocus={() => {
         setAt(model.id);
+      }}
+      onPoint={(isOver) => {
+        setOver(isOver ? model.id : undefined);
       }}
       onChoose={() => {
         onChoose(model.id);
@@ -258,10 +265,6 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
                   }}
                 />
               ) : null}
-              <span className="model-prices is-head" aria-hidden="true">
-                <span>{t("models.in")}</span>
-                <span>{t("models.out")}</span>
-              </span>
             </div>
             <div className="model-menu-list" ref={list}>
               {inUse ? (
@@ -299,14 +302,33 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
               ) : null}
             </div>
             <output className="visually-hidden">{t("models.count", { count: first.length + others.length })}</output>
-            <p className="model-menu-foot">
-              {note ? <strong>{note}</strong> : null} {t("models.priceUnit")}
-            </p>
+            {note || told ? (
+              <div className="model-menu-foot">
+                {note ? <strong>{note}</strong> : null}
+                {/* Each row says this itself to a screen reader. */}
+                {told ? (
+                  <p aria-hidden="true">
+                    <span>
+                      {labelOf(told).name} · {formatContext(told.contextLength)}
+                    </span>
+                    <span>{exactPrice(told)}</span>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>
     </dialog>
   );
+}
+
+/** The prices as the provider lists them, in a sentence. */
+function exactPrice({ pricing }: ModelInfo): string {
+  if (pricing.input === null && pricing.output === null) {
+    return t("models.priceVaries");
+  }
+  return t("models.price", { input: formatPrice(pricing.input), output: formatPrice(pricing.output) });
 }
 
 function FilterChip({
@@ -338,6 +360,7 @@ function ModelRow({
   isTagged,
   isFavorite,
   onFocus,
+  onPoint,
   onChoose,
   onToggleFavorite,
 }: {
@@ -349,18 +372,28 @@ function ModelRow({
   isTagged: boolean;
   isFavorite: boolean;
   onFocus: () => void;
+  /** Says whether the pointer is over the row. */
+  onPoint: (isOver: boolean) => void;
   onChoose: () => void;
   onToggleFavorite: () => void;
 }) {
   const t = useT();
   const label = labelOf(model);
-  const input = formatPrice(model.pricing.input);
-  const output = formatPrice(model.pricing.output);
   const tabIndex = isActive ? 0 : -1;
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- it only hears of focus in its buttons.
-    <li className="model-row" data-chosen={isChosen ? "" : undefined} onFocus={onFocus}>
+    <li
+      className="model-row"
+      data-chosen={isChosen ? "" : undefined}
+      onFocus={onFocus}
+      onPointerEnter={() => {
+        onPoint(true);
+      }}
+      onPointerLeave={() => {
+        onPoint(false);
+      }}
+    >
       <button
         type="button"
         className="model-pick"
@@ -374,9 +407,7 @@ function ModelRow({
         <span className="model-text">
           <span className="model-name">{label.name}</span>
           <span className="model-detail">
-            <span>
-              {label.maker} · {formatContext(model.contextLength)}
-            </span>
+            <span>{label.maker}</span>
             {isTagged ? (
               <span className="model-tag">
                 <i className="ic-phosphor-mask-happy" aria-hidden="true" />
@@ -385,11 +416,8 @@ function ModelRow({
             ) : null}
           </span>
         </span>
-        <span className="visually-hidden">{t("models.price", { input, output })}</span>
-        <span className="model-prices" aria-hidden="true">
-          <span>{input}</span>
-          <span>{output}</span>
-        </span>
+        <PriceLevel pricing={model.pricing} />
+        <span className="visually-hidden">{exactPrice(model)}</span>
       </button>
       <button
         type="button"

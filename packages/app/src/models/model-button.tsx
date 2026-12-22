@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 
 import { useT } from "../i18n";
-import { formatPrice } from "./format";
 import { MakerMark } from "./maker-mark";
 import { labelOf } from "./makers";
 import { ModelMenu } from "./model-menu";
+import { PriceLevel } from "./price-level";
 import { useModels } from "./use-models";
 
 interface ModelButtonProps {
@@ -62,10 +62,8 @@ export function ModelButton({ look, value, onChange, isBusy, note, isOpen, onOpe
         <span className="model-field-name">{label?.name ?? t("models.choose")}</span>
         {look === "field" && model ? (
           <span className="model-detail">
-            {t("models.priceLine", {
-              input: formatPrice(model.pricing.input),
-              output: formatPrice(model.pricing.output),
-            })}
+            {label?.maker ? <span>{label.maker}</span> : null}
+            <PriceLevel pricing={model.pricing} />
           </span>
         ) : null}
         {look === "field" && value && !model && models.status === "ready" ? (

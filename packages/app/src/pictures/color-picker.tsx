@@ -41,7 +41,7 @@ export function ColorPicker({
   const options = [{ id: "auto" as const, hue: undefined }, ...SWATCHES];
 
   return (
-    <fieldset className="color" aria-describedby={`${group}-hint`}>
+    <fieldset className="color">
       <legend className="label">{t("pictures.color.legend")}</legend>
       <div className="swatches">
         {options.map(({ id, hue }) => (
@@ -91,9 +91,6 @@ export function ColorPicker({
           }}
         />
       ) : null}
-      <p id={`${group}-hint`} className="hint">
-        {t("pictures.color.hint")}
-      </p>
     </fieldset>
   );
 }

@@ -79,8 +79,8 @@ A story holds its character, its persona, a title, a scenario, the model it play
 
 Knowing what a scene or a person should be is one skill, and describing it well is another, and good replies depend on the second. So the model can write every long text in the app: a character's description, scenario, opening message, example dialogue, and each part of the personality; a persona's description; a new story's scenario and opening message; and the player's own next message.
 
-- **From what:** an empty field offers Draft, which writes from the rest of the form. A field with text in it offers Improve, which takes that text as the author's notes, keeps every fact in them, and writes in the language they are in.
-- **Where:** in the field itself, as the text arrives. The author reads it where it will be used, and there is no second window to copy from.
+- **From what:** a wand beside the field starts it, in a story right next to Send. An empty field offers Draft, which writes from the rest of the form. A field with text in it offers Improve, which takes that text as the author's notes, keeps every fact in them, and writes in the language they are in.
+- **Where:** in the field itself, as the text arrives. The author reads it where it will be used, and there is no second window to copy from. The [roadmap](../roadmap.md#left-before-the-mvp-ships) records the general version that will replace this before the MVP ships.
 - **After it:** Undo puts back what was there before the first draft, Shorter and a change in the author's own words write it again, Another take starts over from the same notes, and Keep closes the choices. Stop keeps the text received so far. A draft that fails puts back what was there and says why.
 - **Nothing is sent or saved by a draft.** The player presses Send, and the author presses Save.
 - **The player's message** is drafted from what the player can see: the two descriptions, the scenario, and the last 30 messages, each cut to its last 2,000 characters. It follows the way the player's earlier messages are written. What the character remembers, feels, and thinks is left out, because a draft that used it would give it away.

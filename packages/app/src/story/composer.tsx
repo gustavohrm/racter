@@ -128,6 +128,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           }}
           onKeyDown={onKeyDown}
         />
+        {disabledNote ? null : (
+          <DraftButton
+            draft={draft}
+            field={t("story.composer.label")}
+            isEmpty={!text.trim()}
+            isIcon
+            isDisabled={isReplying}
+          />
+        )}
         {isReplying ? (
           <button
             key="stop"
@@ -151,9 +160,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         )}
       </div>
       <div className="composer-foot">
-        {disabledNote ? null : (
-          <DraftButton draft={draft} field={t("story.composer.label")} isEmpty={!text.trim()} isDisabled={isReplying} />
-        )}
         <p id="composer-hint" className="composer-hint">
           {background ? (
             <span className="composer-background">{background}</span>

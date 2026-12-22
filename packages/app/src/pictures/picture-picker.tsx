@@ -71,6 +71,7 @@ export function PicturePicker({
       <label
         className="picture-drop"
         htmlFor={inputId}
+        title={t("pictures.hint")}
         data-over={isOver ? "" : undefined}
         data-working={working ? "" : undefined}
         onDragOver={(event) => {
@@ -104,7 +105,7 @@ export function PicturePicker({
           {t("pictures.remove")}
         </button>
       ) : null}
-      <p id={`${inputId}-hint`} className="hint">
+      <p id={`${inputId}-hint`} className="visually-hidden">
         {t("pictures.hint")}
       </p>
       {working ? <output className="hint">{t("pictures.working")}</output> : null}

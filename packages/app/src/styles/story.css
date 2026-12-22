@@ -391,6 +391,18 @@
     color 0.16s,
     transform 0.12s var(--ease-out);
 }
+/* The wand sits beside Send, the same size, and quieter. */
+.composer-box > .icon-btn.draft-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-inline-end: -0.25rem;
+  border-radius: 50%;
+  font-size: 1.125rem;
+}
+/* Over an empty box its tip goes above, clear of the model's name. Over a written one it would hide the text. */
+.composer-box > .draft-icon[data-act="draft"]::after {
+  inset-block: auto calc(100% + 6px);
+}
 .composer-send:active:not(:disabled) {
   transform: scale(0.92);
 }
@@ -447,6 +459,10 @@
   }
   .composer-send {
     width: 2.75rem;
+  }
+  .composer-box > .icon-btn.draft-icon {
+    width: 2.75rem;
+    height: 2.75rem;
   }
   .composer-input {
     padding-block: 0.65625rem;
@@ -768,7 +784,7 @@
   .story-layout > .ambient {
     position: fixed;
   }
-  /* The line has room for the two things that can be pressed. What a reply costs is said in the model menu too. */
+  /* The line has room for the two things that can be pressed. What a model costs is said in its menu too. */
   .composer-hint:not(:has(.composer-background)) {
     position: absolute;
     clip-path: inset(50%);

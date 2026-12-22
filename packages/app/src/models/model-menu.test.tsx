@@ -153,13 +153,29 @@ describe("a row", () => {
     const { menu } = await open({ favorites: [LANTERN.id, TINDER.id, LEDGER.id] });
 
     const lantern = await within(menu).findByRole("button", { name: /^Lantern[^:]*$/ });
-    expect(lantern).toHaveAccessibleName(/Acme · 128K context\s*Roleplay\s*Input \$0\.15, output \$0\.60/);
+    expect(lantern).toHaveAccessibleName(
+      /Acme\s*Roleplay\s*Price 1 of 4\s*\$0\.15 to read and \$0\.60 to write, per million tokens/,
+    );
     expect(within(menu).getByRole("button", { name: /^Tinder[^:]*$/ })).toHaveAccessibleName(
-      /Input \$0\.034, output free/,
+      /Price 1 of 4\s*\$0\.034 to read and free to write/,
     );
     expect(within(menu).getByRole("button", { name: /^Ledger[^:]*$/ })).toHaveAccessibleName(
-      /Input varies, output varies/,
+      /varies\s*The price varies\./,
     );
+  });
+
+  it("has its exact price at the foot of the menu while it is pointed at, and the model in use's otherwise", async () => {
+    const { menu } = await open();
+    const row = await within(menu).findByRole("button", { name: /^Tinder[^:]*$/ });
+    const foot = menu.querySelector(".model-menu-foot");
+    expect(foot).toHaveTextContent("Ember · 128K context");
+
+    await userEvent.hover(row);
+    expect(foot).toHaveTextContent("Tinder · 128K context");
+    expect(foot).toHaveTextContent("$0.034 to read");
+
+    await userEvent.unhover(row);
+    expect(foot).toHaveTextContent("Ember · 128K context");
   });
 
   it("keeps a starred model as a favorite, without moving the list under the pointer", async () => {
