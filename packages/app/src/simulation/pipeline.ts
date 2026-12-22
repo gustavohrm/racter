@@ -23,7 +23,7 @@ import {
   type RecalledNote,
   type StoryCast,
 } from "./prompts";
-import { rankMemories, type RankedMemory } from "./recall";
+import { LATEST_MESSAGE_WEIGHT, rankMemories, type RankedMemory } from "./recall";
 import { AppraisalSchema, CheckAnswerSchema, RecallAnswerSchema, type Appraisal } from "./schemas";
 import { clip, createAppraisalTools } from "./tools";
 import { recentMessageBudget, selectRecentMessages } from "./window";
@@ -275,13 +275,16 @@ export async function* runPipeline(
         .map((query) => query.trim())
         .filter(Boolean)
         .slice(0, values.maxRecallQueries);
+      const latest = messages.at(-1)?.text.trim();
+      const searches = latest ? [...queries, latest] : queries;
       const items = listSearchableEntries(memory);
       const ranked =
-        queries.length && items.length
+        searches.length && items.length
           ? rankMemories({
               items,
-              queries,
-              queryVectors: await embedQueries(deps.embedder, queries, input),
+              queries: searches,
+              weights: searches.map((_, index) => (index < queries.length ? 1 : LATEST_MESSAGE_WEIGHT)),
+              queryVectors: await embedQueries(deps.embedder, searches, input),
               embedderModel: deps.embedder.model,
               messageIds: messages.map(({ id }) => id),
               limit: values.recalledMemories,

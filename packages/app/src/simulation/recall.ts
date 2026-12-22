@@ -10,6 +10,11 @@ import { createTermIndex } from "./text-search";
 
 /** Reciprocal rank fusion's damping: how much the first place in one list outweighs the tenth. */
 const FUSION_DAMPING = 60;
+/**
+ * How many of the model's queries the latest message counts as. The model's queries follow what matters to the
+ * character and miss what the message plainly asks, which the message's own words find.
+ */
+export const LATEST_MESSAGE_WEIGHT = 3;
 /** A match by meaning counts only from this similarity up; below it, any two sentences are this close. */
 const MIN_SIMILARITY = 0.25;
 const RELEVANCE_WEIGHT = 0.6;
@@ -34,6 +39,8 @@ export interface RankedMemory {
 export interface RankMemoriesInput {
   items: readonly SearchableEntry[];
   queries: readonly string[];
+  /** One weight per query, by which its lists count in the merge; each query counts once when absent. */
+  weights?: readonly number[];
   /** One vector per query, from `embedderModel`, or none when the embedder could not run. */
   queryVectors: readonly Float32Array[] | undefined;
   embedderModel: string;
@@ -121,20 +128,21 @@ function rankedPositions(scores: readonly number[]): number[] {
  * important. Ties keep the order the items were given in.
  */
 export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
-  const { items, queries, queryVectors, embedderModel, messageIds, limit } = input;
+  const { items, queries, weights, queryVectors, embedderModel, messageIds, limit } = input;
   if (items.length === 0 || queries.length === 0 || limit <= 0) {
     return [];
   }
   const termIndex = createTermIndex(items.map(({ entry }) => entry.text));
   const vectors = items.map((item) => usableEmbedding(item.version.embedding, embedderModel));
   const fused = Array.from({ length: items.length }, () => 0);
-  const addList = (positions: readonly number[]) => {
+  const addList = (positions: readonly number[], weight: number) => {
     positions.forEach((position, rank) => {
-      fused[position]! += 1 / (FUSION_DAMPING + rank + 1);
+      fused[position]! += weight / (FUSION_DAMPING + rank + 1);
     });
   };
   queries.forEach((query, queryIndex) => {
-    addList(rankedPositions(termIndex.score(query)));
+    const weight = weights?.[queryIndex] ?? 1;
+    addList(rankedPositions(termIndex.score(query)), weight);
     const queryVector = queryVectors?.[queryIndex];
     if (queryVector) {
       addList(
@@ -144,6 +152,7 @@ export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
             return similarity >= MIN_SIMILARITY ? similarity : 0;
           }),
         ),
+        weight,
       );
     }
   });

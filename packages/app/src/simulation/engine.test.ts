@@ -83,6 +83,20 @@ describe("a reply", () => {
     expect(done.type === "done" && parseAppraisal(done.message?.thoughts)?.feeling).toBe("Ashamed of the lamp.");
   });
 
+  it("recalls what the latest message asks, though no query the model wrote finds it", async () => {
+    const playground = await createPlayground();
+    await play(playground, "Hello.");
+    await playground.engine.correctMemory(STORY_ID, {
+      entry: { kind: "fact", text: "The bell is named Saint Agnes." },
+    });
+    playground.provider.answer("recall", { queries: ["has this person lied to me?"] });
+
+    const events = await play(playground, "That bell had a name?");
+
+    const done = lastEvent(events);
+    expect(done.type === "done" && done.message?.thoughts?.recalled).toEqual(["The bell is named Saint Agnes."]);
+  });
+
   it("fails when a step before Speak fails, keeping the user's message for a retry", async () => {
     const playground = await createPlayground();
     playground.provider.answer("appraisal", FAILED_ANSWER);
