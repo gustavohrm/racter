@@ -161,7 +161,7 @@ Recall, Appraise, Check, Reflect, and drafting a character's personality each as
 2. A model with only a JSON mode is asked for JSON, with the schema in the instruction.
 3. Any other model is asked for JSON in the instruction alone.
 
-Every answer is checked against the schema whatever the model promised, and an answer that fails is asked for again once, with the failure named. A second failure fails the step, as [A reply](#a-reply) says a failed step does. Rejected: only offering models that support structured outputs, which would drop most models tuned for roleplay, the ones people choose for how they write. Rejected: a separate model for the analytical steps, which is an open question above for the evaluation to settle, not a default.
+Every answer is checked against the schema whatever the model promised, and an answer that fails is asked for again once, with the failure named. An answer cut off at the [longest a request may get](providers.md#replies) is asked for again without being sent back, since the player would pay for the runaway text a second time. A second failure fails the step, as [A reply](#a-reply) says a failed step does. Rejected: only offering models that support structured outputs, which would drop most models tuned for roleplay, the ones people choose for how they write. Rejected: a separate model for the analytical steps, which is an open question above for the evaluation to settle, not a default.
 
 ## Contract
 

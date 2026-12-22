@@ -26,6 +26,11 @@ const KEY_URL = `${OPENROUTER_ORIGIN}/api/v1/key`;
 const MAX_MODELS = 2_000;
 const MAX_MODEL_STRING = 1_000;
 const MAX_JSON_SCAN_LENGTH = 1_000_000;
+/** The most tokens any answer may take, as docs/specs/providers.md#replies records, with why. */
+const MAX_ANSWER_TOKENS = 16_000;
+/** A limit that takes this share of the model's window, or more, is not sent: the prompt might not fit beside it. */
+const MAX_ANSWER_WINDOW_SHARE = 0.25;
+const TOO_LONG = "The answer was too long and was cut off";
 
 interface OpenRouterModelPayload {
   id?: unknown;
@@ -43,6 +48,10 @@ const EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
 interface OpenRouterModel extends ModelInfo {
   minimumReasoning?: { effort: "none" | (typeof EFFORTS)[number] } | { enabled: false };
+  /** The most tokens the model may answer with, where it is listed as fewer than any answer may take. */
+  maxAnswerTokens?: number;
+  /** The window of the host OpenRouter tries first, where it is smaller than the model's own. */
+  hostContextLength?: number;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -55,7 +64,7 @@ function boundedString(value: unknown): string | undefined {
     : undefined;
 }
 
-function contextLength(value: unknown): number | undefined {
+function tokenCount(value: unknown): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 100_000_000
     ? value
     : undefined;
@@ -93,6 +102,17 @@ function chatSettings(model: OpenRouterModel) {
   return model.minimumReasoning ? { extraBody: { reasoning: model.minimumReasoning } } : undefined;
 }
 
+/**
+ * The most tokens to ask the model for, or `undefined` to leave that to the model. OpenRouter refuses a request
+ * whose prompt and limit do not fit the window together, and for the smallest windows cuts the prompt instead.
+ * A window that small already ends an answer early.
+ */
+function answerLimit(model: OpenRouterModel): number | undefined {
+  const limit = Math.min(MAX_ANSWER_TOKENS, model.maxAnswerTokens ?? MAX_ANSWER_TOKENS);
+  const window = Math.min(model.contextLength, model.hostContextLength ?? model.contextLength);
+  return limit < window * MAX_ANSWER_WINDOW_SHARE ? limit : undefined;
+}
+
 /** Whether a chat can be asked of the model. The list also has entries that only take batches of requests. */
 function canChat({ endpoints }: OpenRouterModelPayload): boolean {
   return !Array.isArray(endpoints) || endpoints.includes(CHAT_PATH);
@@ -102,12 +122,15 @@ function modelInfo(value: unknown): OpenRouterModel | undefined {
   const record = asRecord(value) as OpenRouterModelPayload | undefined;
   const id = boundedString(record?.id);
   const name = boundedString(record?.name) ?? id;
-  const context = contextLength(record?.context_length);
+  const context = tokenCount(record?.context_length);
   if (!id || !name || context === undefined) {
     return undefined;
   }
   const version = boundedString(record?.canonical_slug);
-  const isModerated = asRecord(record?.top_provider)?.is_moderated;
+  const host = asRecord(record?.top_provider);
+  const isModerated = host?.is_moderated;
+  const maxAnswerTokens = tokenCount(host?.max_completion_tokens);
+  const hostContextLength = tokenCount(host?.context_length);
   const supported = Array.isArray(record?.supported_parameters)
     ? record.supported_parameters.filter((item): item is string => typeof item === "string")
     : [];
@@ -124,6 +147,8 @@ function modelInfo(value: unknown): OpenRouterModel | undefined {
     },
     ...(version === undefined ? {} : { version }),
     ...(typeof isModerated === "boolean" ? { isModerated } : {}),
+    ...(maxAnswerTokens !== undefined && maxAnswerTokens < MAX_ANSWER_TOKENS ? { maxAnswerTokens } : {}),
+    ...(hostContextLength !== undefined && hostContextLength < context ? { hostContextLength } : {}),
   };
 }
 
@@ -446,6 +471,7 @@ export function createOpenRouterProvider(options: {
             model: provider.chat(request.model.id as never, chatSettings(request.model)),
             instructions: request.instructions,
             messages: cacheMessages(request.messages),
+            maxOutputTokens: answerLimit(request.model),
             abortSignal: request.signal,
             maxRetries: 0,
             onError: () => undefined,
@@ -498,6 +524,7 @@ export function createOpenRouterProvider(options: {
         }),
       );
       for (let attempt = 0; attempt < 2; attempt += 1) {
+        finishReason = undefined;
         try {
           // The request's own instructions and messages go first, unchanged, so every step of a reply starts
           // with the same text and the provider's prompt cache applies; what differs per step goes last.
@@ -505,7 +532,10 @@ export function createOpenRouterProvider(options: {
           if (!request.model.supports.structuredOutputs) {
             tail.push({ role: "user", content: `Return only JSON matching this schema: ${answerInstruction}` });
           }
-          if (previous) {
+          if (failure === TOO_LONG) {
+            // Sending the runaway text back would bill the player for all of it again, and invite more of the same.
+            tail.push({ role: "user", content: `${TOO_LONG}. Answer again, briefly. Return only the JSON.` });
+          } else if (previous) {
             tail.push(
               { role: "assistant", content: previous },
               { role: "user", content: `That answer did not fit: ${failure}. Return only the corrected JSON.` },
@@ -526,6 +556,7 @@ export function createOpenRouterProvider(options: {
             instructions: request.instructions,
             messages: [...cacheMessages(request.messages), ...tail],
             output,
+            maxOutputTokens: answerLimit(request.model),
             ...(Object.keys(tools).length > 0 ? { tools, stopWhen: isStepCount(toolCount + 1) } : {}),
             abortSignal: request.signal,
             maxRetries: 0,
@@ -573,6 +604,9 @@ export function createOpenRouterProvider(options: {
             previous = previous || "The response could not be parsed";
             failure = "The response could not be parsed";
           }
+        }
+        if (mapFinishReason(finishReason) === "length") {
+          failure = TOO_LONG;
         }
       }
       throw invalidOutput(failure, mapFinishReason(finishReason) === "content-filter");

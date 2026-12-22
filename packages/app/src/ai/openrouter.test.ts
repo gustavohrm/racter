@@ -843,3 +843,96 @@ describe("a request the provider's filter turned away", () => {
     await expect(structured(chatResponse("no"))()).rejects.toMatchObject({ kind: "invalid-output", isBlocked: false });
   });
 });
+
+describe("the longest answer a request may get", () => {
+  const messages = [{ role: "user", content: PROMPT }] as const;
+  const shortStream = () => streamResponse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]);
+
+  async function limitsSent(listed: Record<string, unknown>): Promise<unknown[]> {
+    const limits: unknown[] = [];
+    const provider = objectProvider(
+      [shortStream(), chatResponse('{"answer":"ok"}')],
+      (body) => limits.push(body.max_tokens),
+      { ...baseModel, ...listed },
+    );
+    const [model] = await provider.listModels();
+    await consume(provider, { model: model!, instructions: PROMPT, messages });
+    await provider.generateObject({
+      model: model!,
+      instructions: PROMPT,
+      messages,
+      name: "answer",
+      schema: answerSchema,
+    });
+    return limits;
+  }
+
+  it.each([
+    { name: "a model that may write more", context: 1_048_576, top: { max_completion_tokens: 131_072 }, sent: 16_000 },
+    { name: "a model that lists no maximum", context: 200_000, top: { max_completion_tokens: null }, sent: 16_000 },
+    { name: "a model that says nothing of its host", context: 200_000, top: undefined, sent: 16_000 },
+    { name: "a maximum that is not a count", context: 200_000, top: { max_completion_tokens: 0 }, sent: 16_000 },
+    {
+      name: "a model whose own maximum is lower",
+      context: 128_000,
+      top: { max_completion_tokens: 4_000 },
+      sent: 4_000,
+    },
+    { name: "the smallest window it fits", context: 64_001, top: {}, sent: 16_000 },
+    { name: "a window it takes a quarter of", context: 64_000, top: {}, sent: undefined },
+    { name: "a small window", context: 8_192, top: { max_completion_tokens: 7_372 }, sent: undefined },
+    { name: "a host with a smaller window", context: 131_072, top: { context_length: 40_960 }, sent: undefined },
+  ])("asks for $sent tokens at most from $name", async ({ context, top, sent }) => {
+    await expect(limitsSent({ context_length: context, top_provider: top })).resolves.toEqual([sent, sent]);
+  });
+
+  describe.each([
+    { tier: "structured outputs", supports: { tools: false, structuredOutputs: true, jsonMode: true } },
+    { tier: "a JSON mode", supports: { tools: false, structuredOutputs: false, jsonMode: true } },
+    { tier: "neither", supports: { tools: false, structuredOutputs: false, jsonMode: false } },
+  ])("a structured answer cut off there, from a model with $tier", ({ supports }) => {
+    const RUNAWAY = '{"answer":"again and again';
+    const ask = (replies: Response[], bodies: Record<string, unknown>[] = []) =>
+      objectProvider(replies, (body) => bodies.push(body)).generateObject({
+        model: { ...allModel, supports },
+        instructions: PROMPT,
+        messages,
+        name: "answer",
+        schema: answerSchema,
+      });
+
+    it("is asked for once more, without sending the runaway text back", async () => {
+      const bodies: Record<string, unknown>[] = [];
+      const answer = await ask([chatResponse(RUNAWAY, "length"), chatResponse('{"answer":"short"}')], bodies);
+
+      expect(answer).toEqual({ answer: "short" });
+      expect(bodies).toHaveLength(2);
+      expect(instructionOf(bodies[1]!)).not.toContain("again and again");
+      expect((bodies[1]!.messages as { role: string }[]).map(({ role }) => role)).not.toContain("assistant");
+      expect(instructionOf(bodies[1]!)).toContain("too long");
+    });
+
+    it("fails as invalid-output, saying why, when it is cut off again", async () => {
+      const bodies: Record<string, unknown>[] = [];
+      await expect(
+        ask([chatResponse(RUNAWAY, "length"), chatResponse(RUNAWAY, "length")], bodies),
+      ).rejects.toMatchObject({
+        kind: "invalid-output",
+        isBlocked: false,
+        cause: { providerMessage: expect.stringContaining("too long") },
+      });
+      expect(bodies).toHaveLength(2);
+    });
+
+    it("names the second answer's own fault when only the first was cut off", async () => {
+      const unfinished = jsonResponse({
+        id: "response",
+        choices: [{ message: { role: "assistant", content: '{"answer":1}' } }],
+      });
+      const error = await ask([chatResponse(RUNAWAY, "length"), unfinished]).catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({ kind: "invalid-output" });
+      expect(JSON.stringify((error as Error).cause)).not.toContain("too long");
+    });
+  });
+});

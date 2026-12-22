@@ -27,3 +27,18 @@ describe("a reply longer than a story keeps", () => {
     expect(done).toMatchObject({ type: "done", message: { text: "x".repeat(99_999), isStopped: true } });
   });
 });
+
+describe("a reply cut off at the longest answer a model may give", () => {
+  it("keeps what was written, marked stopped", async () => {
+    const playground = await createPlayground();
+    playground.provider.stream({ chunks: ["And then", " she"], finishReason: "length" });
+
+    const done = lastEvent(await collect(playground.engine.send(STORY_ID, "Go on.")));
+
+    expect(done).toMatchObject({ type: "done", message: { text: "And then she", isStopped: true } });
+    expect((await playground.storage.messages.list(STORY_ID)).at(-1)).toMatchObject({
+      text: "And then she",
+      isStopped: true,
+    });
+  });
+});

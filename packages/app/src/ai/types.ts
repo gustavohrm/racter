@@ -120,7 +120,8 @@ export interface TextProvider {
    * Asks for an answer in the schema's shape, using the strongest promise the model makes.
    *
    * @remarks
-   * An answer that fails the schema is asked for again once, with the failure named.
+   * An answer that fails the schema is asked for again once, with the failure named. One that ended at the
+   * longest answer a request may get is not sent back with it.
    *
    * @throws {@link ProviderError} of kind `invalid-output` when the second answer fails too.
    */

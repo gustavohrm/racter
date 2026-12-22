@@ -230,7 +230,7 @@ function writeRecalledNotes(
  * Yields a `thinking` event as each step before the reply starts, and `text` events as the reply streams. A
  * signal aborted before Speak ends the reply as stopped, with nothing saved; aborted during Speak, the reply is
  * saved with what was written and `isStopped`, as is a reply that reaches the length a message keeps, which ends
- * there. A reply the provider's content filter ended is saved with `isFiltered`. Saving is the engine's.
+ * there, or the longest answer the model may give. A reply the provider's content filter ended is saved with `isFiltered`. Saving is the engine's.
  *
  * @throws {@link ProviderError} when a step fails, and {@link EmbedderError} never: search by meaning that cannot
  * run gives way to search by words.
@@ -404,6 +404,7 @@ export async function* runPipeline(
         }
       } else {
         isFiltered = event.reason === "content-filter";
+        isCut = event.reason === "length";
       }
     }
   } catch (error) {
