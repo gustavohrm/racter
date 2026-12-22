@@ -545,7 +545,7 @@ it("sends keys only in Authorization headers and only to OpenRouter", async () =
   await provider.listModels();
   await provider.checkKey(WORKING_KEY);
   await consume(provider, { model: allModel, instructions: PROMPT, messages: [{ role: "user", content: PROMPT }] });
-  expect(seen.every((item) => item.url.startsWith(OPENROUTER))).toBe(true);
+  expect(seen.every((item) => new URL(item.url).origin === OPENROUTER)).toBe(true);
   expect(seen.filter((item) => item.url.endsWith("/models"))[0]?.authorization).toBeNull();
   expect(seen.filter((item) => item.url.endsWith("/key"))[0]?.authorization).toBe(`Bearer ${WORKING_KEY}`);
   expect(seen.filter((item) => item.url.endsWith("/chat/completions"))[0]?.authorization).toBe(`Bearer ${WORKING_KEY}`);
