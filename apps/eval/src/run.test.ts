@@ -426,6 +426,67 @@ async function paused() {
   return { ...options, slug, report: result!.report, raw: join(options.root, ".out", slug), provider: judgeOnly(3) };
 }
 
+it("keeps per-request usage across resume and charges tool rounds and judging once", async () => {
+  const options = await setup(false);
+  const usage = {
+    prompt_tokens: 100,
+    completion_tokens: 20,
+    cost: 0.002,
+    prompt_tokens_details: { cached_tokens: 60, cache_write_tokens: 10 },
+    completion_tokens_details: { reasoning_tokens: 5 },
+  };
+  const spend = trackSpend(randomUUID(), async (input) =>
+    String(input).endsWith("/key")
+      ? Response.json({ data: { usage: 0 } })
+      : Response.json({ choices: [{ message: { content: "ignored" } }], usage }),
+  );
+  const post = (role: string) =>
+    spend.fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      body: JSON.stringify({ messages: [{ role, content: "ignored" }] }),
+    });
+  function measured(provider: TextProvider): TextProvider {
+    return {
+      ...provider,
+      async generateObject<T>(request: ObjectRequest<T>) {
+        await post("user");
+        if (request.name === "appraisal") {
+          await post("tool");
+        }
+        return provider.generateObject(request);
+      },
+      async *streamText(request) {
+        await post("user");
+        yield* provider.streamText(request);
+      },
+    };
+  }
+  const result = await run({ ...options, spend, provider: measured(options.provider) });
+  const slug = basename(result!.report, ".md");
+  await pass(options.root);
+  await resume({ ...options, slug, spend, provider: measured(judgeOnly(3)) });
+  const records = await readJson(join(options.root, ".out", slug, "usage.json"));
+  expect(records).toHaveLength(45);
+  expect(records).toContainEqual({
+    model: "a/cheap",
+    version: "full",
+    step: "appraise",
+    toolRound: true,
+    input: 100,
+    cached: 60,
+    written: 10,
+    output: 20,
+    reasoning: 5,
+    cost: 0.002,
+  });
+  const report = await readFile(result!.report, "utf8");
+  expect(report).toContain("Reported cost USD 0.090000 across 45 requests");
+  expect(report).toContain("### a/cheap / full");
+  expect(report).toContain("| appraise | 4 | 2 | 400 | 240 | 60.0% | 40 | 80 | 20 | 0.008000 |");
+  expect(report).toContain("### " + config.judge + " / baseline");
+  expect(report).toContain("| judge | 3 | 0 | 300 |");
+}, 20000);
+
 it("replaces the partial report in place with the same results as a calibrated run", async () => {
   const options = await paused();
   await pass(options.root);

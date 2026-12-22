@@ -17,6 +17,7 @@ import { withRetries, type Wait } from "./retry.ts";
 import type { SpendTracker } from "./spend.ts";
 import { readRun, type SavedRun } from "./state.ts";
 import { exactWin, matches, score } from "./stats.ts";
+import { labelSteps, previousUsage, withUsage, type RequestUsage } from "./usage.ts";
 
 interface Services {
   wait?: Wait;
@@ -56,7 +57,7 @@ function paid(options: Services, budget: number) {
     blocked: wallet.stopAtBudget,
     takeFailure: options.spend.takeFailure,
   });
-  return { wallet, provider };
+  return { wallet, provider: labelSteps(provider) };
 }
 
 async function prepare(options: RunOptions, source: string) {
@@ -120,7 +121,7 @@ async function restore(play: Play, memories: Map<string, Promise<MemoryVersion[]
   if (!pending) {
     pending = (async () => {
       const existing = await readCache(play.file, play.transcript);
-      const memory = existing ?? (await buildMemory(play, play.file));
+      const memory = existing ?? (await withUsage(play.model.id, play.version, () => buildMemory(play, play.file)));
       return memory;
     })();
     memories.set(play.file, pending);
@@ -133,6 +134,7 @@ async function restore(play: Play, memories: Map<string, Promise<MemoryVersion[]
 }
 
 function evidence(seed: number) {
+  const usage: RequestUsage[] = [];
   const replies: Reply[] = [];
   const exact: Comparison[] = [];
   const pairs: RunPair[] = [];
@@ -155,14 +157,14 @@ function evidence(seed: number) {
     pairs.push({ story, model, kind, pair });
     targets.push(target);
   }
-  return { seed, replies, exact, pairs, targets, judgments, completed, compare };
+  return { seed, replies, exact, pairs, targets, judgments, completed, compare, usage };
 }
 type Evidence = ReturnType<typeof evidence>;
 
 async function answer(session: Awaited<ReturnType<typeof restore>>, index: number): Promise<Reply> {
   const { transcript, model, version } = session;
   const probe = transcript.probes[index]!;
-  const saved = await probeReply(session, probe);
+  const saved = await withUsage(model.id, version, () => probeReply(session, probe));
   const expected = probe.expected;
   const correct = expected ? matches(saved.text, typeof expected === "string" ? [expected] : expected) : undefined;
   return { story: transcript.name, index, model: model.id, version, ...saved, kind: probe.kind, correct };
@@ -222,9 +224,17 @@ function results(data: Evidence, complete: boolean) {
   return { comparisons: ablations ? comparisons : baseline, ablations };
 }
 
+async function saveUsage(raw: string, data: Evidence, spend: SpendTracker) {
+  const records = await spend.takeUsage();
+  if (records.length) {
+    data.usage = data.usage.concat(records);
+    await save(join(raw, "usage.json"), data.usage);
+  }
+}
+
 async function judgeRemaining(
   data: Evidence,
-  context: { provider: TextProvider; model: ModelInfo; raw: string; spent: () => number },
+  context: { provider: TextProvider; model: ModelInfo; raw: string; spent: () => number; spend: SpendTracker },
 ) {
   // Baseline pairs come first. Decide whether to pay for ablations only once all baseline scores are in.
   let startedAblations = false;
@@ -237,8 +247,11 @@ async function judgeRemaining(
     }
     // Persist each verdict before paying for the next one.
     /* oxlint-disable no-await-in-loop */
-    const answer = await judge(context, data.pairs[index]!.pair);
+    const answer = await withUsage(context.model.id, data.targets[index]!.opponent, () =>
+      judge(context, data.pairs[index]!.pair),
+    );
     data.judgments.push({ index, spent: context.spent(), swapped: orderPair(data.seed, index), answer });
+    await saveUsage(context.raw, data, context.spend);
     await save(join(context.raw, "judgments.json"), data.judgments);
     /* oxlint-enable no-await-in-loop */
   }
@@ -335,8 +348,10 @@ export async function run(options: RunOptions) {
     judging: false,
   };
   const session = { slug, raw, report, config, transcripts, state, data, print };
+  data.usage = await spend.takeUsage();
   try {
     await Promise.all([
+      save(join(raw, "usage.json"), data.usage),
       save(join(raw, "replies.json"), data.replies),
       save(join(raw, "pairs.json"), { seed, pairs: data.pairs }),
       save(join(raw, "judgments.json"), data.judgments),
@@ -405,9 +420,10 @@ async function judgeRun(
     spend,
     wallet,
     budget,
-    work: () => judgeRemaining(data, { provider, model, raw, spent }),
+    work: () => judgeRemaining(data, { provider, model, raw, spent, spend }),
   });
   const { cost } = judging;
+  await saveUsage(raw, data, spend);
   state.judgeCost = {
     spent: previous.spent + cost.spent,
     actual: previous.actual === undefined || cost.actual === undefined ? undefined : previous.actual + cost.actual,
@@ -443,6 +459,7 @@ async function finish(
       config,
       transcripts,
       replies: data.replies,
+      usage: data.usage,
       completed: data.completed,
       stopReason: failure?.reason ?? outcome.stopReason,
     }),
@@ -492,6 +509,7 @@ export async function resume(options: Services & { slug: string; budget?: number
     throw new EvalError("The app source hash changed.");
   }
   const data = restoreEvidence(saved);
+  data.usage = await previousUsage(raw);
   await requireCalibration(root, config.judge);
   const budget = options.budget ?? config.budget;
   const { provider, wallet } = paid(options, budget);
