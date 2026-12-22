@@ -44,6 +44,7 @@ The MVP is a preview. These land before anything is called stable:
 - **Images:** pictures of scenes and characters, inline in the story, with the user's image provider and key.
 - **Voice:** characters read aloud on request, with the user's speech provider and key, and voice settings that stick.
 - **Translations:** the interface in more languages than English. Which ones is decided then.
+- **A check with adult content:** a transcript with violence and sex between adults, played on models that run without a content filter, to confirm that the steps behind each reply keep working. A step that refuses outright shows on screen as memory falling behind; one that answers in the expected shape while leaving out or softening what happened would lose it with nothing on screen.
 - **Desktop app:** a desktop host for the same app, built with Tauri, which can also sign in with a subscription instead of an API key where the provider's terms allow a third-party app to. Web pages cannot use those sign-in flows, which is why it waits for a desktop host, and [Architecture](architecture.md#signing-in-with-a-subscription) records why a Claude plan is not promised.
 
 ## Later: maybe
@@ -53,6 +54,8 @@ Ideas worth keeping, with no promise attached:
 - **Export and import:** stories as a file, for backups and for moving between browsers. High on this list, since a cleared browser currently takes every story with it.
 - **Character library:** ready-made characters, universes, and scenarios, and sharing them as files.
 - **Getting past provider refusals:** presets or prompts that make a model refuse less. Racter ships none in the MVP and makes no promise either way; worth a look once the core works.
+- **Picking a model that allows the story:** the model picker marks the models OpenRouter runs behind a content filter of its own, and a reply the model refused offers another model to try. Both leave the rules to the provider, as [Content](specs/content.md#your-provider-your-rules) records; they only make the rules visible before a story runs into them.
+- **Reply style per story:** a setting for how long replies run and how much humour they carry, changed whenever the player's mood does. The evaluation measures the simulation, not one reader's taste, so style is the player's to set rather than something tuned into the pipeline.
 - **Branching** a story from any message.
 - **A site** for Racter, separate from the app.
 - **Offline use** through a service worker, for the parts that do not need a model, which is most of reading.
