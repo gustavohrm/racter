@@ -19,6 +19,7 @@
 @import "./styles/screens.css";
 @import "./styles/story.css";
 @import "./styles/models.css";
+@import "./styles/model-pages.css";
 @import "./styles/drafting.css";
 
 /* Tailwind generates the classes it finds in the files it scans. The app's live in this package, which a host

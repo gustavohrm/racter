@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,8 @@ import { createScriptedProvider } from "../ai/scripted";
 import type { ModelInfo } from "../ai/types";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
+import { modelUse } from "../storage/fixtures";
+import type { ModelUse } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices } from "../test/services";
 import { ModelButton } from "./model-button";
@@ -38,6 +40,10 @@ const LANTERN = model("acme/lantern", "Acme: Lantern", { isForRoleplay: true });
 const TINDER = model("acme/tinder", "Acme: Tinder", { isForRoleplay: true, pricing: { input: 0.034, output: 0 } });
 const LEDGER = model("other/ledger", "Ledger", { pricing: { input: null, output: null } });
 const MODELS = [EMBER, LANTERN, TINDER, LEDGER];
+/** Three of the models we tested, in another order than ours. */
+const GLM = model("z-ai/glm-5.3-flash", "Z.AI: GLM 5.3 Flash", { isForRoleplay: true });
+const MUSE = model("meta/muse-ember-1.1", "Meta: Muse Ember 1.1", { isModerated: true });
+const DEEPSEEK = model("deepseek/deepseek-v4.1-flash-1214", "DeepSeek: DeepSeek V4.1 Flash 1214");
 
 function Harness({ initial }: { initial: string | undefined }) {
   const [value, setValue] = useState(initial);
@@ -57,11 +63,13 @@ async function open({
   value = EMBER.id as string | undefined,
   models = MODELS,
   favorites = [] as string[],
+  uses = [] as ModelUse[],
   listModels = undefined as undefined | (() => Promise<ModelInfo[]>),
 } = {}) {
   const provider = createScriptedProvider({ models });
   const services = createTestServices({ provider: listModels ? { ...provider, listModels } : provider });
   await services.preferences.setFavoriteModelIds(favorites);
+  await Promise.all(uses.map((use) => services.storage.uses.put(use)));
   renderScreen(<Harness initial={value} />, { services });
   await userEvent.click(await screen.findByRole("button", { name: /^(Model:|Choose a model)/ }));
   return { services, menu: await screen.findByRole("dialog", { name: "Choose a model" }) };
@@ -73,10 +81,22 @@ function listed(menu: HTMLElement): (string | null | undefined)[] {
 }
 
 describe("what the menu opens on", () => {
-  it("lists the roleplay models while there are no favorites, under the model in use", async () => {
+  it("lists the models we tested while there are no favorites, in our order, under the model in use", async () => {
+    const { menu } = await open({ models: [LANTERN, GLM, MUSE, DEEPSEEK, EMBER] });
+
+    expect(await within(menu).findByRole("button", { name: "Tested", pressed: true })).toBeVisible();
+    expect(within(menu).getByRole("region", { name: "In use" })).toHaveTextContent("Ember");
+    const start = within(menu).getByRole("region", { name: "Start with one of these" });
+    expect(listed(start)).toEqual(["DeepSeek V4.1 Flash 1214", "Muse Ember 1.1"]);
+    expect(listed(within(menu).getByRole("region", { name: "Also tested" }))).toEqual(["GLM 5.3 Flash"]);
+    expect(listed(menu)).toHaveLength(4);
+  });
+
+  it("lists the models OpenRouter has for roleplay on request, under the model in use", async () => {
     const { menu } = await open();
 
-    expect(await within(menu).findByRole("button", { name: /Roleplay/, pressed: true })).toBeVisible();
+    await userEvent.click(await within(menu).findByRole("button", { name: /^Roleplay/, pressed: false }));
+
     expect(within(menu).getByRole("region", { name: "In use" })).toHaveTextContent("Ember");
     expect(listed(menu)).toEqual(["Ember", "Lantern", "Tinder"]);
   });
@@ -91,20 +111,20 @@ describe("what the menu opens on", () => {
     expect(listed(menu)).toEqual(["Ember", "Lantern", "Tinder", "Ledger"]);
   });
 
-  it("shows every model when the provider labels none and there are no favorites", async () => {
+  it("shows every model when none of them is tested and there are no favorites", async () => {
     const { menu } = await open({ models: [EMBER, LEDGER] });
 
     await within(menu).findByRole("button", { name: /Favorites/ });
-    expect(within(menu).queryByRole("button", { name: /Roleplay/ })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: /Tested|Roleplay/ })).not.toBeInTheDocument();
     expect(listed(menu)).toEqual(["Ember", "Ledger"]);
   });
 
   it("shows all from the foot of a filtered list", async () => {
-    const { menu } = await open();
+    const { menu } = await open({ models: [EMBER, LANTERN, DEEPSEEK] });
 
-    await userEvent.click(await within(menu).findByRole("button", { name: "Show all 4 models" }));
+    await userEvent.click(await within(menu).findByRole("button", { name: "Show all 3 models" }));
 
-    expect(listed(menu)).toHaveLength(4);
+    expect(listed(menu)).toEqual(["Ember", "Lantern", "DeepSeek V4.1 Flash 1214"]);
   });
 });
 
@@ -118,6 +138,16 @@ describe("finding a model", () => {
     expect(listed(menu)).toEqual(["Tinder", "Lantern"]);
     expect(within(menu).getByRole("region", { name: "Not in your favorites" })).toHaveTextContent("Lantern");
     expect(within(menu).getByText("2 models.")).toBeInTheDocument();
+  });
+
+  it("lists the untested matches after the tested ones", async () => {
+    const { menu } = await open({ models: [EMBER, MUSE, DEEPSEEK] });
+    await within(menu).findByRole("button", { name: "Tested", pressed: true });
+
+    await userEvent.type(within(menu).getByRole("searchbox"), "ember");
+
+    expect(listed(menu)).toEqual(["Muse Ember 1.1", "Ember"]);
+    expect(listed(within(menu).getByRole("region", { name: "Not tested" }))).toEqual(["Ember"]);
   });
 
   it("says so when nothing has that name", async () => {
@@ -164,22 +194,59 @@ describe("a row", () => {
     );
   });
 
+  it("says what a tested model remembered, and which models are filtered", async () => {
+    const { menu } = await open({ models: [MUSE, DEEPSEEK, LANTERN], favorites: [MUSE.id, DEEPSEEK.id, LANTERN.id] });
+
+    expect(await within(menu).findByRole("button", { name: /^Muse Ember 1\.1[^:]*$/ })).toHaveAccessibleName(
+      /Remembered 31 of 34\s*Filtered/,
+    );
+    const deepseek = within(menu).getByRole("button", { name: /^DeepSeek V4\.1[^:]*$/ });
+    expect(deepseek).toHaveAccessibleName(/Remembered 28 of 34/);
+    expect(deepseek).not.toHaveAccessibleName(/Filtered/);
+    expect(within(menu).getByRole("button", { name: /^Lantern[^:]*$/ })).not.toHaveAccessibleName(/Remembered/);
+  });
+
+  it("says at the foot what the model did for the player", async () => {
+    const { menu } = await open({
+      uses: [modelUse({ id: "1", modelId: EMBER.id }), modelUse({ id: "2", modelId: EMBER.id, refusal: undefined })],
+    });
+    const row = await within(menu).findByRole("button", { name: /^Tinder[^:]*$/ });
+    const foot = menu.querySelector(".model-menu-foot");
+    await waitFor(() => {
+      expect(foot).toHaveTextContent("You: 2 replies, 1 refused");
+    });
+
+    await userEvent.hover(row);
+
+    expect(foot).toHaveTextContent("Not played yet");
+  });
+
+  it("leads to the comparison of all models in a new tab, which leaves the story alone", async () => {
+    const { menu } = await open();
+
+    const link = await within(menu).findByRole("link", { name: "Compare models, in a new tab" });
+
+    expect(link).toHaveAttribute("href", "/models");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
   it("has its exact price at the foot of the menu while it is pointed at, and the model in use's otherwise", async () => {
     const { menu } = await open();
     const row = await within(menu).findByRole("button", { name: /^Tinder[^:]*$/ });
     const foot = menu.querySelector(".model-menu-foot");
-    expect(foot).toHaveTextContent("Ember · 128K context");
+    expect(foot).toHaveTextContent("Ember128K context");
 
     await userEvent.hover(row);
-    expect(foot).toHaveTextContent("Tinder · 128K context");
+    expect(foot).toHaveTextContent("Tinder128K context");
     expect(foot).toHaveTextContent("$0.034 to read");
 
     await userEvent.unhover(row);
-    expect(foot).toHaveTextContent("Ember · 128K context");
+    expect(foot).toHaveTextContent("Ember128K context");
   });
 
   it("keeps a starred model as a favorite, without moving the list under the pointer", async () => {
     const { services, menu } = await open();
+    await userEvent.click(await within(menu).findByRole("button", { name: /^Roleplay/ }));
     const star = await within(menu).findByRole("button", { name: "Tinder: favorite", pressed: false });
 
     await userEvent.click(star);

@@ -47,3 +47,26 @@ export function formatPrice(price: number | null): string {
 export function formatContext(contextLength: number): string {
   return t("models.context", { size: i18n.formatNumber(contextLength, { notation: "compact" }) });
 }
+
+/** The same as a fact with a heading of its own: `1M tokens`. */
+export function formatTokens(count: number): string {
+  return t("models.record.provider.contextIs", { size: i18n.formatNumber(count, { notation: "compact" }) });
+}
+
+/** A day of our tests, given as `YYYY-MM-DD`, in the active language. */
+export function formatDay(day: string): string {
+  return i18n.formatDate(new Date(`${day}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" });
+}
+
+/** A day something happened to the player, in their own time zone, with the year only when it is another one. */
+export function formatMoment(at: number, now: number, month: "long" | "short"): string {
+  const isThisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+  return i18n.formatDate(at, { month, day: "numeric", ...(isThisYear ? {} : { year: "numeric" }) });
+}
+
+/** What was spent, in dollars and cents, and "under $0.01" for what would round to nothing. */
+export function formatSpent(cost: number): string {
+  return cost > 0 && cost < 0.01
+    ? t("models.record.you.underCent")
+    : i18n.formatNumber(cost, { style: "currency", currency: "USD" });
+}

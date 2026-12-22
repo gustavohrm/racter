@@ -92,6 +92,7 @@ export function CommandPalette({ library, onClose }: { library: Library | undefi
       { id: "home", icon: "ic-phosphor-books", label: t("frame.nav.home"), run: open("/") },
       { id: "characters", icon: "ic-phosphor-users", label: t("frame.nav.characters"), run: open("/characters") },
       { id: "personas", icon: "ic-phosphor-user-circle", label: t("frame.nav.personas"), run: open("/personas") },
+      { id: "models", icon: "ic-phosphor-cpu", label: t("frame.nav.models"), run: open("/models") },
       { id: "settings", icon: "ic-phosphor-gear", label: t("frame.nav.settings"), run: open("/settings") },
       { id: "light", icon: "ic-phosphor-sun", label: t("frame.palette.light"), run: () => chooseTheme("light") },
       { id: "dark", icon: "ic-phosphor-moon", label: t("frame.palette.dark"), run: () => chooseTheme("dark") },
@@ -103,7 +104,7 @@ export function CommandPalette({ library, onClose }: { library: Library | undefi
     group,
     items: commands
       .filter((command) => command.group === group && matches(command, words))
-      .slice(0, GROUP_MAX + (group === "actions" ? 2 : 0)),
+      .slice(0, GROUP_MAX + (group === "actions" ? 3 : 0)),
   })).filter(({ items }) => items.length > 0);
   const shown = groups.flatMap(({ items }) => items);
   const marked = shown[Math.min(at, shown.length - 1)];

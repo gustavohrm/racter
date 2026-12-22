@@ -19,6 +19,7 @@ export function useScrollMemory(pane: RefObject<HTMLElement | null>): void {
   const { key, pathname } = useLocation();
   const kind = useNavigationType();
   const places = useRef(new Map<string, number>());
+  const last = useRef<string | undefined>(undefined);
 
   useLayoutEffect(() => {
     const element = pane.current;
@@ -26,12 +27,15 @@ export function useScrollMemory(pane: RefObject<HTMLElement | null>): void {
       return;
     }
     const known = places.current;
-    const wanted = kind === "POP" ? (known.get(key) ?? 0) : 0;
     const scroller = scrollerOf(element);
+    // A screen that keeps a filter in its address is still the same screen, wherever it is scrolled to.
+    const isSame = kind === "REPLACE" && last.current === pathname;
+    last.current = pathname;
+    const wanted = isSame ? scroller.scrollTop : kind === "POP" ? (known.get(key) ?? 0) : 0;
     scroller.scrollTop = wanted;
     const started = performance.now();
     const retry =
-      wanted > 0
+      wanted > 0 && !isSame
         ? setInterval(() => {
             scroller.scrollTop = wanted;
             if (scroller.scrollTop >= wanted - 1 || performance.now() - started > RESTORE_LIMIT_MS) {
@@ -42,6 +46,9 @@ export function useScrollMemory(pane: RefObject<HTMLElement | null>): void {
 
     function remember() {
       known.set(key, scrollerOf(element!).scrollTop);
+    }
+    if (isSame) {
+      remember();
     }
     window.addEventListener("scroll", remember, { capture: true, passive: true });
     return () => {

@@ -1,0 +1,557 @@
+/* The Models page, and the page of one model. */
+
+/* The list. Its rows and the words over them share one grid, so a figure stands under what it means. */
+.models-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 17rem;
+  height: 2.25rem;
+  margin-inline-start: auto;
+  padding: 0 0.875rem;
+  border-radius: 99px;
+  background: var(--color-sheet);
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  cursor: text;
+}
+.models-search:focus-within {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+.models-search > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  outline: none;
+}
+.models-search > input::placeholder {
+  color: var(--color-quiet);
+}
+.models-intro {
+  max-width: 40rem;
+  margin-block-start: -0.875rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.models-group {
+  --models-columns: minmax(0, 1fr) 7.5rem 7rem 6.5rem 2.25rem;
+  display: grid;
+  gap: 0.625rem;
+}
+.models-group[data-played] {
+  --models-columns: minmax(0, 1fr) 7.5rem 7rem 6.5rem 6.5rem 2.25rem;
+}
+.models-head,
+.models-row {
+  display: grid;
+  grid-template-columns: var(--models-columns);
+  column-gap: 1rem;
+  align-items: center;
+  padding-inline: 1rem 0.625rem;
+}
+.models-head {
+  align-items: end;
+  padding-inline-start: 0;
+}
+.models-head .page-count {
+  margin-inline-start: 0.5rem;
+}
+.models-column {
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.models-column:is([data-column="replies"], [data-column="price"]),
+.models-cost {
+  text-align: end;
+}
+.models-column[data-column="filtered"],
+.models-filter {
+  padding-inline-start: 1rem;
+}
+.models-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.models-none {
+  padding-block: 1.5rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.models-row {
+  position: relative;
+  min-height: 4.25rem;
+  padding-block: 0.625rem;
+  transition: background-color 0.12s;
+}
+/* Hundreds of rows: the ones out of sight are left out of the work of laying out and painting the page. */
+[aria-labelledby="models-rest"] .models-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.25rem;
+}
+.models-main {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.models-main > .maker {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.models-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.models-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+/* The whole row opens the model, and only its name is the link. */
+.models-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.models-name:focus-visible {
+  outline: none;
+}
+.models-row:has(.models-name:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+.models-row > .model-star {
+  position: relative;
+  z-index: 1;
+}
+.models-about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.models-cells {
+  display: contents;
+}
+.models-cells > * {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.models-cells b {
+  font-weight: 500;
+}
+.models-cells small {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.models-remembered {
+  display: grid;
+  gap: 0.25rem;
+}
+.models-you {
+  display: grid;
+}
+.remembered-bar {
+  display: block;
+  height: 0.25rem;
+  border-radius: 99px;
+  background: var(--color-chosen);
+  overflow: hidden;
+}
+.remembered-bar > i {
+  display: block;
+  width: calc(var(--part) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-text);
+  transform-origin: 0 50%;
+  animation: bar-grow 0.6s var(--ease-out) both;
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.models-facts {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .models-row:hover {
+    background: var(--color-hover);
+  }
+}
+
+/* One model: who it is, then what each source says of it, kept apart. */
+.record-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  margin-block-end: -0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: color 0.12s;
+}
+.record-back > i {
+  transition: transform 0.24s var(--ease-out);
+}
+.record-hero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.record-hero > .maker {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  font-size: 1.75rem;
+}
+.record-title {
+  flex: 1;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.record-title > .page-title {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.record-lede {
+  color: var(--color-quiet);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+.record-acts {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.record-acts > .model-star {
+  font-size: 1.125rem;
+}
+.record-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  align-items: start;
+  gap: 2rem;
+}
+.record-columns:not(:has(> aside)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.record-column {
+  display: grid;
+  gap: 2rem;
+  min-width: 0;
+}
+.record-column > section {
+  display: grid;
+  gap: 0.625rem;
+}
+.record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+.record-head > p {
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+}
+.record-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1rem;
+}
+.record-figures > p {
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+}
+.record-figures b {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.record-figures .price-level {
+  color: inherit;
+  font: inherit;
+}
+.record-figures p > span {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.record-log {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border-block-start: 1px solid var(--color-hairline);
+}
+.record-log > ul {
+  width: 100%;
+}
+/* Its word starts where the dates do. */
+.record-log > .btn {
+  margin-inline-start: -0.3125rem;
+}
+.record-log li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.5rem;
+  font-size: 0.875rem;
+}
+.record-log time,
+.record-log p {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.record-log a {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.record-none {
+  padding: 1rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.record-tests {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1rem;
+  border-block-start: 1px solid var(--color-hairline);
+}
+.record-score {
+  display: grid;
+  gap: 0.125rem;
+}
+.record-score > h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.record-marks {
+  display: grid;
+  grid-template-columns: repeat(34, minmax(0, 1fr));
+  grid-auto-rows: 1.75rem;
+  gap: 3px;
+}
+.record-marks > i {
+  border-radius: 2px;
+  background: var(--color-text);
+  transform-origin: 50% 100%;
+  animation: mark-rise 0.4s var(--ease-out) both;
+}
+.record-marks > .is-missed {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+}
+@keyframes mark-rise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.3);
+  }
+}
+.record-forgot {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.record-forgot > h3 {
+  font-weight: 400;
+}
+.record-others {
+  display: grid;
+  gap: 0.75rem;
+}
+.record-others > ul {
+  display: grid;
+  gap: 0.5rem;
+}
+.record-others li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 1.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.record-others b {
+  font-weight: 500;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.record-others li:not([data-this]) .remembered-bar > i {
+  background: var(--color-quiet);
+}
+.record-others li[data-this] {
+  color: var(--color-text);
+  font-weight: 500;
+}
+.record-facts {
+  display: grid;
+  padding: 0.375rem 1rem;
+}
+.record-facts > div {
+  padding-block: 0.625rem;
+}
+.record-facts dt {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.record-facts dd {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .record-back:hover,
+  .record-others a:hover {
+    color: var(--color-text);
+  }
+  .record-back:hover > i {
+    transform: translateX(-2px);
+  }
+  :is(.record-others, .record-log) a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+@media (pointer: coarse) {
+  .record-back {
+    min-height: 2.75rem;
+    margin-block: -0.75rem;
+  }
+  .record-others > ul {
+    gap: 0;
+  }
+  .record-others li {
+    min-height: 2.75rem;
+  }
+  .record-others a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+
+/* The sidebar takes its part of a window, so these follow the room the page has, not the window's. */
+.models-page,
+.record {
+  container-type: inline-size;
+}
+@container (max-width: 51.99rem) {
+  .record-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* No room for columns: each row says its figures in a line under its name. */
+  .models-head {
+    display: block;
+  }
+  .models-column,
+  .models-cells {
+    display: none;
+  }
+  .models-row {
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+    gap: 0.5rem 0.25rem;
+    padding-block: 0.875rem;
+    padding-inline-end: 0.25rem;
+  }
+  .models-main {
+    align-items: start;
+  }
+  .models-row > .model-star {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-block-start: -0.5rem;
+  }
+  .models-facts {
+    position: static;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.75rem;
+    width: auto;
+    height: auto;
+    padding-inline-start: 3.125rem;
+    clip-path: none;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+  }
+  .models-facts-you {
+    flex-basis: 100%;
+    color: var(--color-quiet);
+  }
+}
+@container (max-width: 35.99rem) {
+  .record-hero {
+    flex-wrap: wrap;
+  }
+  .record-title {
+    flex-basis: 60%;
+  }
+  .record-acts {
+    width: 100%;
+  }
+  .record-acts > .btn {
+    flex: 1;
+  }
+}
+@container (max-width: 27.99rem) {
+  .record-figures {
+    gap: 0.75rem;
+  }
+  .record-marks {
+    grid-template-columns: repeat(17, minmax(0, 1fr));
+    grid-auto-rows: 1.5rem;
+  }
+}
+@media (max-width: 47.99rem) {
+  .page-head:has(.models-search) {
+    flex-wrap: wrap;
+  }
+  .models-search {
+    width: 100%;
+    height: 2.75rem;
+    font-size: 1rem;
+  }
+  .models-intro {
+    margin-block-start: -0.5rem;
+  }
+}

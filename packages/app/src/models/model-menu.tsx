@@ -5,12 +5,19 @@ import type { ModelInfo } from "../ai/types";
 import { t, useT } from "../i18n";
 import { ErrorAlert } from "../ui/error-alert";
 import { IconButton } from "../ui/icon-button";
+import { Link } from "../ui/link";
+import { countUses } from "./count-uses";
+import type { UseCount } from "./count-uses";
+import { FavoriteStar } from "./favorite-star";
+import { FilterChip } from "./filter-chip";
 import { formatContext, formatPrice } from "./format";
 import { MakerMark } from "./maker-mark";
 import { labelOf } from "./makers";
 import { PriceLevel } from "./price-level";
 import { indexModels, searchModels } from "./search-models";
+import { QUESTIONS, rememberedBy, resultOf, TEST_RESULTS } from "./test-results";
 import { useFavorites } from "./use-favorites";
+import { useModelUses } from "./use-model-uses";
 import { useModels } from "./use-models";
 
 /** This many rows are quick to render and to move through; the search reaches the rest. */
@@ -19,7 +26,14 @@ const MAX_ROWS = 100;
 const GAP = 8;
 const WIDTH = 432;
 
-type Filter = "favorites" | "roleplay";
+type Filter = "favorites" | "tested" | "roleplay";
+
+/** What a search calls the models its filter would hide. */
+const OTHERS_LABELS = {
+  favorites: "models.notFavorites",
+  tested: "models.notTested",
+  roleplay: "models.notRoleplay",
+} as const satisfies Record<Filter, string>;
 
 interface ModelMenuProps {
   /** What opened the menu, which it opens beside. */
@@ -54,8 +68,8 @@ function placeBeside(anchor: HTMLElement): CSSProperties {
  * The provider's models beside the control that opened them. Pressing one chooses it.
  *
  * @remarks
- * It opens on the favorites, or on the provider's roleplay models while there are no favorites, and either filter
- * is one press from off. A search looks through every model, whatever the filter: what the filter would hide is
+ * It opens on the favorites, or on the models we tested while there are no favorites, and either filter is one press
+ * from off. A search looks through every model, whatever the filter: what the filter would hide is
  * listed after what it keeps. The arrow keys move focus and choose nothing, because a key press must not move a
  * story to a model that bills differently.
  */
@@ -64,6 +78,7 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
   const id = useId();
   const [models, reload] = useModels();
   const [favorites, toggleFavorite] = useFavorites();
+  const [uses] = useModelUses();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Filter | "none" | undefined>(undefined);
   /** The favorites when the filter was turned on: taking a mark off must not pull the row from under the pointer. */
@@ -107,17 +122,29 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
   const favoriteIds = new Set(kept ?? favorites);
   const counts = {
     favorites: (all ?? []).filter((model) => favorites?.includes(model.id)).length,
+    tested: (all ?? []).filter((model) => resultOf(model.id)).length,
     roleplay: (all ?? []).filter((model) => model.isForRoleplay).length,
   };
-  const filter = picked ?? (counts.favorites > 0 ? "favorites" : counts.roleplay > 0 ? "roleplay" : "none");
+  const filter = picked ?? (counts.favorites > 0 ? "favorites" : counts.tested > 0 ? "tested" : "none");
   const isKept = (model: ModelInfo) =>
-    filter === "favorites" ? favoriteIds.has(model.id) : filter === "roleplay" ? model.isForRoleplay === true : true;
+    filter === "favorites"
+      ? favoriteIds.has(model.id)
+      : filter === "tested"
+        ? resultOf(model.id) !== undefined
+        : filter === "roleplay"
+          ? model.isForRoleplay === true
+          : true;
 
   const isSearching = query.trim() !== "";
   const matches = searchModels(indexed, query);
+  const played = useMemo(() => countUses(uses.status === "ready" ? uses.value : []), [uses]);
   // The model in use heads the list when the filter would leave it out, so opening the menu always shows it.
   const inUse = isSearching ? undefined : matches.find((model) => model.id === value && !isKept(model));
-  const first = matches.filter(isKept);
+  // The tested ones keep the order to try them in, which is not the provider's.
+  const first =
+    filter === "tested"
+      ? TEST_RESULTS.flatMap(({ modelId }) => matches.find((model) => model.id === modelId) ?? [])
+      : matches.filter(isKept);
   const others = isSearching && filter !== "none" ? matches.filter((model) => !isKept(model)) : [];
   const shownFirst = first.slice(0, MAX_ROWS);
   const shownOthers = others.slice(0, MAX_ROWS - shownFirst.length);
@@ -254,6 +281,17 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
                   turn("favorites");
                 }}
               />
+              {counts.tested > 0 ? (
+                <FilterChip
+                  icon="ic-phosphor-check-circle"
+                  label={t("models.tested")}
+                  count={counts.tested}
+                  isOn={filter === "tested"}
+                  onClick={() => {
+                    turn("tested");
+                  }}
+                />
+              ) : null}
               {counts.roleplay > 0 ? (
                 <FilterChip
                   icon="ic-phosphor-mask-happy"
@@ -275,11 +313,27 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
                   <ul>{row(inUse)}</ul>
                 </section>
               ) : null}
-              {shownFirst.length > 0 ? <ul aria-label={t("models.list")}>{shownFirst.map(row)}</ul> : null}
+              {filter === "tested"
+                ? [true, false].map((isStart) => {
+                    const group = shownFirst.filter((model) => resultOf(model.id)?.isStart === isStart);
+                    const heading = `${id}-${isStart ? "start" : "also"}`;
+                    return group.length > 0 ? (
+                      <section key={heading} aria-labelledby={heading}>
+                        <h3 id={heading} className="side-caption">
+                          {t(isStart ? "models.start" : "models.alsoTested")}
+                        </h3>
+                        <ul>{group.map(row)}</ul>
+                      </section>
+                    ) : null;
+                  })
+                : null}
+              {filter !== "tested" && shownFirst.length > 0 ? (
+                <ul aria-label={t("models.list")}>{shownFirst.map(row)}</ul>
+              ) : null}
               {shownOthers.length > 0 ? (
                 <section aria-labelledby={`${id}-others`}>
                   <h3 id={`${id}-others`} className="side-caption">
-                    {t(filter === "favorites" ? "models.notFavorites" : "models.notRoleplay")}
+                    {filter === "none" ? null : t(OTHERS_LABELS[filter])}
                   </h3>
                   <ul>{shownOthers.map(row)}</ul>
                 </section>
@@ -307,13 +361,22 @@ export function ModelMenu({ anchor, value, note, onChoose, onClose }: ModelMenuP
                 {note ? <strong>{note}</strong> : null}
                 {/* Each row says this itself to a screen reader. */}
                 {told ? (
-                  <p aria-hidden="true">
-                    <span>
-                      {labelOf(told).name} · {formatContext(told.contextLength)}
-                    </span>
-                    <span>{exactPrice(told)}</span>
-                  </p>
+                  <div className="model-menu-told" aria-hidden="true">
+                    <p>
+                      <b>{labelOf(told).name}</b>
+                      <span>{repliesOf(told) ?? formatContext(told.contextLength)}</span>
+                    </p>
+                    <p>{exactPrice(told)}</p>
+                  </div>
                 ) : null}
+                <p>
+                  <span aria-hidden="true">{told ? playedWith(played.get(told.id)) : null}</span>
+                  {/* A new tab, because leaving would stop a reply or lose what a form holds. */}
+                  <Link to="/models" target="_blank" rel="noopener" aria-label={t("models.compareTab")}>
+                    {t("models.compare")}
+                    <i className="ic-phosphor-arrow-square-out" aria-hidden="true" />
+                  </Link>
+                </p>
               </div>
             ) : null}
           </>
@@ -331,26 +394,16 @@ function exactPrice({ pricing }: ModelInfo): string {
   return t("models.price", { input: formatPrice(pricing.input), output: formatPrice(pricing.output) });
 }
 
-function FilterChip({
-  icon,
-  label,
-  count,
-  isOn,
-  onClick,
-}: {
-  icon: string;
-  label: string;
-  count: number;
-  isOn: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button type="button" className="filter-chip" aria-pressed={isOn} onClick={onClick}>
-      <i className={icon} aria-hidden="true" />
-      {label}
-      {isOn ? <i className="ic-phosphor-x" aria-hidden="true" /> : <span className="filter-count">{count}</span>}
-    </button>
-  );
+/** What a dollar buys of a model we tested. */
+function repliesOf(model: ModelInfo): string | undefined {
+  const result = resultOf(model.id);
+  return result && t("models.replies", { count: result.repliesPerDollar });
+}
+
+function playedWith(count: UseCount | undefined): string {
+  return count && count.replies > 0
+    ? t("models.you", { replies: count.replies, refused: count.refused })
+    : t("models.notPlayed");
 }
 
 function ModelRow({
@@ -379,6 +432,8 @@ function ModelRow({
 }) {
   const t = useT();
   const label = labelOf(model);
+  const result = resultOf(model.id);
+  const replies = repliesOf(model);
   const tabIndex = isActive ? 0 : -1;
 
   return (
@@ -407,7 +462,12 @@ function ModelRow({
         <span className="model-text">
           <span className="model-name">{label.name}</span>
           <span className="model-detail">
-            <span>{label.maker}</span>
+            {result ? (
+              <span>{t("models.remembered", { count: rememberedBy(result), total: QUESTIONS })}</span>
+            ) : (
+              <span>{label.maker}</span>
+            )}
+            {model.isModerated ? <span>{t("models.filtered")}</span> : null}
             {isTagged ? (
               <span className="model-tag">
                 <i className="ic-phosphor-mask-happy" aria-hidden="true" />
@@ -417,18 +477,11 @@ function ModelRow({
           </span>
         </span>
         <PriceLevel pricing={model.pricing} />
-        <span className="visually-hidden">{exactPrice(model)}</span>
+        <span className="visually-hidden">
+          {exactPrice(model)} {replies}
+        </span>
       </button>
-      <button
-        type="button"
-        className="model-star"
-        tabIndex={tabIndex}
-        aria-pressed={isFavorite}
-        aria-label={t("models.favorite", { name: label.name })}
-        onClick={onToggleFavorite}
-      >
-        <i className={isFavorite ? "ic-phosphor-fill-star" : "ic-phosphor-star"} aria-hidden="true" />
-      </button>
+      <FavoriteStar name={label.name} isOn={isFavorite} tabIndex={tabIndex} onClick={onToggleFavorite} />
     </li>
   );
 }

@@ -8,7 +8,7 @@ import { useT } from "../i18n";
 import { ModelButton } from "../models";
 import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { LONG_TEXT_MAX, TITLE_MAX } from "../stories/schema";
+import { LONG_TEXT_MAX, MODEL_ID_MAX, TITLE_MAX } from "../stories/schema";
 import type { Character, Persona } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
 import { CastArt } from "../ui/art";
@@ -20,6 +20,11 @@ import { Loading } from "../ui/loading";
 import { CharacterWall } from "./character-wall";
 import { PersonaChoice } from "./persona-choice";
 import type { NewPersona } from "./persona-choice";
+
+/** The model an address asks for, such as the one from a model's page, or `undefined` for none or for nonsense. */
+function askedModelId(asked: string | null): string | undefined {
+  return asked && asked.length <= MODEL_ID_MAX ? asked : undefined;
+}
 
 /**
  * New story: pick a character, and everything else is already filled in, from the character, the default persona,
@@ -59,7 +64,7 @@ export function NewStoryPage() {
           characters={data.value.characters}
           personas={data.value.personas}
           initialCharacterId={search.get("character") ?? undefined}
-          initialModelId={data.value.modelId}
+          initialModelId={askedModelId(search.get("model")) ?? data.value.modelId}
           isFirst={!data.value.hasStories}
         />
       ) : null}

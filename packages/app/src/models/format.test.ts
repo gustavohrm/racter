@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
-import { priceLevel } from "./format";
+import { i18n } from "../i18n";
+import { formatDay, formatMoment, formatSpent, priceLevel } from "./format";
+
+beforeAll(async () => {
+  await i18n.init({ locale: "en" });
+});
 
 describe("the price level", () => {
   it.each([
@@ -21,5 +26,29 @@ describe("the price level", () => {
 
   it("is unknown for a model with no price of its own", () => {
     expect(priceLevel({ input: null, output: null })).toBeUndefined();
+  });
+});
+
+describe("what was spent", () => {
+  it.each([
+    [0, "$0.00"],
+    [0.004, "under $0.01"],
+    [0.01, "$0.01"],
+    [12.345, "$12.35"],
+  ])("of $%d reads %s", (cost, text) => {
+    expect(formatSpent(cost)).toBe(text);
+  });
+});
+
+describe("a day", () => {
+  it("of our tests is the one written down, in any time zone", () => {
+    expect(formatDay("2026-12-22")).toBe("December 22, 2026");
+  });
+
+  it("of the player's has its year only when that is another year", () => {
+    const now = new Date(2026, 11, 22).getTime();
+
+    expect(formatMoment(new Date(2026, 1, 3).getTime(), now, "short")).toBe("Feb 3");
+    expect(formatMoment(new Date(2025, 1, 3).getTime(), now, "long")).toBe("February 3, 2025");
   });
 });

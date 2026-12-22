@@ -21,6 +21,8 @@ it.each([
   ["/stories/s-9", "Stories"],
   ["/characters/c1/edit", "Characters"],
   ["/personas", "Personas"],
+  ["/models", "Models"],
+  ["/models/acme/lantern", "Models"],
   ["/settings", "Settings"],
 ])("says that %s is in %s, and in nothing else", (path, name) => {
   render(

@@ -158,6 +158,31 @@
   color: var(--color-quiet);
   font-size: 0.875rem;
 }
+.refusal-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  animation: rise 0.24s var(--ease-out);
+}
+.refusal-note > button {
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--color-control-border);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.message-actions .refusal-mark[aria-pressed="true"] {
+  color: var(--color-text);
+}
+@media (pointer: coarse) {
+  .refusal-note > button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    text-align: start;
+  }
+}
 .message-actions {
   display: flex;
   gap: 0.125rem;

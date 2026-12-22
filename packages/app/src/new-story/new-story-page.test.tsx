@@ -7,6 +7,7 @@ import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
 import { character, persona, story } from "../storage/fixtures";
+import { MODEL_ID_MAX } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { NewStoryPage } from "./new-story-page";
@@ -76,6 +77,23 @@ describe("starting a story", () => {
     expect(await screen.findByLabelText("Scenario")).toHaveValue("A storm is coming.");
     expect(screen.getByLabelText("Opening message")).toHaveValue("See that sail?");
     expect(screen.getByRole("radio", { name: "Sailor" })).toBeChecked();
+  });
+
+  it("starts with the model the address names, whatever was used last", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c1&model=acme%2Fsonnet");
+
+    expect(await screen.findByRole("button", { name: "Model: Acme Sonnet. Change it" })).toBeVisible();
+  });
+
+  it.each([
+    ["an empty model", ""],
+    ["one too long to be a model", "x".repeat(MODEL_ID_MAX + 1)],
+  ])("ignores %s in the address", async (_, asked) => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, `/stories/new?character=c1&model=${asked}`);
+
+    expect(await screen.findByRole("button", { name: "Model: Acme Haiku. Change it" })).toBeVisible();
   });
 
   it("refills the scenario and opening when another character is chosen", async () => {
