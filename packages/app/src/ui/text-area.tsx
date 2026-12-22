@@ -7,13 +7,11 @@ export function TextArea({
   hint,
   lead,
   action,
-  foot,
   value,
   rows = 2,
   max,
   placeholder,
   isRequired = false,
-  isBusy = false,
   isLabelHidden = false,
   onChange,
 }: {
@@ -24,15 +22,11 @@ export function TextArea({
   lead?: ReactNode;
   /** What can be done with the field, at the end of the label's line. */
   action?: ReactNode;
-  /** What stands right under the box. */
-  foot?: ReactNode;
   value: string;
   rows?: number;
   max: number;
   placeholder?: string;
   isRequired?: boolean;
-  /** Whether something else is writing in the box, which keeps the user from writing over it. */
-  isBusy?: boolean;
   /** Whether what stands above the field already names it, which leaves the label to screen readers. */
   isLabelHidden?: boolean;
   onChange: (value: string) => void;
@@ -53,15 +47,12 @@ export function TextArea({
         value={value}
         maxLength={max}
         placeholder={placeholder}
-        readOnly={isBusy}
-        aria-busy={isBusy}
         aria-required={isRequired ? "true" : undefined}
         aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(event) => {
           onChange(event.target.value);
         }}
       />
-      {foot}
       {hint ? (
         <p id={`${id}-hint`} className="hint">
           {hint}

@@ -400,7 +400,7 @@
   font-size: 1.125rem;
 }
 /* Over an empty box its tip goes above, clear of the model's name. Over a written one it would hide the text. */
-.composer-box > .draft-icon[data-act="draft"]::after {
+.composer-input:placeholder-shown + .draft-icon::after {
   inset-block: auto calc(100% + 6px);
 }
 .composer-send:active:not(:disabled) {

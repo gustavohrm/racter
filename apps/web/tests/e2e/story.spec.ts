@@ -47,7 +47,7 @@ test("a new user connects a key, makes a persona and a character, drafts a scene
   await expect(page.getByRole("radio", { name: "Keeper" })).toBeChecked();
   await expect(page.getByLabel("Scenario", { exact: true })).toHaveValue("A storm is coming.");
   await page.getByRole("button", { name: "Improve: Scenario" }).click();
-  await page.getByRole("button", { name: "Keep" }).click();
+  await page.getByRole("button", { name: "Use this" }).click();
   await expect(page.getByLabel("Scenario", { exact: true })).toHaveValue(DRAFT_TEXT);
   await page.getByRole("button", { name: "Start story" }).click();
   await expect(page).toHaveURL(/\/stories\/[^/]+$/);

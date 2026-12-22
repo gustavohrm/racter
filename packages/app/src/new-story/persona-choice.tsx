@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { DraftArea } from "../drafting";
 import { useT } from "../i18n";
+import { PersonaIdea } from "../personas";
 import { LONG_TEXT_MAX, NAME_MAX } from "../stories/schema";
 import type { Persona } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
@@ -37,12 +38,15 @@ export function PersonaChoice({
 
   if (personas.length === 0) {
     return (
-      <fieldset className="stack tight">
+      <fieldset className="stack">
         <legend className="label">{t("newStory.persona")}</legend>
         <div className="field">
-          <label className="label" htmlFor={`${name}-name`}>
-            {t("newStory.firstPersona.name")}
-          </label>
+          <div className="field-head">
+            <label className="label" htmlFor={`${name}-name`}>
+              {t("newStory.firstPersona.name")}
+            </label>
+            <PersonaIdea fieldId={`${name}-name`} written={created} modelId={modelId} onUse={onCreate} />
+          </div>
           <input
             id={`${name}-name`}
             className="ipt"

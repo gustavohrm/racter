@@ -8,6 +8,7 @@ import { PicturePicker } from "../pictures";
 import { useServices } from "../services";
 import { LONG_TEXT_MAX, NAME_MAX } from "../stories/schema";
 import type { Persona } from "../stories/schema";
+import { PersonaIdea } from "./persona-idea";
 
 /** The form for one persona, new or saved. */
 export function PersonaForm({
@@ -72,9 +73,21 @@ export function PersonaForm({
     >
       <PicturePicker value={picture} hue={hue} name={name} onChange={setPicture} onHueChange={setHue} />
       <div className="stack">
-        <h2 id="persona-form-title" className="section-title">
-          {persona ? t("personas.editTitle", { name: persona.name }) : t("personas.newTitle")}
-        </h2>
+        <div className="field-head">
+          <h2 id="persona-form-title" className="section-title">
+            {persona ? t("personas.editTitle", { name: persona.name }) : t("personas.newTitle")}
+          </h2>
+          {persona ? null : (
+            <PersonaIdea
+              fieldId="persona-name"
+              written={{ name, description }}
+              onUse={(written) => {
+                setName(written.name);
+                setDescription(written.description);
+              }}
+            />
+          )}
+        </div>
         <div className="field">
           <label className="label" htmlFor="persona-name">
             {t("personas.nameLabel")}

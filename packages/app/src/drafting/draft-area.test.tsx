@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -81,97 +81,162 @@ async function setup({
 
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
+const dialog = () => screen.getByRole("dialog", { name: "Scenario" });
+/** Every button of the dialog waits while a version is being written. */
+const isDone = () =>
+  waitFor(() => {
+    expect(within(dialog()).getByRole("button", { name: "Another take" })).toBeEnabled();
+  });
+
 describe("drafting a field", () => {
-  it("writes an empty field from what is known, and leaves it to the author on Keep", async () => {
+  it("writes an empty field from what is known, and changes it only when the draft is used", async () => {
     const { field, requests } = await setup({ replies: [{ chunks: ["The lamp ", "is out."] }] });
 
     await press("Draft: Scenario");
+    await isDone();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Keep" }));
+    expect(dialog()).toHaveTextContent("The lamp is out.");
+    expect(field).toHaveValue("");
+    await press("Use this");
     expect(field).toHaveValue("The lamp is out.");
     expect(field).toHaveFocus();
-    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Improve: Scenario" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(requests[0]!.messages[0]!.content).toContain("Keeper");
   });
 
-  it("writes a new take from the author's notes, and undo goes back to them past every take", async () => {
-    const { field, requests } = await setup({
+  it("makes a new version for each change, from the one in view and the author's notes", async () => {
+    const { requests } = await setup({
       initial: "storm, late",
       replies: [{ chunks: ["First."] }, { chunks: ["Second."] }, { chunks: ["Third."] }],
     });
     await press("Improve: Scenario");
-    await userEvent.click(await screen.findByRole("button", { name: "Another take: Scenario" }));
-    await waitFor(() => {
-      expect(field).toHaveValue("Second.");
-    });
-    await userEvent.type(await screen.findByLabelText("What should change?"), "Name the ship{Enter}");
-    await waitFor(() => {
-      expect(field).toHaveValue("Third.");
-    });
+    await isDone();
+    await press("Another take");
+    await isDone();
+    await press("Previous version");
+    expect(dialog()).toHaveTextContent("First.");
 
+    await userEvent.type(screen.getByLabelText("Ask for a change"), "Name the ship{Enter}");
+    await isDone();
+
+    expect(dialog()).toHaveTextContent("Name the ship");
+    expect(dialog()).toHaveTextContent("Third.");
+    expect(dialog()).toHaveTextContent("4 of 4");
     expect(requests.map(({ messages }) => messages[0]!.content)).toEqual(
       requests.map(() => expect.stringContaining("storm, late")),
     );
     expect(requests[2]!.messages.map(({ content }) => content).slice(1)).toEqual([
-      "Second.",
+      "First.",
       expect.stringContaining("Name the ship"),
     ]);
-    await press("Undo");
-    expect(field).toHaveValue("storm, late");
   });
 
-  it("takes a draft changed by hand as the author's own", async () => {
-    const { field } = await setup({ replies: [{ chunks: ["First."] }] });
-    await press("Draft: Scenario");
-    await screen.findByRole("button", { name: "Undo" });
+  it("keeps what the author wrote as a version, which can be put back after a draft was used", async () => {
+    const { field } = await setup({ initial: "storm", replies: [{ chunks: ["First."] }] });
+    await press("Improve: Scenario");
+    await isDone();
+    await press("Use this");
+    expect(field).toHaveValue("First.");
 
+    await press("Back to draft: Scenario");
+    await press("Previous version");
+    expect(dialog()).toHaveTextContent("What you wrote");
+    await press("Use this");
+
+    expect(field).toHaveValue("storm");
+  });
+
+  it("keeps every version when it is closed, and forgets them when they are discarded", async () => {
+    const { field, requests } = await setup({ replies: [{ chunks: ["First."] }, { chunks: ["Second."] }] });
+    await press("Draft: Scenario");
+    await isDone();
+
+    fireEvent(dialog(), new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await press("Back to draft: Scenario");
+    expect(dialog()).toHaveTextContent("First.");
+    expect(requests).toHaveLength(1);
+
+    await press("Discard");
+    expect(field).toHaveValue("");
+    await press("Draft: Scenario");
+    await isDone();
+    expect(dialog()).toHaveTextContent("Second.");
+    expect(dialog()).not.toHaveTextContent("of 2");
+  });
+
+  it("starts over from a text the author changed since", async () => {
+    const { field, requests } = await setup({ replies: [{ chunks: ["First."] }, { chunks: ["Second."] }] });
+    await press("Draft: Scenario");
+    await isDone();
+    await press("Use this");
     await userEvent.type(field, " More.");
 
-    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Improve: Scenario" })).toBeVisible();
+    await press("Improve: Scenario");
+    await isDone();
+
+    expect(requests[1]!.messages).toHaveLength(1);
+    expect(requests[1]!.messages[0]!.content).toContain("First. More.");
   });
 
-  it("keeps what had come when stopped, with the notes one press away", async () => {
+  it("keeps what had come when stopped", async () => {
     const { field } = await setup({
       initial: "storm",
       isHeld: true,
       replies: [{ chunks: ["The lamp", " never comes"] }],
     });
     await press("Improve: Scenario");
-    await waitFor(() => {
-      expect(field).toHaveValue("The lamp");
-    });
-    expect(field).toHaveAttribute("aria-busy", "true");
+    await within(dialog()).findByText("The lamp");
 
-    await press("Stop drafting: Scenario");
+    await press("Stop writing");
+    await isDone();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(field).toHaveValue("storm");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await press("Use this");
+    expect(field).toHaveValue("The lamp");
+  });
+
+  it("closes on a press outside it, but not on a selection that ends there", async () => {
+    await setup({ replies: [{ chunks: ["First."] }] });
+    await press("Draft: Scenario");
+    await isDone();
+
+    fireEvent.pointerDown(screen.getByText("First."));
+    fireEvent.click(dialog());
+    expect(dialog()).toBeVisible();
+
+    fireEvent.pointerDown(dialog());
+    fireEvent.click(dialog());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
 describe("a draft that cannot be written", () => {
-  it("puts back what the author had when the provider fails", async () => {
+  it("says so, leaves the field alone, and tries again", async () => {
     const { field } = await setup({
       initial: "storm",
-      replies: [{ chunks: ["The lamp", " is"], failure: { kind: "unavailable", at: 1 } }],
+      replies: [
+        { chunks: ["The lamp", " is"], failure: { kind: "unavailable", at: 1 } },
+        { chunks: ["The lamp is out."] },
+      ],
     });
 
     await press("Improve: Scenario");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/what you had is back/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/nothing you had was lost/);
     expect(field).toHaveValue("storm");
+    await press("Try again");
+    await isDone();
+    expect(dialog()).toHaveTextContent("The lamp is out.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("names the provider's filter when it let nothing through", async () => {
-    const { field } = await setup({ initial: "storm", replies: [{ chunks: [], finishReason: "content-filter" }] });
+    await setup({ initial: "storm", replies: [{ chunks: [], finishReason: "content-filter" }] });
 
     await press("Improve: Scenario");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/provider's content filter/);
-    expect(field).toHaveValue("storm");
   });
 
   it("points to Settings without a key, and asks the provider for nothing", async () => {
@@ -184,15 +249,14 @@ describe("a draft that cannot be written", () => {
   });
 
   it("asks for a model without one, and drafts as soon as it is chosen", async () => {
-    const { field, services } = await setup({ withModel: false, replies: [{ chunks: ["The lamp is out."] }] });
+    const { services } = await setup({ withModel: false, replies: [{ chunks: ["The lamp is out."] }] });
     await press("Draft: Scenario");
 
     await userEvent.click(await screen.findByRole("button", { name: "Choose a model" }));
     await userEvent.click(await screen.findByRole("button", { name: /^Test model[^:]*$/ }));
 
-    await waitFor(() => {
-      expect(field).toHaveValue("The lamp is out.");
-    });
+    await isDone();
+    expect(dialog()).toHaveTextContent("The lamp is out.");
     expect(await services.preferences.getNextModelId()).toBe(TEST_MODEL.id);
   });
 });

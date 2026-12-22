@@ -1,8 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
-import { DraftBar, DraftButton, useDraft } from "../drafting";
-import type { DraftBrief } from "../drafting";
+import { DraftWand } from "../drafting";
+import type { Answered, DraftBrief } from "../drafting";
 import { useT } from "../i18n";
 import { useServices } from "../services";
 import { MESSAGE_MAX } from "../stories/schema";
@@ -34,6 +34,10 @@ export interface ComposerProps {
   modelId: string;
   /** What a draft of the message is written from. */
   getBrief: () => DraftBrief;
+  /** What the message answers, shown with a draft of it. */
+  answered: Answered | undefined;
+  /** The story's last message, which a draft is written for. */
+  about: string | undefined;
 }
 
 /**
@@ -45,7 +49,20 @@ export interface ComposerProps {
  * its way, so the next message can be written meanwhile.
  */
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
-  { storyId, personaName, background, aside, isReplying, disabledNote, onSend, onStop, modelId, getBrief },
+  {
+    storyId,
+    personaName,
+    background,
+    aside,
+    isReplying,
+    disabledNote,
+    onSend,
+    onStop,
+    modelId,
+    getBrief,
+    answered,
+    about,
+  },
   ref,
 ) {
   const t = useT();
@@ -53,8 +70,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const [text, setText] = useState(() => readUnsent(storage, storyId));
   const box = useRef<HTMLTextAreaElement>(null);
   const isTouch = useMediaQuery("(pointer: coarse)");
-  const draft = useDraft({ value: text, onChange: setText, max: MESSAGE_MAX, getBrief, modelId });
-  const isDrafting = draft.status === "writing";
 
   useImperativeHandle(ref, () => ({
     focus() {
@@ -76,7 +91,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }, [isTouch]);
 
-  const canSend = !isReplying && !isDrafting && !disabledNote && text.trim().length > 0;
+  const canSend = !isReplying && !disabledNote && text.trim().length > 0;
 
   function send() {
     if (!canSend) {
@@ -106,7 +121,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       }}
     >
       {disabledNote ? <p className="hint">{disabledNote}</p> : null}
-      <DraftBar draft={draft} fieldId="composer-box" />
       <div className="composer-box" data-disabled={disabledNote ? "" : undefined}>
         <label className="visually-hidden" htmlFor="composer-box">
           {t("story.composer.label")}
@@ -118,8 +132,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           value={text}
           maxLength={MESSAGE_MAX}
           disabled={disabledNote !== undefined}
-          readOnly={isDrafting}
-          aria-busy={isDrafting}
           placeholder={t("story.composer.placeholder", { name: personaName })}
           aria-describedby="composer-hint"
           rows={1}
@@ -129,10 +141,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onKeyDown={onKeyDown}
         />
         {disabledNote ? null : (
-          <DraftButton
-            draft={draft}
+          <DraftWand
+            fieldId="composer-box"
             field={t("story.composer.label")}
-            isEmpty={!text.trim()}
+            title={t("story.composer.draftTitle")}
+            use={t("story.composer.draftUse")}
+            value={text}
+            max={MESSAGE_MAX}
+            onChange={setText}
+            getBrief={getBrief}
+            answered={answered}
+            about={about}
+            modelId={modelId}
             isIcon
             isDisabled={isReplying}
           />

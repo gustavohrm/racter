@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import { DraftArea, MissingWriterNote, sketchCharacter, useWriter } from "../drafting";
+import { createCharacterTask, DraftArea, DraftFromIdea, MissingWriterNote, useWriter } from "../drafting";
 import type { DraftBrief, MissingWriter } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
@@ -15,14 +15,10 @@ import { Glyph, HUES } from "../ui/glyph";
 import { useGo } from "../ui/go";
 import { Link } from "../ui/link";
 import { PageHead } from "../ui/page-head";
-import { TextArea } from "../ui/text-area";
 import { draftPersonality } from "./draft-personality";
 import { FACETS } from "./facets";
 import type { Facet } from "./facets";
 import { RelationshipDial } from "./relationship-dial";
-
-/** An idea is a sentence or a page of notes; more than that is a description already. */
-const IDEA_MAX = 5000;
 
 /** What each part of a personality is called when the model is asked for it, as personality-prompt.ts explains them. */
 const PART_NAMES: Readonly<Record<Facet | "mood", string>> = {
@@ -66,15 +62,10 @@ export function CharacterEditor({ character }: { character: Character | undefine
   const [personality, setPersonality] = useState<Personality | undefined>(character?.personality);
 
   const [problem, setProblem] = useState<string | undefined>(undefined);
-  /** What the model is writing now: who the character is, from an idea, or the personality, from who they are. */
-  const [work, setWork] = useState<"sketch" | "personality" | undefined>(undefined);
+  const [isDrafting, setIsDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
-  /** What the model is needed for once it is there, and why it is not. */
-  const [missing, setMissing] = useState<{ why: MissingWriter; wanted: "sketch" | "personality" } | undefined>(
-    undefined,
-  );
+  const [missing, setMissing] = useState<MissingWriter | undefined>(undefined);
   const [modelId, setModelId] = useState<string | undefined>(undefined);
-  const [idea, setIdea] = useState("");
   const [drafted, setDrafted] = useState(false);
   const [isSketched, setIsSketched] = useState(false);
   const own = useRef<AbortController | undefined>(undefined);
@@ -86,53 +77,36 @@ export function CharacterEditor({ character }: { character: Character | undefine
     [],
   );
 
-  function checkBasics(): boolean {
-    if (!name.trim()) {
+  /** The parts of the character that its author writes. */
+  const written = { name, description, scenario, openingMessage, exampleDialogue };
+
+  function checkBasics(basics: { name: string; description: string } = written): boolean {
+    if (!basics.name.trim()) {
       setProblem(t("characters.nameRequired"));
       return false;
     }
-    if (!description.trim()) {
+    if (!basics.description.trim()) {
       setProblem(t("characters.descriptionRequired"));
       return false;
     }
     return true;
   }
 
-  /** Drafts the personality, or the whole character first when it starts from an idea. */
-  async function draft(wanted: "sketch" | "personality", chosenId = modelId) {
+  async function draft(basics = written, chosenId = modelId) {
     setProblem(undefined);
-    if (wanted === "personality" && !checkBasics()) {
-      return;
-    }
-    if (wanted === "sketch" && !idea.trim()) {
-      setProblem(t("characters.idea.required"));
+    if (!checkBasics(basics)) {
       return;
     }
     const controller = new AbortController();
     own.current = controller;
     const { signal } = controller;
     setMissing(undefined);
-    setWork(wanted);
+    setIsDrafting(true);
     try {
       const model = await findWriter(chosenId);
       if (typeof model === "string") {
-        setMissing({ why: model, wanted });
+        setMissing(model);
         return;
-      }
-      let basics = { name, description, exampleDialogue };
-      if (wanted === "sketch") {
-        const written = { name, description, scenario, openingMessage, exampleDialogue };
-        const sketch = await sketchCharacter({ provider, model, idea, written, signal });
-        // What the author wrote stays, whatever the model made of it.
-        const pick = (part: keyof typeof written) => (written[part].trim() ? written[part] : sketch[part].trim());
-        basics = { name: pick("name"), description: pick("description"), exampleDialogue: pick("exampleDialogue") };
-        setName(basics.name);
-        setDescription(basics.description);
-        setScenario(pick("scenario"));
-        setOpeningMessage(pick("openingMessage"));
-        setExampleDialogue(basics.exampleDialogue);
-        setIsSketched(true);
-        setWork("personality");
       }
       const result = await draftPersonality({
         provider,
@@ -149,14 +123,34 @@ export function CharacterEditor({ character }: { character: Character | undefine
         setProblem(t("characters.draft.failed", { message: toAppError(error).message }));
       }
     } finally {
-      setWork(undefined);
+      setIsDrafting(false);
     }
+  }
+
+  /** Fills what is still empty with a character written from an idea, and drafts their personality from it. */
+  function fill(sketch: Partial<typeof written>) {
+    // What the author wrote stays, whatever the model made of it.
+    const pick = (part: keyof typeof written) => (written[part].trim() ? written[part] : (sketch[part] ?? ""));
+    const basics = {
+      name: pick("name"),
+      description: pick("description"),
+      scenario: pick("scenario"),
+      openingMessage: pick("openingMessage"),
+      exampleDialogue: pick("exampleDialogue"),
+    };
+    setName(basics.name);
+    setDescription(basics.description);
+    setScenario(basics.scenario);
+    setOpeningMessage(basics.openingMessage);
+    setExampleDialogue(basics.exampleDialogue);
+    setIsSketched(true);
+    void draft(basics);
   }
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!personality) {
-      await draft("personality");
+      await draft();
       return;
     }
     setProblem(undefined);
@@ -206,54 +200,45 @@ export function CharacterEditor({ character }: { character: Character | undefine
 
         <div className="editor-fields">
           {character || personality || isSketched ? null : (
-            <FormSection
-              icon="ic-phosphor-duotone-lightbulb"
-              hue={HUES.warning}
-              title={t("characters.idea.heading")}
-              hint={t("characters.idea.hint")}
-            >
-              <TextArea
-                id="character-idea"
-                label={t("characters.idea.label")}
-                isLabelHidden
-                placeholder={t("characters.idea.placeholder")}
-                hint={name || description ? t("characters.idea.keeps") : undefined}
-                value={idea}
-                rows={2}
-                max={IDEA_MAX}
-                isBusy={work === "sketch"}
-                onChange={setIdea}
-              />
-              {missing?.wanted === "sketch" ? (
-                <MissingWriterNote
-                  missing={missing.why}
-                  onModel={(id) => {
-                    setModelId(id);
-                    void draft("sketch", id);
-                  }}
-                />
-              ) : null}
-              <div className="cluster">
-                <button
-                  type="button"
+            <section className="sheet form-part" aria-labelledby="character-idea">
+              <div className="sheet-row idea-row">
+                <Glyph icon="ic-phosphor-duotone-lightbulb" hue={HUES.warning} />
+                <div className="sheet-text">
+                  <h2 id="character-idea" className="sheet-name">
+                    {t("characters.idea.heading")}
+                  </h2>
+                  <span className="sheet-note">{t("characters.idea.hint")}</span>
+                </div>
+                <DraftFromIdea
                   className="btn"
-                  disabled={work === "personality"}
-                  onClick={() => {
-                    if (work) {
-                      own.current?.abort();
-                    } else {
-                      void draft("sketch");
-                    }
+                  fieldId="character-name"
+                  title={t("pages.newCharacter.title")}
+                  use={t("characters.idea.use")}
+                  idea={{
+                    label: t("characters.idea.label"),
+                    placeholder: t("characters.idea.placeholder"),
+                    hint: Object.values(written).some((text) => text.trim()) ? t("drafting.keeps") : undefined,
+                    start: t("characters.idea.start"),
                   }}
+                  getTask={() =>
+                    createCharacterTask({
+                      written,
+                      labels: {
+                        name: t("characters.nameLabel"),
+                        description: t("characters.descriptionLabel"),
+                        scenario: t("characters.scenarioLabel"),
+                        openingMessage: t("characters.openingLabel"),
+                        exampleDialogue: t("characters.exampleLabel"),
+                      },
+                    })
+                  }
+                  isDisabled={isDrafting}
+                  onUse={fill}
                 >
-                  <i className={work ? "ic-phosphor-stop" : "ic-phosphor-magic-wand"} aria-hidden="true" />
-                  {work ? t("characters.idea.stop") : t("characters.idea.button")}
-                </button>
-                {work === "sketch" ? (
-                  <output className="hint draft-working">{t("characters.idea.sketching")}</output>
-                ) : null}
+                  {t("characters.idea.button")}
+                </DraftFromIdea>
               </div>
-            </FormSection>
+            </section>
           )}
           <FormSection
             icon="ic-phosphor-duotone-identification-card"
@@ -358,16 +343,16 @@ export function CharacterEditor({ character }: { character: Character | undefine
               title={t("characters.personality.heading")}
               hint={t("characters.draft.intro")}
             >
-              {missing?.wanted === "personality" ? (
+              {missing ? (
                 <MissingWriterNote
-                  missing={missing.why}
+                  missing={missing}
                   onModel={(id) => {
                     setModelId(id);
-                    void draft("personality", id);
+                    void draft(written, id);
                   }}
                 />
               ) : null}
-              <ul className="draft-facets" data-working={work === "personality" ? "" : undefined}>
+              <ul className="draft-facets" data-working={isDrafting ? "" : undefined}>
                 {FACETS.map(({ id, icon, hue }) => (
                   <li key={id} className="draft-facet">
                     <Glyph icon={icon} hue={hue} size="sm" />
@@ -375,7 +360,7 @@ export function CharacterEditor({ character }: { character: Character | undefine
                   </li>
                 ))}
               </ul>
-              {work === "personality" ? <output className="hint">{t("characters.draft.working")}</output> : null}
+              {isDrafting ? <output className="hint">{t("characters.draft.working")}</output> : null}
             </FormSection>
           )}
 
@@ -387,12 +372,7 @@ export function CharacterEditor({ character }: { character: Character | undefine
                 {t("characters.save")}
               </button>
             ) : (
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={work !== undefined}
-                aria-busy={work === "personality"}
-              >
+              <button type="submit" className="btn primary" disabled={isDrafting} aria-busy={isDrafting}>
                 {t("characters.draft.button")}
               </button>
             )}
