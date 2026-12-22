@@ -346,6 +346,7 @@ function FromProvider({ model }: { model: ModelInfo }) {
         : "models.record.provider.filterOff";
   const { input, output } = model.pricing;
   const facts = [
+    ...(model.isForRoleplay ? [{ term: t("models.record.provider.listedFor"), value: t("models.roleplay") }] : []),
     { term: t("models.record.provider.filter"), value: t(filter) },
     {
       term: t("models.record.provider.price"),

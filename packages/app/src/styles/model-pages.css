@@ -112,6 +112,12 @@
   gap: 0.125rem;
   min-width: 0;
 }
+.models-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
 .models-name {
   font-size: 0.9375rem;
   font-weight: 600;
@@ -138,9 +144,6 @@
   z-index: 1;
 }
 .models-about {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
   color: var(--color-quiet);
   font-size: 0.8125rem;
   line-height: 1.45;

@@ -80,6 +80,16 @@ describe("the list", () => {
     expect(row("Ledger")).not.toHaveTextContent("Remembered");
   });
 
+  it("says which models OpenRouter lists for roleplay, tested or not", async () => {
+    await setup({ models: [{ ...DEEPSEEK, isForRoleplay: true }, MUSE, LANTERN, LEDGER] });
+    await screen.findByRole("region", { name: REST });
+
+    expect(row("DeepSeek V4.1 Flash 1214")).toHaveTextContent("Roleplay");
+    expect(row("Lantern 1.5")).toHaveTextContent("Roleplay");
+    expect(within(row("Muse Ember 1.1")).queryByText("Roleplay")).not.toBeInTheDocument();
+    expect(within(row("Ledger")).queryByText("Roleplay")).not.toBeInTheDocument();
+  });
+
   it("says how many replies a dollar buys of a tested model, and only the price level of another", async () => {
     await setup();
     await screen.findByRole("region", { name: REST });

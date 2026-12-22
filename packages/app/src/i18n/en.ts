@@ -176,6 +176,7 @@ export const en = {
       provider: {
         title: "From OpenRouter",
         note: "Read on this visit",
+        listedFor: "Listed for",
         filter: "Content filter",
         filterOn: "OpenRouter checks what is sent to it, and can refuse",
         filterOff: "OpenRouter adds none",

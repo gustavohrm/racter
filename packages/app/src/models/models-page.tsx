@@ -277,22 +277,18 @@ function ModelLine({
       <div className="models-main">
         <MakerMark label={label} />
         <div className="models-text">
-          <Link to={`/models/${model.id}`} state={{ isFromList: true }} className="models-name">
-            {label.name}
-          </Link>
-          {result ? (
-            <p className="models-about">{t(`models.verdicts.${result.verdict}`)}</p>
-          ) : (
-            <p className="models-about">
-              {label.maker}
-              {model.isForRoleplay ? (
-                <span className="model-tag">
-                  <i className="ic-phosphor-mask-happy" aria-hidden="true" />
-                  <span>{t("models.roleplay")}</span>
-                </span>
-              ) : null}
-            </p>
-          )}
+          <div className="models-title">
+            <Link to={`/models/${model.id}`} state={{ isFromList: true }} className="models-name">
+              {label.name}
+            </Link>
+            {model.isForRoleplay ? (
+              <span className="model-tag">
+                <i className="ic-phosphor-mask-happy" aria-hidden="true" />
+                <span>{t("models.roleplay")}</span>
+              </span>
+            ) : null}
+          </div>
+          <p className="models-about">{result ? t(`models.verdicts.${result.verdict}`) : label.maker}</p>
         </div>
       </div>
       <div className="models-cells" aria-hidden="true">

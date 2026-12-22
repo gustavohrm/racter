@@ -157,6 +157,13 @@ describe("what the provider says", () => {
     expect(provider).toHaveTextContent("$0.15 to read, $0.60 to write");
     expect(provider).toHaveTextContent("128K tokens");
     expect(provider).toHaveTextContent("acme/l-9");
+    expect(provider).toHaveTextContent("Listed forRoleplay");
+  });
+
+  it("does not say what a model is listed for when it is in no such list", async () => {
+    await setup({ models: [{ ...LANTERN, isForRoleplay: undefined }] });
+
+    expect(await screen.findByRole("region", { name: "From OpenRouter" })).not.toHaveTextContent("Listed for");
   });
 
   it("does not call a model unfiltered when the provider does not say", async () => {
