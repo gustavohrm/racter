@@ -226,9 +226,27 @@ function probeProvider(provider: TextProvider) {
   return { provider: wrapped, close: () => (closed = true) };
 }
 
+/**
+ * Plays one probe on the memory saved at its point. A full reply also returns the queries Recall wrote, as the
+ * model wrote them, so a run can show what the reply searched for; the memories it found follow from them, the
+ * saved memory, and the code the run imports.
+ */
 export async function probeReply(session: Session & { memory: MemoryVersion[] }, probe: Probe) {
   const guarded = probeProvider(session.provider);
-  const probeSession = { ...session, provider: guarded.provider };
+  let queries: string[] | undefined;
+  const probeSession = {
+    ...session,
+    provider: {
+      ...guarded.provider,
+      async generateObject<T>(request: ObjectRequest<T>) {
+        const answer = await guarded.provider.generateObject(request);
+        if (request.name === "recall") {
+          queries = (answer as { queries: string[] }).queries;
+        }
+        return answer;
+      },
+    } as TextProvider,
+  };
   const { engine, storage, last } = await openStory(probeSession, probe.point);
   const snapshot = session.memory.filter((v) => v.afterMessageId <= last);
   if (snapshot.length) {
@@ -251,5 +269,10 @@ export async function probeReply(session: Session & { memory: MemoryVersion[] },
   if (!reply || (!reply.text.trim() && !reply.isFiltered && !reply.isStopped)) {
     throw new EvalError("The probe returned no reply.");
   }
-  return { text: reply.text, isFiltered: reply.isFiltered === true, isStopped: reply.isStopped === true };
+  return {
+    text: reply.text,
+    isFiltered: reply.isFiltered === true,
+    isStopped: reply.isStopped === true,
+    ...(queries ? { queries } : {}),
+  };
 }

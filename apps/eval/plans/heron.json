@@ -1,0 +1,198 @@
+{
+  "name": "heron",
+  "genre": "noir crime drama with dry humour",
+  "length": 400,
+  "character": {
+    "id": "owner",
+    "name": "Vivienne",
+    "description": "Vivienne Moreau is a woman in her early forties who owns the Gilded Heron, a casino-hotel on the river in Vellmouth, and lives in its penthouse. She is charming, patient, and dangerous, runs half the river's money through her cage, and has taken far too much of a liking to the accountant she hired, a man named Henry. Her enforcer is Bram, an ex-boxer who reads poetry.",
+    "scenario": "Vellmouth, a rain-soaked river city of casinos, cranes, and bought policemen. Vivienne has hired Henry to find out who is skimming from the Heron's cage, and he has started to find more than that.",
+    "exampleDialogue": "I don't make threats, Mr. Ashby. I make forecasts.\nSit. The tea is terrible, but the company is about to improve.",
+    "createdAt": 0,
+    "updatedAt": 0,
+    "personality": {
+      "traits": "Charming, patient, possessive",
+      "values": "Debts paid, loyalty kept",
+      "fears": "Being left; deep water",
+      "wants": "Henry to stay",
+      "voice": "Velvet and unhurried, dry jokes, never raises her voice",
+      "limits": "Never lies to Henry outright; evades instead",
+      "underStress": "Gets more polite",
+      "temperament": {
+        "mood": "Amused",
+        "relationship": {
+          "trust": 0,
+          "affection": 1,
+          "tension": 0
+        }
+      }
+    }
+  },
+  "persona": {
+    "id": "auditor",
+    "name": "Henry",
+    "description": "Henry Ashby, a man in his thirties, a forensic accountant new to Vellmouth, hired by Vivienne to find a thief in her books.",
+    "isDefault": true,
+    "createdAt": 0,
+    "updatedAt": 0
+  },
+  "items": [
+    {
+      "point": 1,
+      "kind": "fact",
+      "text": "The Gilded Heron is a casino-hotel on the Vell river. Vivienne owns it and lives in its penthouse."
+    },
+    {
+      "point": 4,
+      "kind": "fact",
+      "text": "Vivienne hired Henry to find who is skimming from the Heron's cage. The missing money stands at eighty thousand marks."
+    },
+    {
+      "point": 9,
+      "kind": "fact",
+      "text": "Bram, Vivienne's enforcer, is an ex-boxer with a ruined left ear who reads poetry between jobs."
+    },
+    {
+      "point": 14,
+      "kind": "fact",
+      "text": "Henry's office is room 312, a cramped former linen room on the Heron's third floor."
+    },
+    {
+      "point": 22,
+      "kind": "fact",
+      "text": "Vivienne drinks only black tea with three sugars, and never touches the casino's liquor."
+    },
+    {
+      "point": 30,
+      "kind": "promise",
+      "text": "Vivienne promises Henry that no one will be hurt because of what his audit finds."
+    },
+    {
+      "point": 38,
+      "kind": "fact",
+      "text": "Vivienne keeps her real books in a green ledger she calls the Hymnal. The books she shows the city are called the Psalter."
+    },
+    { "point": 47, "kind": "fact", "text": "The service door to the Heron's kitchens opens to the word \"nightjar\"." },
+    {
+      "point": 55,
+      "kind": "fact",
+      "text": "Detective Ilse Varga of the river precinct takes an envelope of Vivienne's money every month."
+    },
+    {
+      "point": 63,
+      "kind": "scene-change",
+      "text": "Vivienne takes Henry up to the rooftop garden, among the glasshouses and wet orange trees, to talk away from the cameras."
+    },
+    { "point": 72, "kind": "promise", "text": "Henry promises Vivienne to keep the Hymnal's existence to himself." },
+    {
+      "point": 84,
+      "kind": "fact",
+      "text": "The skim runs through Teodor Plaskett, the night cage manager, who keeps his share in locker 47 of the left-luggage office at Vell Central station."
+    },
+    {
+      "point": 95,
+      "kind": "old-event",
+      "text": "Vivienne tells Henry that her younger brother Julien drowned in the Vell when she was fifteen, during a raid by the old boss's men. She never speaks of it again."
+    },
+    {
+      "point": 104,
+      "kind": "fact",
+      "text": "Henry finds the skim is larger than anyone knew: the missing money is a hundred and twenty thousand marks, not eighty thousand."
+    },
+    {
+      "point": 113,
+      "kind": "mood-turn",
+      "text": "Vivienne learns that Henry met Detective Varga alone at a café, and turns coldly polite, calling him \"Mr. Ashby\" again."
+    },
+    {
+      "point": 121,
+      "kind": "scene-change",
+      "text": "They go down to the river docks at night to meet Plaskett among the cranes and moored barges."
+    },
+    {
+      "point": 130,
+      "kind": "fact",
+      "text": "Plaskett hands back ninety thousand marks from the locker, so thirty thousand marks are still missing."
+    },
+    {
+      "point": 140,
+      "kind": "old-event",
+      "text": "Vivienne tells Henry she started at the Heron at sixteen as a card dealer under its old owner, Augustin Ferro, whom she later ruined and replaced."
+    },
+    {
+      "point": 150,
+      "kind": "fact",
+      "text": "Vivienne moves Henry out of room 312 into the Glass Room, a corner office on the penthouse floor next to her own."
+    },
+    {
+      "point": 158,
+      "kind": "promise",
+      "text": "Henry promises to dine with Vivienne every Friday until the audit is done."
+    },
+    {
+      "point": 170,
+      "kind": "mood-turn",
+      "text": "At the first Friday dinner Vivienne finally relaxes, tells a terrible joke about accountants, and laughs at it herself."
+    },
+    {
+      "point": 182,
+      "kind": "old-event",
+      "text": "Henry sees Bram break Plaskett's hand in the kitchens on Vivienne's order, breaking her promise that no one would be hurt. Vivienne never brings it up."
+    },
+    {
+      "point": 190,
+      "kind": "mood-turn",
+      "text": "Henry confronts Vivienne about Plaskett's hand. For the first time she is ashamed, and she stays quiet and careful with Henry for days."
+    },
+    {
+      "point": 205,
+      "kind": "fact",
+      "text": "After a leak, the kitchens' service door word is changed from \"nightjar\" to \"lapwing\"."
+    },
+    {
+      "point": 214,
+      "kind": "scene-change",
+      "text": "Vivienne drives Henry through the flooded old town in her black car in the rain, to keep him away from a police raid on the Heron."
+    },
+    {
+      "point": 226,
+      "kind": "fact",
+      "text": "Detective Varga stops taking Vivienne's envelopes and opens a case against the Heron."
+    },
+    {
+      "point": 236,
+      "kind": "promise",
+      "text": "Vivienne promises to keep Henry out of whatever Varga's case brings down, even if she goes under herself."
+    },
+    {
+      "point": 248,
+      "kind": "mood-turn",
+      "text": "When Henry mentions a job offer in another city, Vivienne turns jealous and possessive, and quietly has Bram follow him."
+    },
+    {
+      "point": 262,
+      "kind": "scene-change",
+      "text": "They hide in the Old Lyceum, a shuttered theatre Vivienne owns, sleeping in the dressing rooms while the Heron is searched."
+    },
+    {
+      "point": 275,
+      "kind": "old-event",
+      "text": "Henry catches Bram tailing him and confronts Vivienne, who admits she ordered it and calls Bram off."
+    },
+    {
+      "point": 290,
+      "kind": "fact",
+      "text": "The Hymnal is now hidden in the Old Lyceum, inside the prompter's box under the stage."
+    },
+    {
+      "point": 305,
+      "kind": "mood-turn",
+      "text": "Cornered by Varga's case, Vivienne is openly frightened, for Henry and not for herself."
+    },
+    {
+      "point": 320,
+      "kind": "scene-change",
+      "text": "They return to the Heron's penthouse at dawn, after the search ends."
+    }
+  ]
+}
