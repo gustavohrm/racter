@@ -7,7 +7,7 @@ import { MemoryEntrySchema, SINGLE_ENTRY_IDS, type MemoryEntry, type MemoryVersi
 import { EmbedderError, type Embedder } from "../memory/types";
 import type { Storage } from "../storage/types";
 import type { Message } from "../stories/schema";
-import { STARTING_VALUES, type SimulationValues } from "./constants";
+import { STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
 import { SimulationError } from "./errors";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
 import { abortion, createLock, type Lock, type Release } from "./lock";
@@ -56,6 +56,8 @@ export interface StoryStatus {
   isMemoryBehind: boolean;
   /** True when the embedder failed the last time it was used, so search runs by words alone. */
   isEmbedderFailing: boolean;
+  /** True when the last summary rewrite failed, so the summary misses the messages that left the recent ones. */
+  isSummaryFailing: boolean;
 }
 
 /** A change to one entry the user made by hand. */
@@ -397,6 +399,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
   }));
   /** Stories whose embedder failed the last time it was used; kept apart, as a story's state ends once idle. */
   const failingEmbedder = new Set<string>();
+  /** For each story whose last summary rewrite failed, the number of the reply that reflection followed. */
+  const failingSummary = new Map<string, number>();
   let models: Promise<ModelListing> | undefined;
 
   async function listModels(): Promise<ModelListing> {
@@ -507,6 +511,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       unreflectedReplies: state.unreflectedReplies,
       isMemoryBehind: state.unreflectedReplies > 0 && !isCatchingUp,
       isEmbedderFailing: failingEmbedder.has(state.storyId),
+      isSummaryFailing: failingSummary.has(state.storyId),
     };
   }
 
@@ -528,7 +533,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       previous.activity === status.activity &&
       previous.unreflectedReplies === status.unreflectedReplies &&
       previous.isMemoryBehind === status.isMemoryBehind &&
-      previous.isEmbedderFailing === status.isEmbedderFailing
+      previous.isEmbedderFailing === status.isEmbedderFailing &&
+      previous.isSummaryFailing === status.isSummaryFailing
     ) {
       return;
     }
@@ -620,6 +626,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         const read = messages.slice(0, messages.indexOf(reply) + 1);
         // oxlint-disable-next-line no-await-in-loop
         model ??= await resolveModel(cast.story.modelId, signal);
+        const replyNumber = listReplies(read).length;
+        const failedAt = failingSummary.get(storyId);
         // Each reflection reads the memory the one before it wrote, so they run in turn.
         // oxlint-disable-next-line no-await-in-loop
         const result = await workOutReflection(
@@ -631,6 +639,9 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             versions: memoryAtReply(versions, reply.id),
             values: settings.values,
             isBounded: settings.steps.boundedEmotions,
+            // A reply number below the failed one means replies were deleted since, so the wait is over too.
+            shouldSummarise:
+              failedAt === undefined || replyNumber < failedAt || replyNumber >= failedAt + SUMMARY_RETRY_REPLIES,
             signal,
           },
         );
@@ -650,6 +661,11 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         messages = current;
         if (result.versions.some(({ embedding }) => embedding) || result.hasEmbedderFailed) {
           setEmbedderFailing(state, result.hasEmbedderFailed);
+        }
+        if (result.summary === "failed") {
+          failingSummary.set(storyId, replyNumber);
+        } else if (result.summary === "written") {
+          failingSummary.delete(storyId);
         }
       }
     } finally {

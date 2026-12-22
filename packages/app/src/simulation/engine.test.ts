@@ -523,6 +523,41 @@ describe("Reflect", () => {
     expect(summary?.entry.throughMessageId).toBe(seeded[5]!.id);
   });
 
+  it("keeps the reflection when the summary fails, and asks for the summary again five replies later", async () => {
+    const playground = await createPlayground();
+    await playground.seed(Array.from({ length: 13 }, (_, index) => `${index} ${"x".repeat(1000)}`));
+    playground.provider.answer("summary", FAILED_ANSWER);
+    playground.provider.answer("reflection", ...Array.from({ length: 6 }, () => reflection()));
+    playground.provider.answer(
+      "reflection",
+      reflection({ episodes: [{ text: "Asked what came next.", importance: 3, intensity: 3 }] }),
+    );
+
+    await play(playground, "And then?");
+
+    expect(requestsNamed(playground, "summary")).toHaveLength(1);
+    expect(await playground.engine.getStatus(STORY_ID)).toMatchObject({
+      unreflectedReplies: 0,
+      isMemoryBehind: false,
+      isSummaryFailing: true,
+    });
+    const memory = await playground.engine.readMemory(STORY_ID);
+    expect(memory.summary).toBeUndefined();
+    expect(memory.episodes.map(({ entry }) => entry.text)).toContain("Asked what came next.");
+
+    for (let reply = 1; reply <= 4; reply++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await play(playground, `Message ${reply}.`);
+    }
+    expect(requestsNamed(playground, "summary")).toHaveLength(1);
+
+    await play(playground, "Message 5.");
+
+    expect(requestsNamed(playground, "summary")).toHaveLength(2);
+    expect((await playground.engine.readMemory(STORY_ID)).summary).toBeDefined();
+    expect((await playground.engine.getStatus(STORY_ID)).isSummaryFailing).toBe(false);
+  });
+
   it("writes nothing when the story changed while it ran", async () => {
     const playground = await createPlayground();
     const held = playground.provider.hold("reflection");

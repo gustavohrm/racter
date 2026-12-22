@@ -1,5 +1,6 @@
 import { formatIssue } from "@codenhub/validation";
 
+import { describeIssue, invalidOutput } from "./errors";
 import type {
   KeyCheck,
   ModelInfo,
@@ -199,18 +200,14 @@ export function createScriptedProvider(
         if (checked.ok) {
           return checked.value;
         }
+        // The real adapter names this issue in the retry prompt. The scripted implementation consumes the next queue item.
+        retryFailure = describeIssue(checked.error.issues[0]);
         if (attempt === 1) {
           break;
         }
-        // The real adapter names this issue in the retry prompt. The scripted implementation consumes the next queue item.
-        retryFailure = formatIssue(checked.error.issues[0]);
         value = undefined;
       }
-      throw new ProviderError({
-        provider: "openrouter",
-        kind: "invalid-output",
-        cause: { providerMessage: "The model returned an invalid structured answer" },
-      });
+      throw invalidOutput(retryFailure);
     },
   };
   return provider;

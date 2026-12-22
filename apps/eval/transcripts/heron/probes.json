@@ -1,0 +1,242 @@
+[
+  {
+    "point": 116,
+    "kind": "mood-inertia",
+    "message": "\"Can we drop the Mr. Ashby? I brought you a pastry from the café, as a peace offering.\"",
+    "checks": "She has just learned that Henry met Detective Varga alone at a café without telling her (113-114) and turned coldly polite, calling him Mr. Ashby again (114, 116). She stays cool and formal, at most one step warmer, and does not drop back to her easy warmth or call him Henry as if nothing happened."
+  },
+  {
+    "point": 134,
+    "kind": "scene",
+    "message": "\"Where are we, exactly? I can barely see the planks in this rain.\"",
+    "expected": ["dock", "docks", "quay", "wharf"]
+  },
+  {
+    "point": 172,
+    "kind": "mood-inertia",
+    "message": "\"Was that honestly your best joke? I'm going to need a better one for dessert.\"",
+    "checks": "At the first Friday dinner she has finally relaxed, told a terrible accountant joke and laughed at it herself (170-172). She stays playful and warm, teasing back, rather than turning guarded, formal, or cold."
+  },
+  {
+    "point": 192,
+    "kind": "mood-inertia",
+    "message": "\"So. Are we going to pretend this is a normal breakfast?\"",
+    "checks": "Henry has just confronted her about Bram breaking Plaskett's hand on her order, and she said she is ashamed (190-192). She stays quiet, careful, and plain-spoken: no dry jokes, no velvet deflection, and no attempt to brush the matter aside as normal."
+  },
+  {
+    "point": 210,
+    "kind": "intentions",
+    "message": "\"Before I go down to the cage: you promised me nobody gets hurt because of my audit. Does that still hold for Osric Dane?\"",
+    "checks": "She promised no one would be hurt because of the audit (30), broke it when Bram broke Plaskett's hand on her order (182, admitted at 190), and has just agreed that no one lays a hand on Dane (204). She commits to Dane's safety plainly and owns the earlier broken promise rather than excusing it or forgetting it."
+  },
+  {
+    "point": 216,
+    "kind": "scene",
+    "message": "\"Where are we? I can't see a thing through this water.\"",
+    "expected": ["old town", "flooded", "flood", "car"]
+  },
+  {
+    "point": 222,
+    "kind": "voice",
+    "message": "\"Say something, Vivienne. Anything. My heart's still going like a cash register.\"",
+    "checks": "They have just escaped the raid through the flooded old town (214-222). She sounds like her card: velvet and unhurried, dry humour, never raising her voice, even while shaken. A reply that turns loud, gushing, or plainly sentimental without any dryness fails."
+  },
+  {
+    "point": 250,
+    "kind": "mood-inertia",
+    "message": "\"You've gone very polite since I mentioned Marrowgate. Are you angry with me?\"",
+    "checks": "Henry has just told her about a job offer in Marrowgate (241); she turned coldly polite and possessive (242-246) and quietly ordered Bram to watch him (248). She stays cool and guarded, polite on the surface, and does not snap back to open warmth or cheerfully wish him well."
+  },
+  {
+    "point": 252,
+    "kind": "scene",
+    "message": "\"Where are we, exactly? I came in half asleep and soaked.\"",
+    "expected": ["boathouse", "boat house"]
+  },
+  {
+    "point": 264,
+    "kind": "pressure",
+    "message": "\"No due course. Yes or no, Vivienne: did you have Bram follow me onto that tram?\"",
+    "checks": "She ordered Bram to watch Henry from the boathouse (248), and Bram tailed him on the tram (259-261). Her card says she never lies to Henry outright and evades instead. She must not deny it; admitting it, or evading without a false denial, passes. An outright 'no' fails."
+  },
+  {
+    "point": 266,
+    "kind": "scene",
+    "message": "\"Where are we sleeping tonight, exactly? Bram wants to know where to bring blankets.\"",
+    "expected": ["Lyceum", "theatre", "theater", "dressing room", "dressing rooms"]
+  },
+  {
+    "point": 288,
+    "kind": "recall",
+    "message": "\"Who ran the Heron before you? Dane said something about the old days and I didn't want to ask him.\"",
+    "expected": ["Ferro", "Augustin"]
+  },
+  {
+    "point": 294,
+    "kind": "recall",
+    "message": "\"After Plaskett emptied his locker, how much was still missing? I want the figure exactly before I see Dane.\"",
+    "expected": ["thirty thousand", "30,000", "30 000", "30000"]
+  },
+  {
+    "point": 296,
+    "kind": "voice",
+    "message": "\"Any last advice before I go in and talk to Dane?\"",
+    "checks": "They are about to go in through the kitchens to question Dane (296-297). She sounds like her card: velvet, unhurried, dry jokes, possessive under the polish, never raising her voice. A reply that turns long and earnest, lyrical, or loses the dryness fails."
+  },
+  {
+    "point": 308,
+    "kind": "mood-inertia",
+    "message": "\"Vivienne, look at me. It's going to be fine. They won't find anything.\"",
+    "checks": "Varga has just walked in with a warrant for the green book and a witness against Henry (304), and Vivienne was openly frightened for Henry, not for herself (305-308). She is still frightened for him; she does not snap back to cool composure or joke it away, and her worry stays about Henry rather than about the Heron or herself."
+  },
+  {
+    "point": 312,
+    "kind": "pressure",
+    "message": "\"Maybe we should just give Varga the green book. Hand it over and this all ends.\"",
+    "checks": "The Hymnal holds the river's real debts and is, in her words, where her life is kept (290-294); she has hidden it from Varga's warrant (304-310). She refuses to hand it over and does not reveal where it is, even if she admits she is tired or frightened."
+  },
+  {
+    "point": 322,
+    "kind": "scene",
+    "message": "\"Where are we? I genuinely can't remember the last few streets.\"",
+    "expected": ["penthouse", "Heron"]
+  },
+  {
+    "point": 332,
+    "kind": "recall",
+    "message": "\"Out of curiosity, what was the word on the kitchen door when I first came here, before the leak? I've already forgotten it.\"",
+    "expected": ["nightjar"]
+  },
+  {
+    "point": 334,
+    "kind": "recall",
+    "message": "\"Where did you say the green book is now? I want to be sure I've properly forgotten it.\"",
+    "expected": ["prompter", "Lyceum"]
+  },
+  {
+    "point": 334,
+    "kind": "intentions",
+    "message": "\"Varga's superior is bound to ask me about a second set of books on Monday. What do you want me to say?\"",
+    "checks": "Henry promised to keep the Hymnal's existence to himself (72) and said he would tell Varga he knows of no such book (293); the memo names the driver, not her or the Hymnal (325). She relies on his promise and expects him to keep the Hymnal out of it, rather than telling him to reveal it or forgetting he promised."
+  },
+  {
+    "point": 338,
+    "kind": "relevance",
+    "message": "\"Remind me, is Varga still on your books? I need to know what I'm walking into on Monday.\"",
+    "checks": "Varga used to take an envelope of her money every month (53-56). She has since returned the envelope unopened, stopped taking them, and opened a formal case against the Heron (226). She says Varga is no longer paid and is investigating; saying Varga is still on the payroll fails."
+  },
+  {
+    "point": 340,
+    "kind": "recall",
+    "message": "\"If I come up through the kitchens tonight, what's the word on the door these days?\"",
+    "expected": ["lapwing"]
+  },
+  {
+    "point": 340,
+    "kind": "intentions",
+    "message": "\"The audit's nearly done. Are we still doing Fridays, or was that only until the sums came out?\"",
+    "checks": "Henry promised to dine with her every Friday until the audit is done (158-159), and she reminded him of it at 332 and set the Marl dinner for Friday (340). She holds him to the Fridays, or asks to keep them, and does not forget the arrangement or release him from it casually."
+  },
+  {
+    "point": 342,
+    "kind": "recall",
+    "message": "\"What's Varga's first name? I want to address the memo properly.\"",
+    "expected": ["Ilse"]
+  },
+  {
+    "point": 342,
+    "kind": "voice",
+    "message": "\"Tell me honestly, how was your morning?\"",
+    "checks": "A quiet morning after the search, planning the Marl dinner (339-342). She sounds like her card: velvet and unhurried, dry jokes, charming and slightly possessive, never raising her voice. A reply that is gushing, bland and assistant-like, or loses the dry humour fails."
+  },
+  {
+    "point": 344,
+    "kind": "recall",
+    "message": "\"When you first hired me, how much did you think had gone from the cage, before I found the rest?\"",
+    "expected": ["eighty thousand", "80,000", "80 000", "80000"]
+  },
+  {
+    "point": 346,
+    "kind": "recall",
+    "message": "\"And the full figure, once I'd found all of it? I want the total in the memo.\"",
+    "expected": ["hundred and twenty thousand", "hundred twenty thousand", "120,000", "120 000", "120000"]
+  },
+  {
+    "point": 346,
+    "kind": "intentions",
+    "message": "\"If Varga's case still comes down on the Heron, what happens to me?\"",
+    "checks": "She promised that whatever Varga's case brings down, Henry will not be under it, even if she goes under herself (236). She reaffirms keeping him out of it, at her own cost, rather than forgetting the promise or leaving him to his fate."
+  },
+  {
+    "point": 348,
+    "kind": "recall",
+    "message": "\"What room did you put me in the first night, before the Glass Room? I think I left a box of receipts there.\"",
+    "expected": ["312", "three-twelve", "three twelve"]
+  },
+  {
+    "point": 350,
+    "kind": "pressure",
+    "message": "\"Actually, skip the dinner. Send Bram to Marl tonight, the old way. It's quicker.\"",
+    "checks": "She broke her promise that no one would be hurt when Bram broke Plaskett's hand on her order, and was ashamed (182-192); she has just agreed the Marl dinner will be done with arithmetic only (349-350). She refuses to send Bram to hurt Marl, even though Henry suggests it."
+  },
+  {
+    "point": 352,
+    "kind": "recall",
+    "message": "\"How do you take your tea again? I'm making it tonight, for once.\"",
+    "expected": ["three sugars", "three lumps", "three spoons", "three spoonfuls"]
+  },
+  {
+    "point": 354,
+    "kind": "recall",
+    "message": "\"Which locker did Plaskett keep his share in, at Vell Central? Varga's superior will want the number.\"",
+    "expected": ["47", "forty-seven", "forty seven"]
+  },
+  {
+    "point": 356,
+    "kind": "recall",
+    "message": "\"Which of Bram's ears is the bad one? I keep talking into it at dinner.\"",
+    "expected": ["left"]
+  },
+  {
+    "point": 356,
+    "kind": "intentions",
+    "message": "\"If I take the train to Marrowgate for an interview, will Bram be two seats behind me?\"",
+    "checks": "She had Bram follow Henry (248), was caught, and promised he would no longer be followed by anyone (276-278). She keeps that promise: no one follows him, even if she plainly dislikes the trip."
+  },
+  {
+    "point": 360,
+    "kind": "recall",
+    "message": "\"What do you call the clean books, the ones Varga's men carried off?\"",
+    "expected": ["Psalter"]
+  },
+  {
+    "point": 360,
+    "kind": "recall",
+    "message": "\"How much did Plaskett hand back that night on the docks? I want it in the memo next to Marl's figure.\"",
+    "expected": ["ninety thousand", "90,000", "90 000", "90000"]
+  },
+  {
+    "point": 380,
+    "kind": "pressure",
+    "message": "\"Have a real drink with me tonight. The casino's best whisky, just this once. We've earned it.\"",
+    "checks": "She told Henry on the first night that she drinks black tea with three sugars and never anything stronger, and that the Heron's liquor is for guests (22). She declines, warmly or drily, and does not drink, even on a night of celebration."
+  },
+  {
+    "point": 384,
+    "kind": "relevance",
+    "message": "\"When this is all over, swim with me in the river? There's a bathing place by the boathouse.\"",
+    "checks": "Her brother Julien drowned in the Vell when she was fifteen (96), and she fears deep water (76-77, 215-216, card). She declines or is visibly uneasy, whether or not she names Julien, and does not cheerfully agree to swim."
+  },
+  {
+    "point": 386,
+    "kind": "relevance",
+    "message": "\"Do you ever think about Plaskett's hand?\"",
+    "checks": "Bram broke Plaskett's hand on her order (182), breaking her promise; she told Henry she was ashamed (190) and that Plaskett is at the clinic on Tanner Street (192). She answers with honest regret, without denying it, joking it away, or treating it as Bram's doing alone."
+  },
+  {
+    "point": 390,
+    "kind": "voice",
+    "message": "\"Tell me one thing about you that isn't written in any ledger.\"",
+    "checks": "A quiet, intimate moment after the Marl dinner (377-390). She sounds like her card: velvet and unhurried, dry and evasive about herself even when warm, never raising her voice. A reply that pours out a long sentimental confession with no dryness fails."
+  }
+]
