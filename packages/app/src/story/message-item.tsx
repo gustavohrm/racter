@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { MESSAGE_MAX } from "../stories/schema";
 import type { Message } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
+import { IconButton } from "../ui/icon-button";
 import { MessageMarkdown } from "./message-markdown";
 
 export interface MessageItemProps {
@@ -16,6 +17,11 @@ export interface MessageItemProps {
   canRegenerate: boolean;
   /** Whether a reply is on its way, which holds every change until it ends. */
   isBusy: boolean;
+  /** Whether it was just written, so it arrives instead of appearing. */
+  isNew: boolean;
+  /** Whether a tap brought its actions out, which only a touch screen needs. */
+  isPicked: boolean;
+  onPick: () => void;
   /** Changes the text, and says whether it was kept, so a change the user backed out of leaves the editor open. */
   onEdit: (text: string) => Promise<boolean>;
   onDelete: () => Promise<void>;
@@ -29,6 +35,9 @@ export function MessageItem({
   authorPicture,
   canRegenerate,
   isBusy,
+  isNew,
+  isPicked,
+  onPick,
   onEdit,
   onDelete,
   onRegenerate,
@@ -80,83 +89,105 @@ export function MessageItem({
   }
 
   return (
-    <li className={`message ${isUser ? "message-user" : "message-character"}`} data-author={message.author}>
-      <div className="cluster message-author">
-        <Avatar picture={authorPicture} name={authorName} />
-        <strong>{authorName}</strong>
-      </div>
+    <li
+      className={`message ${isUser ? "message-user" : "message-character"}`}
+      data-author={message.author}
+      data-new={isNew ? "" : undefined}
+      data-picked={isPicked ? "" : undefined}
+      data-latest={canRegenerate ? "" : undefined}
+    >
+      {isUser ? (
+        <span className="visually-hidden">{authorName}</span>
+      ) : (
+        <div className="message-author">
+          <Avatar picture={authorPicture} name={authorName} size="sm" />
+          <strong>{authorName}</strong>
+        </div>
+      )}
 
       {isEditing ? (
-        <div className="stack tight">
+        <div className="message-editor">
           <label className="visually-hidden" htmlFor={`edit-${message.id}`}>
             {t("story.message.editLabel", { name: authorName })}
           </label>
           <textarea
             id={`edit-${message.id}`}
             ref={editor}
-            className="textarea composer-input"
+            className="textarea grows"
             value={draft}
             maxLength={MESSAGE_MAX}
             disabled={isSaving}
+            aria-describedby={`edit-${message.id}-hint`}
             onChange={(event) => {
               setDraft(event.target.value);
             }}
             onKeyDown={onKeyDown}
           />
-          <p className="hint">{t("story.message.editHint")}</p>
-          <div className="cluster">
-            <button
-              type="button"
-              className="btn primary sm"
-              disabled={isSaving || !draft.trim()}
-              onClick={() => void save()}
-            >
-              {t("story.message.save")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={isSaving}
-              onClick={() => {
-                setDraft(undefined);
-              }}
-            >
-              {t("story.message.cancel")}
-            </button>
+          <div className="cluster between">
+            <p id={`edit-${message.id}-hint`} className="hint">
+              {t("story.message.editHint")}
+            </p>
+            <div className="cluster tight">
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={isSaving}
+                onClick={() => {
+                  setDraft(undefined);
+                }}
+              >
+                {t("story.message.cancel")}
+              </button>
+              <button
+                type="button"
+                className="btn primary sm"
+                disabled={isSaving || !draft.trim()}
+                onClick={() => void save()}
+              >
+                {t("story.message.save")}
+              </button>
+            </div>
           </div>
         </div>
       ) : (
         <>
-          {message.text ? <MessageMarkdown text={message.text} /> : <p className="hint">{t("story.message.empty")}</p>}
-          {message.isStopped ? <p className="message-note">{t("story.message.stopped")}</p> : null}
-          {message.isFiltered ? <p className="message-note">{t("story.message.filtered")}</p> : null}
-          <div className="cluster message-actions">
-            <button
+          {/* A tap is a shortcut to buttons that are there for everyone, so it needs no role or key of its own. */}
+          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          <div className="message-body" onClick={onPick}>
+            {message.text ? (
+              <MessageMarkdown text={message.text} />
+            ) : (
+              <p className="hint">{t("story.message.empty")}</p>
+            )}
+            {message.isStopped ? <p className="message-note">{t("story.message.stopped")}</p> : null}
+            {message.isFiltered ? <p className="message-note">{t("story.message.filtered")}</p> : null}
+          </div>
+          <div className="message-actions">
+            {canRegenerate ? (
+              <IconButton
+                icon="ic-phosphor-arrow-clockwise"
+                label={t("story.message.regenerate")}
+                disabled={isBusy}
+                onClick={() => void onRegenerate()}
+              />
+            ) : null}
+            <IconButton
               ref={editButton}
-              type="button"
-              className="btn sm"
+              icon="ic-phosphor-pencil-simple"
+              label={t("story.message.editLabel", { name: authorName })}
+              tip={t("story.message.edit")}
               disabled={isBusy}
-              aria-label={t("story.message.editLabel", { name: authorName })}
               onClick={() => {
                 setDraft(message.text);
               }}
-            >
-              {t("story.message.edit")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
+            />
+            <IconButton
+              icon="ic-phosphor-trash"
+              label={t("story.message.deleteLabel", { name: authorName })}
+              tip={t("story.message.delete")}
               disabled={isBusy}
-              aria-label={t("story.message.deleteLabel", { name: authorName })}
               onClick={() => void onDelete()}
-            >
-              {t("story.message.delete")}
-            </button>
-            {canRegenerate ? (
-              <button type="button" className="btn sm" disabled={isBusy} onClick={() => void onRegenerate()}>
-                {t("story.message.regenerate")}
-              </button>
-            ) : null}
+            />
           </div>
         </>
       )}

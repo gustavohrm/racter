@@ -66,13 +66,13 @@ describe("starting a story", () => {
 
     expect(await screen.findByLabelText("Scenario")).toHaveValue("A storm is coming.");
     expect(screen.getByLabelText("Opening message")).toHaveValue("See that sail?");
-    expect(screen.getByLabelText("Persona")).toHaveValue("p1");
+    expect(screen.getByRole("radio", { name: "Sailor" })).toBeChecked();
   });
 
   it("refills the scenario and opening when another character is chosen", async () => {
     const services = await setup({ preferred: "acme/haiku" });
     renderPage(services, "/stories/new?character=c1");
-    await userEvent.selectOptions(await screen.findByLabelText("Character"), "c2");
+    await userEvent.click(await screen.findByRole("radio", { name: "Baker" }));
 
     expect(screen.getByLabelText("Scenario")).toHaveValue("");
     expect(screen.getByLabelText("Opening message")).toHaveValue("");
@@ -84,6 +84,7 @@ describe("starting a story", () => {
     const scenario = await screen.findByLabelText("Scenario");
     await userEvent.clear(scenario);
     await userEvent.type(scenario, "Calm seas.");
+    await userEvent.click(screen.getByRole("button", { name: "Change model" }));
     await userEvent.click(await screen.findByRole("radio", { name: /Acme Sonnet/ }));
     await userEvent.click(screen.getByRole("button", { name: "Start story" }));
 
@@ -123,6 +124,23 @@ describe("starting a story", () => {
     await waitFor(async () => {
       await expect(services.storage.stories.list()).resolves.toEqual([]);
     });
+  });
+
+  it("asks a player with no persona for a name, and keeps it as their default persona", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    await services.storage.personas.delete("p1");
+    await services.storage.personas.delete("p2");
+    renderPage(services, "/stories/new?character=c1");
+    await userEvent.click(await screen.findByRole("button", { name: "Start story" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Give yourself a name");
+
+    await userEvent.type(screen.getByLabelText("Your name in the story"), "Sailor");
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    await screen.findByText("the story");
+    const [saved] = await services.storage.personas.list();
+    expect(saved).toMatchObject({ name: "Sailor", isDefault: true });
+    await expect(services.storage.stories.list()).resolves.toMatchObject([{ personaId: saved!.id }]);
   });
 
   it("points to creating a character when there are none", async () => {

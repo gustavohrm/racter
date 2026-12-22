@@ -1,20 +1,28 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
-import { ModelField } from "../models";
+import { ModelChoice } from "../models";
 import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { StorageNotice } from "../settings/storage-notice";
 import { LONG_TEXT_MAX, TITLE_MAX } from "../stories/schema";
 import type { Character, Persona } from "../stories/schema";
+import { Ambient } from "../ui/ambient";
 import { ErrorAlert } from "../ui/error-alert";
+import { useGo } from "../ui/go";
+import { Link } from "../ui/link";
+import { Loading } from "../ui/loading";
+import { TextArea } from "../ui/text-area";
+import { CharacterWall } from "./character-wall";
+import { PersonaChoice } from "./persona-choice";
+import type { NewPersona } from "./persona-choice";
 
 /**
- * New story: pick a character, a persona, the scenario and opening message (from the character, editable),
- * a title, and the model. Saving creates the story and the character's first message, then opens the story.
+ * New story: pick a character, and everything else is already filled in, from the character, the default persona,
+ * and the last model used, for the player to change or leave.
  */
 export function NewStoryPage() {
   const t = useT();
@@ -32,15 +40,15 @@ export function NewStoryPage() {
   const [data, reload] = useResource(load);
 
   return (
-    <div className="stack">
+    <div className="page setup">
       <title>{`${t("newStory.title")} · ${t("brand.name")}`}</title>
-      <h1 className="text-title">{t("newStory.title")}</h1>
+      <h1 className="page-title">{t("newStory.title")}</h1>
 
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
-      {data.status === "loading" ? <output>{t("common.loading")}</output> : null}
+      {data.status === "loading" ? <Loading /> : null}
       {data.status === "ready" && data.value.characters.length === 0 ? (
-        <div className="stack tight">
-          <p>{t("newStory.noCharacters")}</p>
+        <div className="stack">
+          <p className="first-lead">{t("newStory.noCharacters")}</p>
           <div>
             <Link className="btn primary" to="/characters/new">
               {t("home.createCharacter")}
@@ -48,25 +56,15 @@ export function NewStoryPage() {
           </div>
         </div>
       ) : null}
-      {data.status === "ready" && data.value.characters.length > 0 && data.value.personas.length === 0 ? (
-        <div className="stack tight">
-          <p>{t("newStory.noPersonas")}</p>
-          <div>
-            <Link className="btn primary" to="/personas">
-              {t("newStory.createPersona")}
-            </Link>
-          </div>
-        </div>
-      ) : null}
-      {data.status === "ready" && data.value.characters.length > 0 && data.value.personas.length > 0 ? (
+      {data.status === "ready" && data.value.characters.length > 0 ? (
         <NewStoryForm
           characters={data.value.characters}
           personas={data.value.personas}
           initialCharacterId={search.get("character") ?? undefined}
           initialModelId={data.value.modelId}
+          isFirst={!data.value.hasStories}
         />
       ) : null}
-      {data.status === "ready" && !data.value.hasStories ? <StorageNotice /> : null}
     </div>
   );
 }
@@ -76,58 +74,78 @@ function NewStoryForm({
   personas,
   initialCharacterId,
   initialModelId,
+  isFirst,
 }: {
   characters: Character[];
   personas: Persona[];
   initialCharacterId: string | undefined;
   initialModelId: string | undefined;
+  isFirst: boolean;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const go = useGo();
   const { storage, ids, now, preferences } = useServices();
-  // Both ids are made once, so submitting twice overwrites the same records instead of making a second story.
+  // The ids are made once, so submitting twice overwrites the same records instead of making a second story.
   const [storyId] = useState(() => ids());
   const [messageId] = useState(() => ids());
+  const [newPersonaId] = useState(() => ids());
 
-  const first = characters.find((character) => character.id === initialCharacterId);
+  const first =
+    characters.find((candidate) => candidate.id === initialCharacterId) ??
+    (characters.length === 1 ? characters[0] : undefined);
   const [characterId, setCharacterId] = useState(first?.id ?? "");
   const [personaId, setPersonaId] = useState(personas.find((persona) => persona.isDefault)?.id ?? "");
+  const [newPersona, setNewPersona] = useState<NewPersona>({ name: "", description: "" });
   const [scenario, setScenario] = useState(first?.scenario ?? "");
   const [opening, setOpening] = useState(first?.openingMessage ?? "");
   const [title, setTitle] = useState("");
   const [modelId, setModelId] = useState(initialModelId);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const character = characters.find((candidate) => candidate.id === characterId);
 
   function chooseCharacter(id: string) {
     setCharacterId(id);
-    const chosen = characters.find((character) => character.id === id);
+    const chosen = characters.find((candidate) => candidate.id === id);
     setScenario(chosen?.scenario ?? "");
     setOpening(chosen?.openingMessage ?? "");
   }
 
+  function findProblem(): string | undefined {
+    if (!characterId) {
+      return t("newStory.problem.character");
+    }
+    if (personas.length === 0 ? !newPersona.name.trim() : !personaId) {
+      return personas.length === 0 ? t("newStory.problem.name") : t("newStory.problem.persona");
+    }
+    return modelId ? undefined : t("newStory.problem.model");
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!characterId) {
-      setProblem(t("newStory.problem.character"));
-      return;
-    }
-    if (!personaId) {
-      setProblem(t("newStory.problem.persona"));
-      return;
-    }
-    if (!modelId) {
-      setProblem(t("newStory.problem.model"));
+    const found = findProblem();
+    if (found || !modelId) {
+      setProblem(found);
       return;
     }
     setSaving(true);
     setProblem(undefined);
     try {
       const moment = now();
+      if (personas.length === 0) {
+        await storage.personas.put({
+          id: newPersonaId,
+          name: newPersona.name.trim(),
+          description: newPersona.description,
+          isDefault: true,
+          createdAt: moment,
+          updatedAt: moment,
+        });
+      }
       await storage.stories.put({
         id: storyId,
         characterId,
-        personaId,
+        personaId: personas.length === 0 ? newPersonaId : personaId,
         title: title.trim(),
         scenario,
         modelId,
@@ -143,7 +161,7 @@ function NewStoryForm({
       } catch {
         // The story is saved; only the next story's starting model is not remembered.
       }
-      void navigate(`/stories/${storyId}`);
+      go(`/stories/${storyId}`);
     } catch (error) {
       setProblem(toAppError(error).message);
       setSaving(false);
@@ -151,110 +169,72 @@ function NewStoryForm({
   }
 
   return (
-    <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
-      <div className="field">
-        <label className="label" htmlFor="story-character">
-          {t("newStory.character")}
-        </label>
-        <select
-          id="story-character"
-          className="select"
-          value={characterId}
-          onChange={(event) => {
-            chooseCharacter(event.target.value);
-          }}
-        >
-          <option value="">{t("newStory.chooseCharacter")}</option>
-          {characters.map((character) => (
-            <option key={character.id} value={character.id}>
-              {character.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="story-persona">
-          {t("newStory.persona")}
-        </label>
-        <select
-          id="story-persona"
-          className="select"
-          value={personaId}
-          onChange={(event) => {
-            setPersonaId(event.target.value);
-          }}
-        >
-          <option value="">{t("newStory.choosePersona")}</option>
-          {personas.map((persona) => (
-            <option key={persona.id} value={persona.id}>
-              {persona.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="story-scenario">
-          {t("newStory.scenario")}
-        </label>
-        <textarea
-          id="story-scenario"
-          className="textarea"
-          rows={4}
-          value={scenario}
-          maxLength={LONG_TEXT_MAX}
-          onChange={(event) => {
-            setScenario(event.target.value);
-          }}
-        />
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="story-opening">
-          {t("newStory.opening")}
-        </label>
-        <textarea
-          id="story-opening"
-          className="textarea"
-          rows={4}
-          value={opening}
-          maxLength={LONG_TEXT_MAX}
-          aria-describedby="story-opening-hint"
-          onChange={(event) => {
-            setOpening(event.target.value);
-          }}
-        />
-        <p id="story-opening-hint" className="hint">
-          {t("newStory.openingHint")}
-        </p>
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="story-title">
-          {t("newStory.storyTitle")}
-        </label>
-        <input
-          id="story-title"
-          className="ipt"
-          value={title}
-          maxLength={TITLE_MAX}
-          aria-describedby="story-title-hint"
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-        />
-        <p id="story-title-hint" className="hint">
-          {t("newStory.titleHint")}
-        </p>
-      </div>
-      <ModelField value={modelId} onChange={setModelId} />
+    <form className="setup-form" noValidate onSubmit={(event) => void submit(event)}>
+      {character ? <Ambient key={character.id} picture={character.picture} name={character.name} /> : null}
+      <CharacterWall characters={characters} value={characterId} onChange={chooseCharacter} />
 
-      {problem ? <ErrorAlert message={problem} /> : null}
-      <div className="cluster">
-        <button type="submit" className="btn primary" disabled={saving}>
-          {t("newStory.start")}
-        </button>
-        <Link className="btn" to="/">
-          {t("common.cancel")}
-        </Link>
-      </div>
+      {character ? (
+        <div className="setup-body">
+          <div className="setup-scene">
+            <TextArea
+              id="story-scenario"
+              label={t("newStory.scenario")}
+              value={scenario}
+              rows={4}
+              max={LONG_TEXT_MAX}
+              onChange={setScenario}
+            />
+            <TextArea
+              id="story-opening"
+              label={t("newStory.opening")}
+              hint={t("newStory.openingHint", { name: character.name })}
+              value={opening}
+              rows={4}
+              max={LONG_TEXT_MAX}
+              onChange={setOpening}
+            />
+          </div>
+          <div className="setup-side">
+            <PersonaChoice
+              personas={personas}
+              value={personaId}
+              onChange={setPersonaId}
+              created={newPersona}
+              onCreate={setNewPersona}
+            />
+            <ModelChoice value={modelId} onChange={setModelId} />
+            <div className="field">
+              <label className="label" htmlFor="story-title">
+                {t("newStory.storyTitle")}
+              </label>
+              <input
+                id="story-title"
+                className="ipt"
+                value={title}
+                maxLength={TITLE_MAX}
+                placeholder={character.name}
+                autoComplete="off"
+                aria-describedby="story-title-hint"
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                }}
+              />
+              <p id="story-title-hint" className="hint">
+                {t("newStory.titleHint")}
+              </p>
+            </div>
+          </div>
+          <div className="setup-start stack tight">
+            {problem ? <ErrorAlert message={problem} /> : null}
+            <button type="submit" className="btn primary" disabled={saving}>
+              {t("newStory.start")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="first-lead">{t("newStory.chooseCharacter")}</p>
+      )}
+      {isFirst ? <StorageNotice isCompact /> : null}
     </form>
   );
 }

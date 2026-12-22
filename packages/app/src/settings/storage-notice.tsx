@@ -9,8 +9,8 @@ export function StorageNotice({ isCompact = false }: { isCompact?: boolean }) {
   const t = useT();
 
   return (
-    <section className="stack tight" aria-labelledby="storage-heading">
-      <h2 id="storage-heading" className="text-title-sm">
+    <section className="setting" aria-labelledby="storage-heading">
+      <h2 id="storage-heading" className="section-title">
         {t("settings.storage.heading")}
       </h2>
       {isCompact ? (
@@ -21,7 +21,7 @@ export function StorageNotice({ isCompact = false }: { isCompact?: boolean }) {
             <div className="stack tight">
               <p>{t("settings.storage.noServer")}</p>
               <p>{t("settings.storage.loss")}</p>
-              <p>{t("settings.storage.joke")}</p>
+              <p className="quiet">{t("settings.storage.joke")}</p>
             </div>
           </details>
         </>
@@ -31,7 +31,7 @@ export function StorageNotice({ isCompact = false }: { isCompact?: boolean }) {
             {t("settings.storage.body")} {t("settings.storage.noServer")}
           </p>
           <p>{t("settings.storage.loss")}</p>
-          <p>{t("settings.storage.joke")}</p>
+          <p className="quiet">{t("settings.storage.joke")}</p>
         </>
       )}
     </section>

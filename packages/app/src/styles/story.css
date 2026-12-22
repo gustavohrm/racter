@@ -1,0 +1,810 @@
+/* A story. The words are the interface: the character's lines are prose on the page, the player's are set apart,
+   and what can be done to a message waits until the message is pointed at. */
+.story-layout {
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+}
+.story-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.story-column,
+.story-foot {
+  position: relative;
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+.story-column {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  padding-block: 0.5rem 1.5rem;
+}
+
+.story-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+}
+/* Its ground is a layer of its own, so what scrolls under it dissolves instead of meeting an edge. */
+.story-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1.25rem;
+  z-index: -1;
+  background: color-mix(in oklab, var(--color-background) 55%, transparent);
+  backdrop-filter: blur(18px);
+  mask-image: linear-gradient(#000 45%, transparent);
+  pointer-events: none;
+}
+/* The light stays put while the words move through it. */
+.story-layout > .ambient {
+  height: min(44rem, 100%);
+}
+.story-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.story-heading h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.story-with {
+  flex: none;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  border-radius: 0.25rem;
+}
+@media (hover: hover) {
+  .story-with:hover {
+    color: var(--color-text);
+  }
+}
+.story-toggle > i {
+  scale: -1 1;
+}
+
+.story-log {
+  display: grid;
+  gap: 1.75rem;
+}
+/* The first page: a portrait, a title, and where it begins, before anybody says anything. */
+.opening {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding-block: 2rem 1.75rem;
+  text-align: center;
+}
+.opening-frame {
+  width: 8rem;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 1px var(--color-hairline),
+    0 20px 40px -18px light-dark(#0006, #000);
+}
+.opening-title {
+  margin-block-start: 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.opening-scene {
+  max-width: 46ch;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.story-empty {
+  padding-block: 1rem;
+  color: var(--color-quiet);
+  text-align: center;
+  text-wrap: balance;
+}
+.message {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.message[data-new] {
+  animation: rise 0.4s var(--ease-out);
+}
+.message-user {
+  justify-items: end;
+}
+.message-character {
+  grid-template-columns: minmax(0, 1fr);
+}
+.message-author {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-block-end: 0.375rem;
+  font-size: 0.875rem;
+}
+.message-body {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+.message-user .message-body {
+  max-width: min(34rem, 88%);
+  padding: 0.625rem 1rem;
+  border-radius: 1.25rem 1.25rem 0.375rem 1.25rem;
+  background: light-dark(oklch(0% 0 none / 0.065), oklch(100% 0 none / 0.1));
+}
+.message-note {
+  margin-block-start: 0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+}
+.message-actions {
+  display: flex;
+  gap: 0.125rem;
+  height: 2rem;
+  margin-block: 0.125rem -1.875rem;
+  margin-inline: -0.375rem;
+  z-index: 1;
+}
+.message-actions .icon-btn {
+  width: 1.875rem;
+  height: 1.875rem;
+  font-size: 1rem;
+}
+.message[data-latest] .message-actions {
+  margin-block-end: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .message:not([data-latest]) .message-actions {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .message:hover .message-actions,
+  .message:focus-within .message-actions {
+    opacity: 1;
+  }
+}
+/* A finger cannot hover, so a tap on a message brings its actions, one message at a time. Until then they take no
+   room, and stay reachable for a screen reader. */
+@media (pointer: coarse) {
+  .message .message-actions {
+    height: 2.75rem;
+    margin-block: 0 -0.75rem;
+    margin-inline: -0.75rem;
+  }
+  .message-actions .icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .message:not([data-latest], [data-picked], :focus-within) .message-actions {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .message[data-picked] .message-actions {
+    animation: rise 0.2s var(--ease-out);
+  }
+}
+.message-editor {
+  display: grid;
+  gap: 0.625rem;
+  width: 100%;
+}
+.message-editor .textarea {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+/* The portrait hangs in the margin where the column has one, which the open details can take away. */
+@container story (min-width: 52rem) {
+  .message-character {
+    margin-inline-start: -2.375rem;
+    padding-inline-start: 2.375rem;
+  }
+  .message-character .message-author .avatar {
+    position: absolute;
+    inset-inline-start: 0;
+  }
+}
+
+/* A message is Markdown, so its text needs the spacing and list markers the reset removes. Text between single
+   asterisks is an action or narration: set apart by italics and the secondary text colour, not by the lamp red,
+   which marks the model at work and nothing else (docs/guidelines/brand.md#red-is-not-danger). */
+.message-text {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.message-text > * + * {
+  margin-top: 0.75em;
+}
+.message-text em {
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+.message-text a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.message-text ul {
+  list-style: disc;
+  padding-inline-start: 1.5em;
+}
+.message-text ol {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+.message-text blockquote {
+  border-inline-start: 2px solid var(--color-border);
+  padding-inline-start: 0.75em;
+}
+.message-text pre {
+  overflow-x: auto;
+}
+.message-image {
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+.message-image::before {
+  content: "[";
+}
+.message-image::after {
+  content: "]";
+}
+
+/* The streaming cursor, the same bar as in the mark (docs/guidelines/brand.md#graphic-element): about one blink
+   a second, and solid when the reader asked for less motion. It follows the last word, wherever that is. */
+.stream-cursor,
+.message-stream .message-text > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.1875rem;
+  height: 1.1em;
+  margin-inline-start: 0.25em;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--color-lamp);
+  animation: stream-cursor-blink 1s steps(1, end) infinite;
+}
+@keyframes stream-cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.thinking {
+  display: flex;
+  align-items: center;
+  color: var(--color-quiet);
+}
+.thinking-step {
+  animation: step 0.35s var(--ease-out);
+}
+@keyframes step {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+}
+
+.story-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--color-hover);
+  font-size: 0.9375rem;
+}
+.notice {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+  border-radius: 1rem;
+  background: var(--color-hover);
+  font-size: 0.9375rem;
+}
+
+/* The box a message is written in floats at the foot of the story, and the words pass out of sight behind it. */
+.story-foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 10;
+  padding-block-end: calc(0.5rem + env(safe-area-inset-bottom));
+}
+.story-foot::before {
+  content: "";
+  position: absolute;
+  inset: -2.5rem 0 0;
+  background: linear-gradient(transparent, var(--color-background) 3.25rem);
+  pointer-events: none;
+}
+.composer {
+  position: relative;
+}
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  border-radius: 1.5rem;
+  background: var(--color-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--color-control-border),
+    0 8px 24px -12px light-dark(#0003, #000);
+  transition: box-shadow 0.16s;
+}
+.composer-box:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--color-text),
+    0 12px 32px -12px light-dark(#0004, #000);
+}
+.composer-box[data-disabled] {
+  opacity: 0.6;
+}
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: 2.25rem;
+  max-height: 40dvh;
+  padding: 0.40625rem 0;
+  border: 0;
+  outline: none;
+  background: none;
+  resize: none;
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+.composer-input::placeholder {
+  color: var(--color-quiet);
+}
+.composer-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  font-size: 1.125rem;
+  cursor: pointer;
+  animation: pop 0.24s var(--ease-spring);
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    transform 0.12s var(--ease-out);
+}
+.composer-send:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.composer-send:disabled {
+  background: var(--color-chosen);
+  color: var(--color-quiet);
+  cursor: default;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.8);
+  }
+}
+.stop-mark {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.1875rem;
+  background: currentColor;
+}
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+  padding-inline: 1rem 0.25rem;
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+}
+.composer-background::before {
+  content: "";
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-inline-end: 0.5rem;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.model-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 45%;
+  min-height: 1.625rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.model-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .model-chip:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+@media (pointer: coarse) {
+  .story-with {
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
+  }
+  .model-chip {
+    min-height: 2.75rem;
+  }
+  .composer-send,
+  .composer-input {
+    min-height: 2.75rem;
+  }
+  .composer-send {
+    width: 2.75rem;
+  }
+  .composer-input {
+    padding-block: 0.65625rem;
+  }
+}
+
+.jump {
+  position: absolute;
+  inset-block-end: calc(100% + 0.5rem);
+  inset-inline-start: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0 0.875rem 0 0.75rem;
+  border-radius: 99px;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  translate: -50% 0.5rem;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.16s,
+    translate 0.24s var(--ease-out);
+}
+.jump[data-shown] {
+  translate: -50% 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (pointer: coarse) {
+  .jump {
+    min-height: 2.75rem;
+  }
+}
+
+/* What the character knows. Beside the story where there is room, over it where there is not. */
+.details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-background);
+}
+.details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+}
+.details-head h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.details-body > .tabs {
+  margin-inline: 0.875rem;
+}
+.details-panel {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 1.75rem;
+  min-height: 0;
+  padding: 1.25rem 1.125rem 2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  animation: rise 0.26s var(--ease-out);
+}
+.details-panel:focus-visible {
+  outline-offset: -3px;
+}
+.details-section {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.details-title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-quiet);
+}
+.details-count {
+  font-variant-numeric: tabular-nums;
+}
+.details-prose {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.details-panel .quiet {
+  font-size: 0.875rem;
+}
+.memories {
+  display: grid;
+  gap: 0.125rem;
+}
+.memory {
+  position: relative;
+  margin-inline: -0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.625rem;
+  overflow-wrap: anywhere;
+  transition: background-color 0.12s;
+}
+.memory form {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.25rem;
+}
+.memory-actions {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.25rem;
+  display: flex;
+  border-radius: 0.5rem;
+  background: var(--color-raised);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.memory-actions .icon-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.9375rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-actions {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .memory:hover {
+    background: var(--color-hover);
+  }
+  .memory:hover .memory-actions,
+  .memory:focus-within .memory-actions {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .memory-actions {
+    position: static;
+    width: fit-content;
+    margin: 0.125rem 0 0 -0.75rem;
+    background: none;
+    box-shadow: none;
+  }
+  .memory-actions .icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+.scene,
+.mood {
+  display: grid;
+  gap: 0.375rem;
+}
+.scene-place {
+  font-weight: 500;
+}
+.mood-text {
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+.meters {
+  display: grid;
+  gap: 0.875rem;
+  margin-block-start: 0.75rem;
+}
+.meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4375rem 1rem;
+  font-size: 0.875rem;
+}
+.meter-value {
+  color: var(--color-quiet);
+}
+.meter-line {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 0.25rem;
+  margin-inline: 0.3125rem;
+  border-radius: 99px;
+  background: var(--color-chosen);
+}
+/* The middle is neutral, so it is marked, and the mark's distance from it is what there is to read. */
+.meter-line::before {
+  content: "";
+  position: absolute;
+  inset: -0.1875rem auto;
+  inset-inline-start: calc(50% - 0.5px);
+  width: 1px;
+  background: var(--color-quiet);
+}
+.meter-line > span {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(50% + var(--step) * 50%);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--color-text);
+  translate: -50% -50%;
+  transition: inset-inline-start 0.6s var(--ease-spring);
+}
+.terms {
+  display: grid;
+  gap: 1rem;
+}
+.terms dt {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.scrim {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .pane:has(.story-layout) {
+    overflow: hidden;
+  }
+  .story-layout {
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .story-main {
+    container: story / inline-size;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .story-header {
+    padding: 0.625rem 0.75rem;
+  }
+  .story-back {
+    display: none;
+  }
+  .story-column,
+  .story-foot {
+    padding-inline: 1.5rem;
+  }
+}
+@container story (max-width: 44rem) {
+  .composer-keys {
+    display: none;
+  }
+}
+@media (max-width: 47.99rem) {
+  .story-layout > .ambient {
+    position: fixed;
+  }
+  /* The model is one tap away in the details; the line under the box has room for one thing on a phone. */
+  .composer-foot {
+    justify-content: center;
+    min-height: 1.5rem;
+    padding: 0.25rem 0 0;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .model-chip {
+    display: none;
+  }
+}
+@media (max-width: 79.99rem) {
+  .details {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 50;
+    width: min(26rem, 100vw);
+    padding-block-end: env(safe-area-inset-bottom);
+    box-shadow:
+      0 0 0 1px var(--color-hairline),
+      -24px 0 48px -24px #0008;
+    animation: from-side 0.3s var(--ease-out);
+  }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: light-dark(oklch(30% 0 none / 0.24), oklch(5% 0 none / 0.55));
+    animation: appear 0.2s;
+  }
+}
+@keyframes from-side {
+  from {
+    transform: translateX(3rem);
+    opacity: 0;
+  }
+}
+@media (min-width: 80rem) {
+  .story-layout[data-details] {
+    grid-template-columns: minmax(0, 1fr) 22.5rem;
+  }
+  .details {
+    border-inline-start: 1px solid var(--color-hairline);
+    animation: from-side 0.3s var(--ease-out);
+  }
+  .story-layout[data-details] :is(.story-column, .story-foot) {
+    animation: make-room 0.3s var(--ease-out);
+  }
+  @keyframes make-room {
+    from {
+      transform: translateX(6rem);
+    }
+  }
+}

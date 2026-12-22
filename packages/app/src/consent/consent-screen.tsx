@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { Lockup } from "../brand/lockup";
 import { useT } from "../i18n";
 
 const DISCLAIMER = ["replies", "noFilter", "responsibility", "privacy", "simulation"] as const;
@@ -20,22 +21,23 @@ export function ConsentScreen({ failure, isSaving, onAccept, onDecline }: Consen
   useEffect(() => heading.current?.focus(), []);
 
   return (
-    <main className="section-content narrow min-h-dvh px-4 py-8">
-      <div className="card stack loose">
-        <h1 ref={heading} tabIndex={-1} className="text-title">
+    <main className="gate">
+      <div className="gate-body">
+        <Lockup className="gate-logo" />
+        <h1 ref={heading} tabIndex={-1} className="gate-title">
           {t("consent.title")}
         </h1>
-        <section className="stack tight" aria-labelledby="consent-age">
-          <h2 id="consent-age" className="text-title-sm">
+        <section aria-labelledby="consent-age">
+          <h2 id="consent-age" className="section-title">
             {t("consent.age.heading")}
           </h2>
           <p>{t("consent.age.body")}</p>
         </section>
-        <section className="stack tight" aria-labelledby="consent-disclaimer">
-          <h2 id="consent-disclaimer" className="text-title-sm">
+        <section aria-labelledby="consent-disclaimer">
+          <h2 id="consent-disclaimer" className="section-title">
             {t("consent.disclaimer.heading")}
           </h2>
-          <ul className="stack tight list-disc ps-5">
+          <ul className="gate-points">
             {DISCLAIMER.map((point) => (
               <li key={point}>{t(`consent.disclaimer.${point}`)}</li>
             ))}
@@ -46,7 +48,7 @@ export function ConsentScreen({ failure, isSaving, onAccept, onDecline }: Consen
             {failure}
           </p>
         ) : null}
-        <div className="cluster">
+        <div className="gate-actions">
           <button type="button" className="btn primary" disabled={isSaving} onClick={onAccept}>
             {t("consent.accept")}
           </button>

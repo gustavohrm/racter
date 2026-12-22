@@ -60,12 +60,12 @@ describe("translatePath", () => {
   });
 });
 
-describe("the app's inline mark", () => {
-  it("matches assets/logo/mark-dark.svg", () => {
-    const committed = [...files.get("assets/logo/mark-dark.svg")!.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+describe("the app's inline lockup", () => {
+  it("matches assets/logo/logo-dark.svg", () => {
+    const committed = [...files.get("assets/logo/logo-dark.svg")!.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
     // Read from the source: the scripts project does not compile the app's TSX.
-    const component = readFileSync(join(ROOT, "packages/app/src/brand/mark.tsx"), "utf8");
-    const inline = /body: "([^"]+)",\s*cursor: "([^"]+)"/.exec(component)?.slice(1);
+    const component = readFileSync(join(ROOT, "packages/app/src/brand/lockup.tsx"), "utf8");
+    const inline = /body: "([^"]+)",\s*cursor: "([^"]+)",\s*word: "([^"]+)"/.exec(component)?.slice(1);
     expect(inline).toEqual(committed);
   });
 });

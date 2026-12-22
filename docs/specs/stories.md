@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-19
+last_updated: 2026-12-22
 scope: Characters, personas, and stories in the Chat mode, the screens that create, play, list, and delete them, what the model is sent, and what Racter stores and where.
 ---
 
@@ -38,7 +38,7 @@ Rejected: **a copy of the character in each story**, which the first version of 
 
 ## Personas
 
-A persona holds a name, a description, and an optional picture. You can keep several, and one is the default for new stories. The first persona saved is the default, since a story needs one and nobody has chosen yet; any other can be made the default when it is saved. Personas are managed on their own screen, reached from Settings.
+A persona holds a name, a description, and an optional picture. You can keep several, and one is the default for new stories. The first persona saved is the default, since a story needs one and nobody has chosen yet; any other can be made the default when it is saved. Personas are managed on their own screen.
 
 - A story's persona is chosen when it starts and does not change. Who you are is part of what happened; to change details, edit the persona.
 - Editing a persona reaches every story that uses it, from the next reply.
@@ -48,13 +48,15 @@ A persona holds a name, a description, and an optional picture. You can keep sev
 
 A story holds its character, its persona, a title, a scenario, the model it plays on, its messages, and its memory.
 
-- **Starting:** from a character, or from New story, which asks for a character first. The persona is preselected with the default, and the scenario and opening message come prefilled from the character, editable. The title is optional; left empty, it is the character's name. The model is prefilled with the one the last story used, as [Providers](providers.md#models) describes.
+- **Starting:** from a character, or from New story, which asks for a character first. The persona is preselected with the default, and the scenario and opening message come prefilled from the character, editable. With no persona yet, New story asks for a name and, optionally, a line about the player, and saves them as the first persona when the story starts, so nobody is sent to another screen halfway. The title is optional; left empty, it is the character's name. The model is prefilled with the one the last story used, as [Providers](providers.md#models) describes.
 - **The opening:** the opening message, when there is one, is the character's first message, and the user writes next. Without one, the user writes first or asks the character to open the scene.
 - A story's `updatedAt` moves with every message, so the most recently played story is on top.
 
 ## Playing
 
-- Messages show oldest first, the user's and the character's set apart at a glance.
+- A story opens on its first page: the character's portrait, the title, and the scenario. After it, messages show oldest first, the user's and the character's set apart at a glance: the character's as prose on the page, the user's in a shape of their own.
+- What can be done to a message shows when the message is pointed at or focused, or tapped on a touch screen, and always on the latest reply.
+- Text typed and not sent is kept when the user leaves the story and comes back, until the page closes. It is not stored.
 - Messages are Markdown. Text between single asterisks, such as `*closes the door*`, is an action or narration, and shows as one. A message is text a model wrote, so only what is safe to show is shown, as [Security](../guidelines/security.md#foreign-script) requires:
   - Raw HTML in a message is dropped, never rendered.
   - A link opens in a new tab, with `rel="noopener noreferrer"`, and an address with a scheme the renderer does not know, such as `javascript:`, is removed, so the link shows as its text.
@@ -62,19 +64,22 @@ A story holds its character, its persona, a title, a scenario, the model it play
 - The composer sends with Enter on a device with a keyboard, and Shift+Enter starts a new line. On a touch screen, Enter starts a new line and the Send button sends, because there is no Shift to reach for on a phone keyboard. Enter does not send while a text is being composed with an input method.
 - Sending a message runs the reply pipeline [Simulation](simulation.md#a-reply) describes, and streams the character's reply as [Providers](providers.md#replies) describes, including stopping a reply and retrying a failed one. While the steps before the reply run, the story shows that the character is thinking.
 - Any message can be edited or deleted, and the latest reply regenerated, which replaces it. Deleting always asks first, since it cannot be undone. The character's memory is then rebuilt from that message on, as [Simulation](simulation.md#memory) describes, so the character remembers the story as it now reads. Rebuilding runs a reflection for each reply after the change, which costs requests on a change far back in a long story, so a change with replies after it first says how many replies will be reflected again, and a delete with none after it says only that the message goes.
-- The story's details panel, closed by default, shows:
-  - the scenario, and the model the story plays on, which can be changed there, as [Providers](providers.md#models) describes;
-  - the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes, each entry with its correction and, where it can be removed, its delete. The panel says that an entry is used from the next reply on, and that a correction does not change a reply already written;
-  - the last reply's appraisal and what was recalled for it.
+- The story's details panel, closed by default, has four tabs, because one list of everything put the scene and the mood, which change with each reply, a long scroll away from the facts:
+  - **Now:** the mood and the relationship, the scene, and the open intentions.
+  - **Memory:** the facts, the beliefs, the episodes, newest first, and the summary, with a search by words once there are more than a dozen.
+  - **Thoughts:** the last reply's appraisal and what was recalled for it.
+  - **Story:** the model the story plays on, which can be changed there, as [Providers](providers.md#models) describes, the scenario, and the persona. The model's name under the message box leads there too.
+- Each entry of the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes, has its correction and, where it can be removed, its delete. The panel says that an entry is used from the next reply on, and that a correction does not change a reply already written.
 - When a reflection did not finish, the story says that the character's memory is behind and offers to catch up, which costs requests. When the embedding model cannot be loaded, it says that recall falls back to matching words, as [Simulation](simulation.md#recall) describes. When the model could not update the summary of the story so far, it says so, and that the summary is tried again in a few replies, as [Simulation](simulation.md#memory) describes.
 
 ## Screens
 
-- **Home:** stories, most recently played first, each with its title, the character's name and picture, and when it was last played. Opening one resumes it where it stopped. Characters and personas are one step away. Empty, it points to creating a character. Each story can be deleted from here, after a confirmation that says its messages and everything the character remembered go with it, and that it cannot be undone.
-- **Characters:** every character, and for each, its details and its stories, with New story.
+- **Around every screen:** the four places, Stories, Characters, Personas, and Settings. On a wide screen they are in a sidebar with New story and the eight stories played last, so changing stories is one press; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
+- **Stories,** the first screen: stories, most recently played first, each with its title, the character's name and picture, and when it was last played. The latest one is large and quotes the message it stopped at. Opening one resumes it where it stopped. Empty, it shows what comes before a first story, in order, with what is done marked: connecting a key, making a character, starting the story. Each story can be deleted from its menu, after a confirmation that says its messages and everything the character remembered go with it, and that it cannot be undone.
+- **Characters:** every character, as portraits. Each has a page of its own, with who they are, their stories, their personality, and New story, and an editor behind Edit.
 - **A story:** the conversation, with the details panel.
-- **Personas:** every persona, to create, edit, and delete, and to choose the default. Reached from Settings.
-- **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the personas, and the notice about where everything is stored.
+- **Personas:** every persona, to create, edit, and delete, and to choose the default.
+- **Settings:** the provider key, as [Providers](providers.md#keys) describes, the light or dark theme, a link to the personas, and the notice about where everything is stored.
 
 Each screen and each story has its own path, so reloading or going back lands where the user was, as [Architecture](../architecture.md#routing) records.
 

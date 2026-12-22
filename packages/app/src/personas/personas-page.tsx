@@ -1,19 +1,20 @@
 import { useCallback, useState } from "react";
-import type { FormEvent } from "react";
 
 import { toAppError } from "../errors";
 import { i18n, useT } from "../i18n";
-import { PicturePicker } from "../pictures";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { LONG_TEXT_MAX, NAME_MAX } from "../stories/schema";
 import type { Persona } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
+import { changeScreen } from "../ui/go";
+import { IconButton } from "../ui/icon-button";
+import { Loading } from "../ui/loading";
+import { PersonaForm } from "./persona-form";
 import { describeStories } from "./story-labels";
 
-/** The personas: who you play. A list, a form to create or edit one, and the default for new stories. */
+/** The personas: who you play. Each opens in place to be edited, and one is the default for new stories. */
 export function PersonasPage() {
   const t = useT();
   const { storage } = useServices();
@@ -62,205 +63,89 @@ export function PersonasPage() {
     }
   }
 
+  function open(target: Persona | "new" | undefined) {
+    changeScreen(() => {
+      setEditing(target);
+    });
+  }
+
+  const isEmpty = personas.status === "ready" && personas.value.length === 0;
+  const form = (persona: Persona | undefined) => (
+    <PersonaForm
+      key={persona?.id ?? "new"}
+      persona={persona}
+      isFirst={isEmpty}
+      onDone={() => {
+        open(undefined);
+        reload();
+      }}
+      onCancel={() => {
+        open(undefined);
+      }}
+    />
+  );
+
   return (
-    <div className="stack">
+    <div className="page narrow-page">
       <title>{`${t("pages.personas.title")} · ${t("brand.name")}`}</title>
-      <h1 className="text-title">{t("pages.personas.title")}</h1>
-
-      {problem ? <ErrorAlert message={problem} /> : null}
-
-      {personas.status === "failed" ? <ErrorAlert message={personas.message} onRetry={reload} /> : null}
-      {personas.status === "loading" ? <output>{t("common.loading")}</output> : null}
-      {personas.status === "ready" && personas.value.length === 0 && editing === undefined ? (
-        <p>{t("personas.empty")}</p>
-      ) : null}
-      {personas.status === "ready" && personas.value.length > 0 ? (
-        <ul className="stack tight" aria-label={t("personas.list")}>
-          {personas.value.map((persona) => (
-            <li key={persona.id} className="card p-sm">
-              <div className="cluster between">
-                <div className="cluster min-w-0 flex-nowrap">
-                  <Avatar picture={persona.picture} name={persona.name} />
-                  <strong className="min-w-0 wrap-anywhere">{persona.name}</strong>
-                  {persona.isDefault ? <span className="badge">{t("personas.defaultBadge")}</span> : null}
-                </div>
-                <div className="cluster">
-                  <button
-                    type="button"
-                    className="btn sm"
-                    aria-label={`${t("common.edit")} ${persona.name}`}
-                    onClick={() => {
-                      setEditing(persona);
-                    }}
-                  >
-                    {t("common.edit")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm soft destructive"
-                    aria-label={`${t("common.delete")} ${persona.name}`}
-                    onClick={() => void remove(persona)}
-                  >
-                    {t("common.delete")}
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {editing === undefined && personas.status === "ready" ? (
-        <div>
+      <div className="page-head">
+        <h1 className="page-title">{t("pages.personas.title")}</h1>
+        {personas.status === "ready" && editing !== "new" ? (
           <button
             type="button"
             className="btn primary"
             onClick={() => {
-              setEditing("new");
+              open("new");
             }}
           >
             {t("personas.new")}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
-      {editing !== undefined && personas.status === "ready" ? (
-        <PersonaForm
-          key={editing === "new" ? "new" : editing.id}
-          persona={editing === "new" ? undefined : editing}
-          isFirst={personas.value.length === 0}
-          onDone={() => {
-            setEditing(undefined);
-            reload();
-          }}
-          onCancel={() => {
-            setEditing(undefined);
-          }}
-        />
+      {problem ? <ErrorAlert message={problem} /> : null}
+      {personas.status === "failed" ? <ErrorAlert message={personas.message} onRetry={reload} /> : null}
+      {personas.status === "loading" ? <Loading /> : null}
+      {editing === "new" && personas.status === "ready" ? form(undefined) : null}
+      {isEmpty && editing === undefined ? <p className="first-lead">{t("personas.empty")}</p> : null}
+      {personas.status === "ready" && personas.value.length > 0 ? (
+        <ul className="people" aria-label={t("personas.list")}>
+          {personas.value.map((persona) => (
+            <li key={persona.id}>
+              {editing !== "new" && editing?.id === persona.id ? (
+                form(persona)
+              ) : (
+                <div className="person">
+                  <Avatar picture={persona.picture} name={persona.name} size="lg" />
+                  <div className="person-text">
+                    <h2 className="person-name">
+                      <span className="wrap-anywhere">{persona.name}</span>
+                      {persona.isDefault ? <span className="badge">{t("personas.defaultBadge")}</span> : null}
+                    </h2>
+                    {persona.description ? <p className="person-about">{persona.description}</p> : null}
+                  </div>
+                  <div className="person-actions">
+                    <IconButton
+                      icon="ic-phosphor-pencil-simple"
+                      label={`${t("common.edit")} ${persona.name}`}
+                      tip={t("common.edit")}
+                      onClick={() => {
+                        open(persona);
+                      }}
+                    />
+                    <IconButton
+                      icon="ic-phosphor-trash"
+                      label={`${t("common.delete")} ${persona.name}`}
+                      tip={t("common.delete")}
+                      onClick={() => void remove(persona)}
+                    />
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
-  );
-}
-
-function PersonaForm({
-  persona,
-  isFirst,
-  onDone,
-  onCancel,
-}: {
-  persona: Persona | undefined;
-  isFirst: boolean;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  const t = useT();
-  const { storage, ids, now } = useServices();
-  // The id is made once, so saving twice overwrites the same record instead of making a second persona.
-  const [newId] = useState(() => ids());
-  const [name, setName] = useState(persona?.name ?? "");
-  const [description, setDescription] = useState(persona?.description ?? "");
-  const [picture, setPicture] = useState(persona?.picture);
-  // The first persona is the default, because a story needs one and nobody has chosen yet.
-  const [isDefault, setIsDefault] = useState(persona?.isDefault ?? isFirst);
-  const [problem, setProblem] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setProblem(t("personas.nameRequired"));
-      return;
-    }
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      const moment = now();
-      await storage.personas.put({
-        id: persona?.id ?? newId,
-        name: trimmed,
-        description,
-        picture,
-        isDefault,
-        createdAt: persona?.createdAt ?? moment,
-        updatedAt: moment,
-      });
-      onDone();
-    } catch (error) {
-      setProblem(toAppError(error).message);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      className="card stack"
-      noValidate
-      aria-labelledby="persona-form-title"
-      onSubmit={(event) => void submit(event)}
-    >
-      <h2 id="persona-form-title" className="text-title-sm">
-        {persona ? t("personas.editTitle", { name: persona.name }) : t("personas.newTitle")}
-      </h2>
-      <div className="field">
-        <label className="label" htmlFor="persona-name">
-          {t("personas.nameLabel")}
-        </label>
-        <input
-          id="persona-name"
-          className="ipt"
-          value={name}
-          maxLength={NAME_MAX}
-          aria-required="true"
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-        />
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="persona-description">
-          {t("personas.descriptionLabel")}
-        </label>
-        <textarea
-          id="persona-description"
-          className="textarea"
-          rows={5}
-          value={description}
-          maxLength={LONG_TEXT_MAX}
-          aria-describedby="persona-description-hint"
-          onChange={(event) => {
-            setDescription(event.target.value);
-          }}
-        />
-        <p id="persona-description-hint" className="hint">
-          {t("personas.descriptionHint")}
-        </p>
-      </div>
-      <PicturePicker value={picture} name={name} onChange={setPicture} />
-      <label className="cluster tight">
-        <input
-          type="checkbox"
-          className="checkbox"
-          checked={isDefault}
-          onChange={(event) => {
-            setIsDefault(event.target.checked);
-          }}
-        />
-        <span>{t("personas.defaultLabel")}</span>
-      </label>
-      {problem ? (
-        <p role="alert" className="hint destructive">
-          {problem}
-        </p>
-      ) : null}
-      <div className="cluster">
-        <button type="submit" className="btn primary" disabled={busy}>
-          {t("personas.save")}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          {t("common.cancel")}
-        </button>
-      </div>
-    </form>
   );
 }

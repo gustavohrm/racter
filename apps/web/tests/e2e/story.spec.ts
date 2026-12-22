@@ -41,7 +41,9 @@ test("a new user connects a key, makes a persona and a character, gets a streame
   await expect(page).toHaveURL(/\/characters\/(?!new)[^/]+$/);
 
   await page.goto("/stories/new");
-  await page.getByLabel("Character").selectOption({ label: "Keeper" });
+  // The only character there is comes chosen, with the scene and the first line they start with.
+  await expect(page.getByRole("radio", { name: "Keeper" })).toBeChecked();
+  await expect(page.getByLabel("Scenario")).toHaveValue("A storm is coming.");
   await page.getByRole("button", { name: "Start story" }).click();
   await expect(page).toHaveURL(/\/stories\/[^/]+$/);
   await expect(page.getByRole("log", { name: "The story so far" })).toContainText("See that sail?");
@@ -62,6 +64,7 @@ test("a new user connects a key, makes a persona and a character, gets a streame
   // The story plays on the model it started with until the user changes it, and the next reply comes from the new one.
   expect(chats.filter(({ step }) => step === "speak").map(({ model }) => model)).toEqual([STUB_MODEL.id]);
   await page.getByRole("button", { name: "Details" }).click();
+  await page.getByRole("tab", { name: "Story" }).click();
   await page.getByRole("button", { name: "Change model" }).click();
   await page.getByRole("radio", { name: new RegExp(OTHER_STUB_MODEL.name) }).check();
   await page.getByRole("button", { name: "Use this model" }).click();

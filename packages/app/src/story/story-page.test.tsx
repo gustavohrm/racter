@@ -205,6 +205,16 @@ describe("sending a message", () => {
     expect(provider.requests).toHaveLength(0);
   });
 
+  it("keeps what was typed and not sent while the reader is away", async () => {
+    const { services } = await setup();
+    const first = renderStory(services);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Half a thought");
+    first.unmount();
+    renderStory(services);
+
+    expect(await screen.findByRole("textbox", { name: "Your message" })).toHaveValue("Half a thought");
+  });
+
   it("says the provider bills each reply", async () => {
     const { services } = await setup();
     renderStory(services);
@@ -467,8 +477,35 @@ describe("the details panel", () => {
     await userEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByText("The lamp is broken.")).toBeVisible();
-    expect(screen.getByText("The tide is rising.")).toBeVisible();
+    const panel = screen.getByRole("complementary");
+    await userEvent.click(within(panel).getByRole("tab", { name: "Memory" }));
+    expect(await within(panel).findByText("The lamp is broken.")).toBeVisible();
+    await userEvent.click(within(panel).getByRole("tab", { name: "Story" }));
+    expect(within(panel).getByText("The tide is rising.")).toBeVisible();
+  });
+
+  it("finds a memory by the words in it once there are many", async () => {
+    const { services } = await setup({ messages: WAITING_FOR_A_REPLY });
+    await services.storage.memory.add([
+      version({ afterMessageId: QUESTION.id }),
+      ...Array.from({ length: 12 }, (_, index) =>
+        version({
+          id: `v-${index}`,
+          entryId: `fact-${index}`,
+          afterMessageId: QUESTION.id,
+          entry: { kind: "fact", text: `Gull number ${index}.` },
+        }),
+      ),
+    ]);
+    renderStory(services);
+    await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Memory" }));
+    expect(await screen.findByText("Gull number 3.")).toBeVisible();
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search what they remember" }), "lamp");
+
+    expect(screen.getByText("The lamp is broken.")).toBeVisible();
+    expect(screen.queryByText("Gull number 3.")).not.toBeInTheDocument();
   });
 
   it("uses a correction in the next reply", async () => {
@@ -476,6 +513,7 @@ describe("the details panel", () => {
     await services.storage.memory.add([version({ afterMessageId: QUESTION.id })]);
     renderStory(services);
     await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Memory" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit The lamp is broken." }));
     const box = screen.getByRole("textbox", { name: "Text" });

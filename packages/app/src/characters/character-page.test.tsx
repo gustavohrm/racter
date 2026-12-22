@@ -10,7 +10,7 @@ import { i18n } from "../i18n";
 import { character, story } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
-import { CharacterPage } from "./character-page";
+import { CharacterEditorPage, CharacterPage } from "./character-page";
 
 const dialogs = vi.hoisted(() => ({ confirm: vi.fn(), alert: vi.fn() }));
 vi.mock("@codenhub/toaster/dialog", () => ({ dialog: dialogs }));
@@ -65,7 +65,8 @@ async function prepare(services: ReturnType<typeof createTestServices>, withKey:
 function renderEditor(services: ReturnType<typeof createTestServices>, route = "/characters/new") {
   return renderScreen(
     <Routes>
-      <Route path="/characters/new" element={<CharacterPage />} />
+      <Route path="/characters/new" element={<CharacterEditorPage />} />
+      <Route path="/characters/:characterId/edit" element={<CharacterEditorPage />} />
       <Route path="/characters/:characterId" element={<CharacterPage />} />
       <Route path="/characters" element={<p>the list</p>} />
     </Routes>,
@@ -164,7 +165,8 @@ describe("deleting a character", () => {
     await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
     await services.storage.stories.put(story({ id: "s2", characterId: "c1" }));
     renderEditor(services, "/characters/c1");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete character" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
 
     await waitFor(() => {
       expect(dialogs.confirm).toHaveBeenCalledOnce();
@@ -181,7 +183,8 @@ describe("deleting a character", () => {
     await services.storage.characters.put(character({ id: "c1" }));
     await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
     renderEditor(services, "/characters/c1");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete character" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
 
     expect(await screen.findByText("the list")).toBeInTheDocument();
     await expect(services.storage.characters.get("c1")).resolves.toBeUndefined();
@@ -199,6 +202,32 @@ describe("a saved character's page", () => {
     const list = await screen.findByRole("list", { name: "Stories with this character" });
     expect(within(list).getByRole("link", { name: "Landfall" })).toHaveAttribute("href", "/stories/s1");
     expect(screen.getByRole("link", { name: "New story" })).toHaveAttribute("href", "/stories/new?character=c1");
+  });
+
+  it("shows who they are, and leads to the editor with everything filled in", async () => {
+    const { services } = setup();
+    await services.storage.characters.put(
+      character({ id: "c1", name: "Keeper", description: "Keeps the lighthouse." }),
+    );
+    renderEditor(services, "/characters/c1");
+
+    expect(await screen.findByText("Keeps the lighthouse.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Edit" }));
+
+    expect(await screen.findByLabelText("Name")).toHaveValue("Keeper");
+    expect(screen.getByLabelText("Description")).toHaveValue("Keeps the lighthouse.");
+  });
+
+  it("closes the menu on Escape, and gives focus back to its button", async () => {
+    const { services } = setup();
+    await services.storage.characters.put(character({ id: "c1" }));
+    renderEditor(services, "/characters/c1");
+    const more = await screen.findByRole("button", { name: /^More for/ });
+    await userEvent.click(more);
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
   });
 
   it("says so when no character has the address", async () => {

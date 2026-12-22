@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { i18n } from "../i18n";
-import { character, story } from "../storage/fixtures";
+import { character, message, story } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { HomePage } from "./home-page";
@@ -35,6 +35,27 @@ describe("the home screen", () => {
     expect(within(rows[0]!).getByText("Baker")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Played 2 hours ago")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("Played 2 days ago")).toBeInTheDocument();
+  });
+
+  it("quotes where the story played last stopped, without the marks around an action", async () => {
+    const services = createTestServices();
+    await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
+    await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
+    await services.storage.messages.put(message({ storyId: "s1", text: "*She lifts the lamp.* Watch your step." }));
+    renderScreen(<HomePage />, { services });
+
+    expect(await screen.findByText("She lifts the lamp. Watch your step.")).toBeInTheDocument();
+  });
+
+  it("marks what a new player has done, and makes the next step the one that stands out", async () => {
+    const services = createTestServices();
+    await services.storage.keys.put({ provider: "openrouter", key: "fake-key-for-tests-0000", addedAt: TEST_NOW });
+    renderScreen(<HomePage />, { services });
+
+    const steps = within(await screen.findByRole("list", { name: "Before your first story" })).getAllByRole("listitem");
+    expect(within(steps[0]!).getByRole("heading")).toHaveTextContent("Connect OpenRouter Done");
+    expect(within(steps[0]!).queryByRole("link")).not.toBeInTheDocument();
+    expect(steps.map((step) => step.hasAttribute("data-next"))).toEqual([false, true, false]);
   });
 
   it("points to creating a character when there are no stories", async () => {

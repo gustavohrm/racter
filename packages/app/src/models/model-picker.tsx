@@ -22,14 +22,14 @@ function ModelDetails({ model }: { model: ModelInfo }) {
   const t = useT();
 
   return (
-    <>
-      <span className="text-body">
-        <span className="break-all">{model.id}</span> · <span>{formatContext(model.contextLength)}</span>
-      </span>
-      <span className="text-body">
+    <span className="model-detail">
+      <span>
         {t("models.price", { input: formatPrice(model.pricing.input), output: formatPrice(model.pricing.output) })}
       </span>
-    </>
+      <span>
+        <span className="break-all">{model.id}</span> · <span>{formatContext(model.contextLength)}</span>
+      </span>
+    </span>
   );
 }
 
@@ -63,53 +63,58 @@ export function ModelPicker({ models, value, onChange, isLegendHidden }: ModelPi
   }
 
   return (
-    <fieldset className="stack tight">
+    <fieldset className="stack tight model-picker">
       <legend className={isLegendHidden ? "label visually-hidden" : "label"}>{t("models.legend")}</legend>
       <div className="field">
         <label className="label" htmlFor={searchId}>
           {t("models.search")}
         </label>
-        <input
-          id={searchId}
-          type="search"
-          className="ipt"
-          value={query}
-          autoComplete="off"
-          spellCheck={false}
-          aria-describedby={hintId}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={keepSearchFromSubmitting}
-        />
+        <span className="search-box">
+          <i className="ic-phosphor-magnifying-glass" aria-hidden="true" />
+          <input
+            id={searchId}
+            type="search"
+            className="ipt"
+            value={query}
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby={hintId}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={keepSearchFromSubmitting}
+          />
+        </span>
         <span className="hint" id={hintId}>
           {t("models.searchHint")}
         </span>
       </div>
-      <output className="text-body">
+      <output className="hint">
         {matches.length > MAX_ROWS
           ? t("models.shown", { shown: MAX_ROWS, total: matches.length })
-          : t("models.count", { count: matches.length })}
+          : t("models.count", { count: matches.length })}{" "}
+        {t("models.priceUnit")}
       </output>
-      <div className="max-h-80 overflow-y-auto">
-        <div className="stack tight">
+      <div className="model-list">
+        <div>
           {rows.map((model) => (
-            <label key={model.id} className="card soft hoverable p-sm cluster tight flex-nowrap items-start">
+            <label key={model.id} className="model-row">
               <input
                 type="radio"
-                className="radio shrink-0"
+                className="cover-input"
                 name={name}
                 value={model.id}
                 checked={model.id === value}
                 onChange={() => onChange(model.id)}
               />
-              <span className="stack tight min-w-0">
-                <span className="text-label">{model.name}</span>
+              <span className="model-text">
+                <span className="model-name">{model.name}</span>
                 <ModelDetails model={model} />
               </span>
+              <i className="ic-phosphor-check model-check" aria-hidden="true" />
             </label>
           ))}
         </div>
       </div>
-      <p className="text-body">
+      <p className="hint">
         {value ? (
           <>
             <strong>{t("models.selected")}:</strong> {chosen ? `${chosen.name} (${chosen.id})` : value}

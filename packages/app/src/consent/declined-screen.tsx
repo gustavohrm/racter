@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { Lockup } from "../brand/lockup";
 import { useT } from "../i18n";
 
 /** What a user who declined sees: the app stays closed, and one button goes back to the question. */
@@ -10,9 +11,10 @@ export function DeclinedScreen({ onBack }: { onBack: () => void }) {
   useEffect(() => heading.current?.focus(), []);
 
   return (
-    <main className="section-content narrow min-h-dvh px-4 py-8">
-      <div className="card stack loose">
-        <h1 ref={heading} tabIndex={-1} className="text-title">
+    <main className="gate">
+      <div className="gate-body">
+        <Lockup className="gate-logo" />
+        <h1 ref={heading} tabIndex={-1} className="gate-title">
           {t("consent.declined.title")}
         </h1>
         <p>{t("consent.declined.body")}</p>

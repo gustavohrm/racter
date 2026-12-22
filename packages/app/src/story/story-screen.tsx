@@ -2,20 +2,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
+import { useModels } from "../models";
 import { useServices } from "../services";
 import { SimulationError } from "../simulation";
 import type { ThinkingStep } from "../simulation";
 import type { Character, Message, Persona, Story } from "../stories/schema";
+import { Ambient } from "../ui/ambient";
 import { Avatar } from "../ui/avatar";
 import { confirmChange, confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
+import { IconButton } from "../ui/icon-button";
+import { Link } from "../ui/link";
+import { useMediaQuery } from "../ui/use-media-query";
 import { Composer, type ComposerHandle } from "./composer";
 import { DetailsPanel } from "./details-panel";
+import type { DetailsTab } from "./details-panel";
 import { MessageItem } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
 import { StoryNotices } from "./story-notices";
+import { StoryOpening } from "./story-opening";
 import { useFollowBottom } from "./use-follow-bottom";
-import { useMediaQuery } from "./use-media-query";
 import { useStorySession } from "./use-story-session";
 
 /** The failures whose message tells the user to pick another model, so the card offers the picker. */
@@ -67,6 +73,7 @@ export function StoryScreen({
   const session = useStorySession(story.id, initialMessages);
   const { messages, reply, failure, failureCode, status } = session;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<DetailsTab>("now");
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [detailsNotice, setDetailsNotice] = useState("");
@@ -76,8 +83,14 @@ export function StoryScreen({
   const detailsHeading = useRef<HTMLHeadingElement>(null);
   const detailsToggle = useRef<HTMLButtonElement>(null);
   const background = useRef<AbortController | undefined>(undefined);
-  const isNarrow = useMediaQuery("(max-width: 47.99rem)");
-  const { follow } = useFollowBottom([messages, reply]);
+  const scroll = useRef<HTMLDivElement>(null);
+  /** The message a finger tapped, whose actions show; a pointer gets them by hovering. */
+  const [pickedId, setPickedId] = useState<string | undefined>(undefined);
+  // The messages the story opened with stay still; the ones written since arrive.
+  const [openedWith] = useState(() => new Set(initialMessages.map((message) => message.id)));
+  const [models] = useModels();
+  const isNarrow = useMediaQuery("(max-width: 79.99rem)");
+  const { follow, isAway, jump } = useFollowBottom([messages, reply], scroll);
 
   const characterName = character?.name ?? t("home.unknownCharacter");
   const personaName = persona?.name ?? t("story.unknownPersona");
@@ -87,6 +100,8 @@ export function StoryScreen({
   const last = messages.at(-1);
   const lastReply = messages.findLast((message) => message.author === "character");
   const canReply = character !== undefined;
+  const modelName =
+    (models.status === "ready" ? models.value.find((model) => model.id === modelId)?.name : undefined) ?? modelId;
 
   // A story reopened with its memory behind, or its search index stale, mends itself in the background.
   useEffect(() => {
@@ -226,6 +241,12 @@ export function StoryScreen({
     await withComposerFocus(() => session.regenerate());
   }
 
+  function pickModel() {
+    setDetailsTab("story");
+    setIsDetailsOpen(true);
+    setIsModelOpen(true);
+  }
+
   async function readModel() {
     const stored = await storage.stories.get(story.id);
     if (!stored) {
@@ -264,154 +285,201 @@ export function StoryScreen({
   const panelIsSheet = isDetailsOpen && isNarrow;
 
   return (
-    <div className="story-layout">
+    <div className="story-layout" data-details={isDetailsOpen ? "" : undefined}>
       <title>{`${heading} · ${t("brand.name")}`}</title>
-      <div className="story-main stack" inert={panelIsSheet}>
-        <header className="cluster between story-header">
-          <div className="cluster">
-            <Avatar picture={character?.picture} name={characterName} />
-            <h1 className="text-title">{heading}</h1>
+      <Ambient picture={character?.picture} name={characterName} isWorking={isReplying} />
+      <div className="story-main" ref={scroll} inert={panelIsSheet}>
+        <header className="story-header">
+          <Link to="/" className="icon-btn story-back" aria-label={t("story.back")}>
+            <i className="ic-phosphor-caret-left" aria-hidden="true" />
+          </Link>
+          <Avatar picture={character?.picture} name={characterName} size="sm" characterId={character?.id} />
+          <div className="story-heading">
+            <h1>{heading}</h1>
+            {story.title && character ? (
+              <Link to={`/characters/${character.id}`} className="story-with">
+                {characterName}
+              </Link>
+            ) : null}
           </div>
-          <button
+          <IconButton
             ref={detailsToggle}
-            type="button"
-            className="btn sm"
+            icon="ic-phosphor-sidebar-simple"
+            className="story-toggle"
+            label={t("story.details.toggle")}
             aria-expanded={isDetailsOpen}
             aria-controls="story-details"
             onClick={() => {
               setIsDetailsOpen((current) => !current);
             }}
-          >
-            {t("story.details.toggle")}
-          </button>
+          />
         </header>
 
-        {isNoticeShown ? <StoryNotices onDismiss={() => void dismissNotice()} /> : null}
-        {persona === undefined ? <p className="hint">{t("story.composer.noPersona")}</p> : null}
+        <div className="story-column">
+          <StoryOpening story={story} character={character} name={characterName} />
+          {isNoticeShown ? <StoryNotices onDismiss={() => void dismissNotice()} /> : null}
+          {persona === undefined ? <p className="hint">{t("story.composer.noPersona")}</p> : null}
 
-        <ol className="stack story-log" role="log" aria-label={t("story.log")}>
-          {messages.map((message) => (
-            <MessageItem
-              key={message.id}
-              message={message}
-              authorName={message.author === "user" ? personaName : characterName}
-              authorPicture={message.author === "user" ? persona?.picture : character?.picture}
-              canRegenerate={canReply && message.id === lastReply?.id && message.id === last?.id}
-              isBusy={isReplying}
-              onEdit={(text) => edit(message, text)}
-              onDelete={() => remove(message)}
-              onRegenerate={() => regenerate(message)}
-            />
-          ))}
-          {reply ? (
-            <li className="message message-character" aria-hidden="true">
-              <div className="cluster message-author">
-                <Avatar picture={character?.picture} name={characterName} />
-                <strong>{characterName}</strong>
-              </div>
-              {reply.text ? (
-                <div>
-                  <MessageMarkdown text={reply.text} />
-                  <span className="stream-cursor" />
+          <ol className="story-log" role="log" aria-label={t("story.log")}>
+            {messages.map((message) => (
+              <MessageItem
+                key={message.id}
+                message={message}
+                authorName={message.author === "user" ? personaName : characterName}
+                authorPicture={message.author === "user" ? persona?.picture : character?.picture}
+                canRegenerate={canReply && message.id === lastReply?.id && message.id === last?.id}
+                isBusy={isReplying}
+                isPicked={message.id === pickedId}
+                onPick={() => {
+                  setPickedId((current) => (current === message.id ? undefined : message.id));
+                }}
+                isNew={message.author === "user" && !openedWith.has(message.id)}
+                onEdit={(text) => edit(message, text)}
+                onDelete={() => remove(message)}
+                onRegenerate={() => regenerate(message)}
+              />
+            ))}
+            {reply ? (
+              <li className="message message-character" data-new="" aria-hidden="true">
+                <div className="message-author">
+                  <Avatar picture={character?.picture} name={characterName} size="sm" />
+                  <strong>{characterName}</strong>
                 </div>
-              ) : (
-                <p className="hint">
-                  {reply.step ? t(THINKING_LABELS[reply.step]) : t("story.thinking.starting")}
-                  <span className="stream-cursor" />
-                </p>
-              )}
-            </li>
+                <div className="message-body">
+                  {reply.text ? (
+                    <div className="message-stream">
+                      <MessageMarkdown text={reply.text} />
+                    </div>
+                  ) : (
+                    <p className="thinking">
+                      <span key={reply.step ?? "starting"} className="thinking-step">
+                        {reply.step ? t(THINKING_LABELS[reply.step]) : t("story.thinking.starting")}
+                      </span>
+                      <span className="stream-cursor" />
+                    </p>
+                  )}
+                </div>
+              </li>
+            ) : null}
+          </ol>
+          {messages.length === 0 && !reply ? (
+            <p className="story-empty">{t("story.empty", { name: characterName })}</p>
           ) : null}
-        </ol>
-        {messages.length === 0 && !reply ? <p className="hint">{t("story.empty", { name: characterName })}</p> : null}
-        <output className="visually-hidden">{announcement}</output>
+          <output className="visually-hidden">{announcement}</output>
 
-        {failure ? (
-          <ErrorAlert
-            message={failure}
-            onRetry={needsRetry ? () => void session.retry() : undefined}
-            action={
-              MODEL_FAILURES.has(failureCode)
-                ? {
-                    label: t("story.model.pick"),
-                    onClick: () => {
-                      setIsDetailsOpen(true);
-                      setIsModelOpen(true);
-                    },
-                  }
-                : undefined
-            }
-          />
-        ) : null}
-        {!failure && needsRetry ? (
-          <div className="stack tight">
-            <p>{t("story.retry.note")}</p>
-            <div>
+          {failure ? (
+            <ErrorAlert
+              message={failure}
+              onRetry={needsRetry ? () => void session.retry() : undefined}
+              action={
+                MODEL_FAILURES.has(failureCode) ? { label: t("story.model.pick"), onClick: pickModel } : undefined
+              }
+            />
+          ) : null}
+          {!failure && needsRetry ? (
+            <div className="story-note">
+              <p>{t("story.retry.note")}</p>
               <button type="button" className="btn sm" onClick={() => void session.retry()}>
                 {t("story.retry.button")}
               </button>
             </div>
-          </div>
-        ) : null}
-        {problem ? <ErrorAlert message={problem} /> : null}
+          ) : null}
+          {problem ? <ErrorAlert message={problem} /> : null}
 
-        {isMemoryBehind || isWorking ? (
-          <div className="cluster memory-status">
-            <p className="hint">
-              {isWorking && !isReplying
-                ? t("story.behind.working")
-                : t("story.behind.note", { count: status?.unreflectedReplies ?? 0 })}
-            </p>
-            {isMemoryBehind && !isWorking ? (
+          {isMemoryBehind && !isWorking ? (
+            <div className="story-note">
+              <p>
+                {t("story.behind.note", { count: status?.unreflectedReplies ?? 0 })}{" "}
+                <span className="quiet">{t("story.behind.cost")}</span>
+              </p>
               <button type="button" className="btn sm" onClick={() => void catchUp()}>
                 {t("story.behind.button")}
               </button>
-            ) : null}
-          </div>
-        ) : null}
-        {isMemoryBehind && !isWorking ? <p className="hint">{t("story.behind.cost")}</p> : null}
-        {status?.isEmbedderFailing ? <p className="hint">{t("story.embedder.failing")}</p> : null}
-        {status?.isSummaryFailing ? <p className="hint">{t("story.summary.failing")}</p> : null}
+            </div>
+          ) : null}
+          {status?.isEmbedderFailing ? <p className="hint">{t("story.embedder.failing")}</p> : null}
+          {status?.isSummaryFailing ? <p className="hint">{t("story.summary.failing")}</p> : null}
+        </div>
 
-        <Composer
-          ref={composer}
-          isReplying={isReplying}
-          disabledNote={disabledNote}
-          onSend={(text, restore) => void send(text, restore)}
-          onStop={session.stop}
-        />
+        <div className="story-foot">
+          <button
+            type="button"
+            className="jump"
+            data-shown={isAway ? "" : undefined}
+            tabIndex={isAway ? 0 : -1}
+            aria-hidden={!isAway}
+            onClick={jump}
+          >
+            <i className="ic-phosphor-arrow-down" aria-hidden="true" />
+            {t("story.jump")}
+          </button>
+          <Composer
+            ref={composer}
+            storyId={story.id}
+            personaName={personaName}
+            background={isWorking && !isReplying ? t("story.behind.working") : undefined}
+            aside={
+              <button
+                type="button"
+                className="model-chip"
+                aria-label={t("story.model.chip", { name: modelName })}
+                onClick={pickModel}
+              >
+                <span>{modelName}</span>
+                <i className="ic-phosphor-caret-down" aria-hidden="true" />
+              </button>
+            }
+            isReplying={isReplying}
+            disabledNote={disabledNote}
+            onSend={(text, restore) => void send(text, restore)}
+            onStop={session.stop}
+          />
+        </div>
       </div>
 
       {isDetailsOpen ? (
-        <aside id="story-details" className="story-details" aria-labelledby="story-details-heading">
-          <div className="story-details-header">
-            <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1} className="text-title-sm">
-              {t("story.details.heading")}
-            </h2>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => {
-                setIsDetailsOpen(false);
-              }}
-            >
-              {t("story.details.close")}
-            </button>
-          </div>
-          <DetailsPanel
-            story={story}
-            character={character}
-            messages={messages}
-            activity={status?.activity}
-            onChanged={(done) => {
-              setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
+        <>
+          <button
+            type="button"
+            className="scrim"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => {
+              setIsDetailsOpen(false);
             }}
-            isReplying={isReplying}
-            isModelOpen={isModelOpen}
-            onModelOpenChange={setIsModelOpen}
-            onModelSwitched={readModel}
           />
-        </aside>
+          <aside id="story-details" className="details" aria-labelledby="story-details-heading">
+            <div className="details-head">
+              <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1}>
+                {t("story.details.heading", { name: characterName })}
+              </h2>
+              <IconButton
+                icon="ic-phosphor-x"
+                label={t("story.details.close")}
+                tip=""
+                onClick={() => {
+                  setIsDetailsOpen(false);
+                }}
+              />
+            </div>
+            <DetailsPanel
+              story={story}
+              character={character}
+              persona={persona}
+              messages={messages}
+              activity={status?.activity}
+              tab={detailsTab}
+              onTabChange={setDetailsTab}
+              onChanged={(done) => {
+                setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
+              }}
+              isReplying={isReplying}
+              isModelOpen={isModelOpen}
+              onModelOpenChange={setIsModelOpen}
+              onModelSwitched={readModel}
+            />
+          </aside>
+        </>
       ) : null}
     </div>
   );

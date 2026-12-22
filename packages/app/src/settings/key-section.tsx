@@ -8,6 +8,7 @@ import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
+import { Loading } from "../ui/loading";
 import { maskKey } from "./mask-key";
 
 type Notice = { kind: "saved" } | { kind: "no-credit" } | { kind: "removed" } | { kind: "problem"; message: string };
@@ -34,7 +35,7 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
     return <ErrorAlert message={saved.message} onRetry={reload} />;
   }
   if (saved.status === "loading") {
-    return <output>{t("common.loading")}</output>;
+    return <Loading />;
   }
   const current = saved.value;
   const showForm = current === undefined || replacing;
@@ -97,16 +98,19 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
   }
 
   return (
-    <section className="stack" aria-labelledby="key-heading">
-      <h2 id="key-heading" className="text-title-sm">
+    <section className="setting" aria-labelledby="key-heading">
+      <h2 id="key-heading" className="section-title">
         {t("settings.key.heading")}
       </h2>
-      <p>{t("settings.key.intro")}</p>
+      <p className="quiet">{t("settings.key.intro")}</p>
 
       {current ? (
-        <div className="stack tight">
-          <p>{t("settings.key.saved", { masked: maskKey(current.key) })}</p>
-          <p className="hint">{t("settings.key.savedHint")}</p>
+        <div className="key-saved">
+          <i className="ic-phosphor-key" aria-hidden="true" />
+          <div>
+            <p>{t("settings.key.saved", { masked: maskKey(current.key) })}</p>
+            <p className="hint">{t("settings.key.savedHint")}</p>
+          </div>
         </div>
       ) : (
         <p>{t("settings.key.none")}</p>
@@ -129,7 +133,7 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
             </div>
             <p className="hint">{t("settings.key.connectHint")}</p>
           </div>
-          <p>{t("settings.key.or")}</p>
+          <p className="or">{t("settings.key.or")}</p>
           <form className="stack tight" onSubmit={(event) => void submit(event)}>
             <div className="field">
               <label className="label" htmlFor="provider-key">
@@ -184,7 +188,7 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
           >
             {t("settings.key.replace")}
           </button>
-          <button type="button" className="btn destructive" onClick={() => void remove()}>
+          <button type="button" className="btn ghost destructive" onClick={() => void remove()}>
             {t("settings.key.remove")}
           </button>
         </div>

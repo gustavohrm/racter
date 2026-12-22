@@ -88,7 +88,7 @@ describe("the model picker's search", () => {
     await userEvent.type(screen.getByRole("searchbox", { name: "Search models" }), "model-49");
 
     expect(screen.getAllByRole("radio").length).toBeLessThan(100);
-    expect(screen.getByRole("radio", { name: /^model-49lab\// })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /lab\/model-49 / })).toBeInTheDocument();
   });
 
   it("does not submit a form around it when Enter is pressed in the search", async () => {
@@ -113,7 +113,8 @@ describe("a model in the picker", () => {
     expect(row).toHaveTextContent("Acme Haiku");
     expect(row).toHaveTextContent("acme/haiku");
     expect(row).toHaveTextContent("128K tokens of context");
-    expect(row).toHaveTextContent("Input $0.25, output $1.25, per million tokens");
+    expect(row).toHaveTextContent("Input $0.25, output $1.25");
+    expect(screen.getByRole("status")).toHaveTextContent("Prices are per million tokens.");
   });
 
   it("says free for a price of 0", () => {

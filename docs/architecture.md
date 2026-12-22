@@ -150,15 +150,15 @@ Retryable means that repeating the call is safe, not that it will work: a repeat
 
 The app routes in the browser with React Router, in its declarative mode, from the first feature with a second screen. Each screen and each story has its own path, so reloading the page or going back lands where the user was.
 
-| Path                                                         | Screen                                             |
-| ------------------------------------------------------------ | -------------------------------------------------- |
-| `/`                                                          | Home, the list of stories.                         |
-| `/stories/new`, `/stories/:storyId`                          | Starting a story, and playing one.                 |
-| `/characters`, `/characters/new`, `/characters/:characterId` | The characters, creating one, and editing one.     |
-| `/personas`                                                  | The personas, reached from Settings.               |
-| `/settings`                                                  | Settings.                                          |
-| `/connect/openrouter`                                        | Where OpenRouter's sign-in sends the user back to. |
-| Any other path                                               | A page that says it was not found.                 |
+| Path                                                                                          | Screen                                                     |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `/`                                                                                           | Home, the list of stories.                                 |
+| `/stories/new`, `/stories/:storyId`                                                           | Starting a story, and playing one.                         |
+| `/characters`, `/characters/new`, `/characters/:characterId`, `/characters/:characterId/edit` | The characters, creating one, one's page, and editing one. |
+| `/personas`                                                                                   | The personas.                                              |
+| `/settings`                                                                                   | Settings.                                                  |
+| `/connect/openrouter`                                                                         | Where OpenRouter's sign-in sends the user back to.         |
+| Any other path                                                                                | A page that says it was not found.                         |
 
 Before any of them, the app shows the [age gate](specs/content.md#age-gate) until it is accepted. A screen that throws shows the error boundary's message, not a blank page.
 

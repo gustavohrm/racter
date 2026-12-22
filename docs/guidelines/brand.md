@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
+last_updated: 2026-12-22
 scope: How Racter is named, sounds, and looks, and why each choice was made.
 ---
 
@@ -112,7 +112,17 @@ Dark is the point; these are what keep it funny instead of ugly:
 
 ## Visual identity
 
-Racter looks like a tool, not a haunted house. The interface is quiet: CodenHub's neutrals, Inter, and nothing that glows. The brand lives in three small places: the mark, one red, and a blinking cursor. Most roleplay apps look like a neon sign outside a place you would not admit to entering; the restraint is the point.
+Racter looks like a tool, not a haunted house. The interface is quiet: CodenHub's neutrals, Inter, and one light, which is never ours. The brand lives in three small places: the mark, one red, and a blinking cursor. Most roleplay apps look like a neon sign outside a place you would not admit to entering; the restraint is the point.
+
+What has presence is the character. Portraits are large, the words are set as prose, and the controls stay out of the way until they are pointed at.
+
+### The light
+
+A screen about a character, their page, a new story with them, and the story itself, takes its light from their picture: the picture blurred past recognition behind the top of the page. It is theirs, so every story has its own weather and the neutrals stay neutral. A character with no picture gets a plate with their initial, in a muted hue that is always the same for the same name, and the light comes from that.
+
+While the model is at work the light breathes, slowly. It is the only thing on the screen that moves by itself besides the cursor, and both mean the same: something is being written.
+
+Until 2026-12-22 this section said that nothing glows, which kept the app from looking like its category and also kept it from looking like anything. The rule it protected still holds: no light of the brand's own, no glow on a control, and none behind the mark, which [Misuse](#misuse) still forbids. Rejected: a colour picked per character, which is a setting nobody asked for, and a colour extracted from the picture, which reduces a face to one swatch.
 
 ### The idea
 
@@ -215,7 +225,14 @@ The cursor. While a reply streams, a lamp-red bar blinks at the end of the text,
 
 ## Motion
 
-Quiet and short. The streaming cursor blinks about once a second; panels and menus use CodenHub's transitions. With reduced motion requested, the cursor stays solid and nothing slides.
+Quiet and short: motion says where something came from or that something is happening, and nothing else moves.
+
+- The streaming cursor blinks about once a second.
+- One screen replaces another in under half a second, and the portrait that was pressed travels to its place on the next one, so the character stays the same someone. The sidebar does not move.
+- A message arrives from below, a menu grows from its button, the thumb of a row of tabs slides to its choice, and the details come in from their side.
+- The search opens at once, because it is opened too often to be waited for.
+
+With reduced motion requested, the cursor stays solid, the light stays still, and nothing slides.
 
 ## Rejected directions
 
@@ -226,14 +243,14 @@ Quiet and short. The streaming cursor blinks about once a second; panels and men
 
 `pnpm assets` writes every generated file from `scripts/logo.ts` and `scripts/wordmark-outlines.svg`, and `scripts/assets.test.ts` fails while a committed file differs from what it would write. Every file is solid fills, with no text, stroke, transform, or style.
 
-| File                                   | What                                                   |
-| -------------------------------------- | ------------------------------------------------------ |
-| `assets/logo/logo-<version>.svg`       | The lockup, in each version.                           |
-| `assets/logo/mark-<version>.svg`       | The regular mark, in each version.                     |
-| `assets/logo/mark-small-<version>.svg` | The small mark, in each version.                       |
-| `assets/icon/app-icon.svg`             | The app icon, with the regular mark.                   |
-| `assets/icon/app-icon-small.svg`       | The app icon, with the small mark.                     |
-| `assets/favicon/favicon.svg`           | The favicon: the small app icon.                       |
-| `apps/web/src/public/favicon.svg`      | The same favicon, served by the web host.              |
-| `assets/fonts/gloock/`                 | Gloock and its licence, the source of the outlines.    |
-| `packages/app/src/brand/mark.tsx`      | The mark inline in the app; the test checks its paths. |
+| File                                   | What                                                     |
+| -------------------------------------- | -------------------------------------------------------- |
+| `assets/logo/logo-<version>.svg`       | The lockup, in each version.                             |
+| `assets/logo/mark-<version>.svg`       | The regular mark, in each version.                       |
+| `assets/logo/mark-small-<version>.svg` | The small mark, in each version.                         |
+| `assets/icon/app-icon.svg`             | The app icon, with the regular mark.                     |
+| `assets/icon/app-icon-small.svg`       | The app icon, with the small mark.                       |
+| `assets/favicon/favicon.svg`           | The favicon: the small app icon.                         |
+| `apps/web/src/public/favicon.svg`      | The same favicon, served by the web host.                |
+| `assets/fonts/gloock/`                 | Gloock and its licence, the source of the outlines.      |
+| `packages/app/src/brand/lockup.tsx`    | The lockup inline in the app; the test checks its paths. |

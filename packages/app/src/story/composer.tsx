@@ -1,9 +1,11 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { useT } from "../i18n";
+import { useServices } from "../services";
 import { MESSAGE_MAX } from "../stories/schema";
-import { useMediaQuery } from "./use-media-query";
+import { useMediaQuery } from "../ui/use-media-query";
+import { keepUnsent, readUnsent } from "./unsent";
 
 export interface ComposerHandle {
   focus(): void;
@@ -12,6 +14,13 @@ export interface ComposerHandle {
 }
 
 export interface ComposerProps {
+  storyId: string;
+  /** The name the user plays under, which the empty box invites them to write as. */
+  personaName: string;
+  /** What the character is doing in the background, shown in place of the hint, or `undefined`. */
+  background: string | undefined;
+  /** What sits at the end of the line under the box. */
+  aside: ReactNode;
   /** Whether a reply is on its way, which turns Send into Stop. */
   isReplying: boolean;
   /** Why nothing can be sent, or `undefined`. */
@@ -30,11 +39,12 @@ export interface ComposerProps {
  * its way, so the next message can be written meanwhile.
  */
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
-  { isReplying, disabledNote, onSend, onStop },
+  { storyId, personaName, background, aside, isReplying, disabledNote, onSend, onStop },
   ref,
 ) {
   const t = useT();
-  const [text, setText] = useState("");
+  const { storage } = useServices();
+  const [text, setText] = useState(() => readUnsent(storage, storyId));
   const box = useRef<HTMLTextAreaElement>(null);
   const isTouch = useMediaQuery("(pointer: coarse)");
 
@@ -46,6 +56,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       return document.activeElement === box.current;
     },
   }));
+
+  useEffect(() => {
+    keepUnsent(storage, storyId, text);
+  }, [storage, storyId, text]);
+
+  // Opening a story is asking to write in it. A touch screen would answer with its keyboard over the story.
+  useEffect(() => {
+    if (!isTouch) {
+      box.current?.focus({ preventScroll: true });
+    }
+  }, [isTouch]);
 
   const canSend = !isReplying && !disabledNote && text.trim().length > 0;
 
@@ -70,24 +91,25 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   return (
     <form
-      className="stack tight composer"
+      className="composer"
       onSubmit={(event) => {
         event.preventDefault();
         send();
       }}
     >
       {disabledNote ? <p className="hint">{disabledNote}</p> : null}
-      <div className="cluster composer-row">
+      <div className="composer-box" data-disabled={disabledNote ? "" : undefined}>
         <label className="visually-hidden" htmlFor="composer-box">
           {t("story.composer.label")}
         </label>
         <textarea
           id="composer-box"
           ref={box}
-          className="textarea composer-input grow"
+          className="composer-input"
           value={text}
           maxLength={MESSAGE_MAX}
           disabled={disabledNote !== undefined}
+          placeholder={t("story.composer.placeholder", { name: personaName })}
           aria-describedby="composer-hint"
           rows={1}
           onChange={(event) => {
@@ -96,18 +118,40 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onKeyDown={onKeyDown}
         />
         {isReplying ? (
-          <button type="button" className="btn" onClick={onStop}>
-            {t("story.composer.stop")}
+          <button
+            key="stop"
+            type="button"
+            className="composer-send is-stop"
+            aria-label={t("story.composer.stop")}
+            onClick={onStop}
+          >
+            <span className="stop-mark" aria-hidden="true" />
           </button>
         ) : (
-          <button type="submit" className="btn primary" disabled={!canSend}>
-            {t("story.composer.send")}
+          <button
+            key="send"
+            type="submit"
+            className="composer-send"
+            aria-label={t("story.composer.send")}
+            disabled={!canSend}
+          >
+            <i className="ic-phosphor-arrow-up" aria-hidden="true" />
           </button>
         )}
       </div>
-      <p id="composer-hint" className="hint">
-        {isTouch ? t("story.composer.hintTouch") : t("story.composer.hintKeys")} {t("story.composer.billing")}
-      </p>
+      <div className="composer-foot">
+        <p id="composer-hint" className="composer-hint">
+          {background ? (
+            <span className="composer-background">{background}</span>
+          ) : (
+            <>
+              {isTouch ? null : <span className="composer-keys">{t("story.composer.hintKeys")} </span>}
+              {t("story.composer.billing")}
+            </>
+          )}
+        </p>
+        {aside}
+      </div>
     </form>
   );
 });

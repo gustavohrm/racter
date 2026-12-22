@@ -43,6 +43,7 @@ async function setup(provider: StepProvider = createStepProvider()) {
 /** Opens the details panel and its model picker. */
 async function openSwitcher() {
   await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Story" }));
   await userEvent.click(await screen.findByRole("button", { name: "Change model" }));
   return screen.findByRole("form", { name: "Change the model of this story" });
 }
@@ -71,7 +72,8 @@ describe("switching the story's model", () => {
 
     expect(await screen.findByText("The next reply comes from Other model.")).toBeVisible();
     expect(screen.queryByRole("form", { name: "Change the model of this story" })).not.toBeInTheDocument();
-    expect(screen.getByText("Other model")).toBeVisible();
+    expect(within(screen.getByRole("complementary")).getByText("Other model")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Model: Other model. Change it" })).toBeVisible();
     expect(await storedModel(services)).toBe(OTHER_MODEL.id);
 
     provider.stream({ chunks: ["A fishing boat."] });

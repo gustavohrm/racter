@@ -1,38 +1,55 @@
 import { useCallback } from "react";
-import { Link, useParams } from "react-router";
+import type { ReactNode } from "react";
+import { useParams } from "react-router";
 
 import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
+import type { Character } from "../stories/schema";
 import { ErrorAlert } from "../ui/error-alert";
+import { Link } from "../ui/link";
+import { Loading } from "../ui/loading";
 import { CharacterEditor } from "./character-editor";
+import { CharacterProfile } from "./character-profile";
 
-/**
- * A character's page: a blank editor at `/characters/new`, and at `/characters/:characterId` the editor
- * with the character's stories and the way to delete them.
- */
+/** The page about a character, at `/characters/:characterId`: who they are, their stories, and a new one. */
 export function CharacterPage() {
-  const { characterId } = useParams();
-  return characterId ? <ExistingCharacter characterId={characterId} /> : <CharacterEditor character={undefined} />;
+  return <WithCharacter>{(character) => <CharacterProfile character={character} />}</WithCharacter>;
 }
 
-function ExistingCharacter({ characterId }: { characterId: string }) {
+/** The editor: blank at `/characters/new`, and with a saved character at `/characters/:characterId/edit`. */
+export function CharacterEditorPage() {
+  const { characterId } = useParams();
+  return characterId ? (
+    <WithCharacter>{(character) => <CharacterEditor key={character.id} character={character} />}</WithCharacter>
+  ) : (
+    <CharacterEditor character={undefined} />
+  );
+}
+
+/** Reads the character the address names, and says so when there is none. */
+function WithCharacter({ children }: { children: (character: Character) => ReactNode }) {
   const t = useT();
+  const { characterId = "" } = useParams();
   const { storage } = useServices();
   const load = useCallback(() => storage.characters.get(characterId), [storage, characterId]);
   const [character, reload] = useResource(load);
 
   if (character.status === "failed") {
-    return <ErrorAlert message={character.message} onRetry={reload} />;
+    return (
+      <div className="page">
+        <ErrorAlert message={character.message} onRetry={reload} />
+      </div>
+    );
   }
   if (character.status === "loading") {
-    return <output>{t("common.loading")}</output>;
+    return <Loading />;
   }
   if (!character.value) {
     return (
-      <div className="stack">
+      <div className="page">
         <title>{`${t("characters.notFoundTitle")} · ${t("brand.name")}`}</title>
-        <h1 className="text-title">{t("characters.notFoundTitle")}</h1>
+        <h1 className="page-title">{t("characters.notFoundTitle")}</h1>
         <p>{t("characters.notFound")}</p>
         <div>
           <Link className="btn" to="/characters">
@@ -42,5 +59,5 @@ function ExistingCharacter({ characterId }: { characterId: string }) {
       </div>
     );
   }
-  return <CharacterEditor key={character.value.id} character={character.value} />;
+  return children(character.value);
 }

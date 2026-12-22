@@ -13,23 +13,23 @@ beforeAll(async () => {
   theme.init();
 });
 
-describe("the theme menu", () => {
+describe("the theme control", () => {
   it("offers the system's setting, light, and dark", () => {
     render(<ThemeSwitch />);
 
-    const options = screen.getAllByRole("option").map((option) => option.textContent);
-    expect(options).toEqual(["System", "Light", "Dark"]);
+    const names = screen.getAllByRole("radio").map((choice) => choice.closest("label")?.textContent);
+    expect(names).toEqual(["System", "Light", "Dark"]);
   });
 
   it("is labelled for assistive technology", () => {
     render(<ThemeSwitch />);
 
-    expect(screen.getByRole("combobox", { name: "Theme" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument();
   });
 
   it("applies dark to the page and remembers it", async () => {
     render(<ThemeSwitch />);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Theme" }), "Dark");
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
 
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("dark");
@@ -37,18 +37,17 @@ describe("the theme menu", () => {
 
   it("applies light to the page", async () => {
     render(<ThemeSwitch />);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Theme" }), "Light");
+    await userEvent.click(screen.getByRole("radio", { name: "Light" }));
 
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
   });
 
   it("forgets the choice when the system's setting is picked again", async () => {
     render(<ThemeSwitch />);
-    const menu = screen.getByRole("combobox", { name: "Theme" });
-    await userEvent.selectOptions(menu, "Dark");
-    await userEvent.selectOptions(menu, "System");
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    await userEvent.click(screen.getByRole("radio", { name: "System" }));
 
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(menu).toHaveValue("system");
+    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
   });
 });

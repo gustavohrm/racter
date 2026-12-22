@@ -1,10 +1,12 @@
 import { useCallback } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 
 import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { ErrorAlert } from "../ui/error-alert";
+import { Link } from "../ui/link";
+import { Loading } from "../ui/loading";
 import { StoryScreen } from "./story-screen";
 
 /** The story screen at `/stories/:storyId`: reads the story and what it needs, and says so when it is not there. */
@@ -29,16 +31,20 @@ export function StoryPage() {
   const [data, reload] = useResource(load);
 
   if (data.status === "loading") {
-    return <output>{t("story.reading")}</output>;
+    return <Loading label={t("story.reading")} />;
   }
   if (data.status === "failed") {
-    return <ErrorAlert message={data.message} onRetry={reload} />;
+    return (
+      <div className="page narrow-page">
+        <ErrorAlert message={data.message} onRetry={reload} />
+      </div>
+    );
   }
   if (!data.value) {
     return (
-      <div className="stack">
+      <div className="page narrow-page">
         <title>{`${t("story.notFound.title")} · ${t("brand.name")}`}</title>
-        <h1 className="text-title">{t("story.notFound.title")}</h1>
+        <h1 className="page-title">{t("story.notFound.title")}</h1>
         <p>{t("story.notFound.body")}</p>
         <div>
           <Link className="btn" to="/">

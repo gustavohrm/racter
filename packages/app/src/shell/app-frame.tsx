@@ -1,56 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { useLocation } from "react-router";
 
-import { Mark } from "../brand/mark";
 import { useT } from "../i18n";
-import { ThemeSwitch } from "./theme-switch";
+import { CommandPalette } from "./command-palette";
+import { Sidebar } from "./sidebar";
+import { useLibrary } from "./use-library";
+import { useScrollMemory } from "./use-scroll-memory";
 
 const MAIN_ID = "main";
 
-const LINKS = [
-  { to: "/", icon: "ic-phosphor-house", label: "frame.nav.home" },
-  { to: "/characters", icon: "ic-phosphor-users", label: "frame.nav.characters" },
-  { to: "/personas", icon: "ic-phosphor-user-circle", label: "frame.nav.personas" },
-  { to: "/settings", icon: "ic-phosphor-gear", label: "frame.nav.settings" },
-] as const;
+/** Whether the pressed keys are Ctrl+K, or Command+K on a Mac. */
+function opensPalette(event: KeyboardEvent): boolean {
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
+}
 
-/** The header, with the wordmark and the navigation, around the screen. */
+/** The sidebar, which is a row of tabs on a phone, around the screen, and the palette that jumps to any of it. */
 export function AppFrame({ children }: { children: ReactNode }) {
   const t = useT();
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const isPlaying = /^\/stories\/(?!new$)[^/]+$/.test(pathname);
+  // Read once for both, so the palette has the stories before the first letter is typed in it.
+  const library = useLibrary();
+  useScrollMemory(main);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (opensPalette(event)) {
+        event.preventDefault();
+        setIsPaletteOpen((current) => !current);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const closePalette = useCallback(() => {
+    setIsPaletteOpen(false);
+  }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="frame" data-playing={isPlaying ? "" : undefined}>
       <a href={`#${MAIN_ID}`} className="btn skip-link">
         {t("frame.skipToContent")}
       </a>
-      <header className="border-border border-b">
-        <div className="section-content cluster between px-4 py-2">
-          <NavLink to="/" className="frame-brand cluster tight text-label-lg">
-            <Mark className="size-8" />
-            <span>{t("brand.name")}</span>
-          </NavLink>
-          <nav aria-label={t("frame.navLabel")} className="frame-nav">
-            <ul className="cluster tight">
-              {LINKS.map(({ to, icon, label }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    end={to === "/"}
-                    className={({ isActive }) => `btn sm ${isActive ? "soft" : "ghost"}`}
-                  >
-                    <i className={`nav-icon ${icon}`} aria-hidden="true" />
-                    {t(label)}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <ThemeSwitch />
-        </div>
-      </header>
-      <main id={MAIN_ID} tabIndex={-1} className="section-content flex-1 px-4 py-6">
+      <Sidebar
+        library={library}
+        onSearch={() => {
+          setIsPaletteOpen(true);
+        }}
+      />
+      <main id={MAIN_ID} ref={main} tabIndex={-1} className="pane" data-path={pathname}>
         {children}
       </main>
+      {isPaletteOpen ? <CommandPalette library={library} onClose={closePalette} /> : null}
     </div>
   );
 }

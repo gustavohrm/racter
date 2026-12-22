@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { useT } from "../i18n";
+import { ThemeSwitch } from "../shell/theme-switch";
+import { Link } from "../ui/link";
 import { readConnectResult } from "./connect-result";
 import { KeySection } from "./key-section";
 import { StorageNotice } from "./storage-notice";
 
-/** Settings: the provider key, a way to the personas, and where everything is stored. */
+/** Settings: the provider key, the look, a way to the personas, and where everything is stored. */
 export function SettingsPage({ redirect }: { redirect?: (url: string) => void }) {
   const t = useT();
   const location = useLocation();
@@ -21,9 +23,9 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
   }, [connect, location.pathname, navigate]);
 
   return (
-    <div className="stack">
+    <div className="page narrow-page settings">
       <title>{`${t("pages.settings.title")} · ${t("brand.name")}`}</title>
-      <h1 className="text-title">{t("pages.settings.title")}</h1>
+      <h1 className="page-title">{t("pages.settings.title")}</h1>
 
       {connect?.status === "saved" ? <output className="alert">{t("settings.connectResult.saved")}</output> : null}
       {connect?.status === "incomplete" ? (
@@ -39,11 +41,18 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
 
       <KeySection redirect={redirect} />
 
-      <section className="stack tight" aria-labelledby="personas-heading">
-        <h2 id="personas-heading" className="text-title-sm">
+      <section className="setting" aria-labelledby="look-heading">
+        <h2 id="look-heading" className="section-title">
+          {t("settings.look.heading")}
+        </h2>
+        <ThemeSwitch />
+      </section>
+
+      <section className="setting" aria-labelledby="personas-heading">
+        <h2 id="personas-heading" className="section-title">
           {t("settings.personas.heading")}
         </h2>
-        <p>{t("settings.personas.body")}</p>
+        <p className="quiet">{t("settings.personas.body")}</p>
         <div>
           <Link className="btn" to="/personas">
             {t("settings.personas.link")}

@@ -5,7 +5,9 @@ import { describeStep } from "../characters/relationship-scale";
 import { useT } from "../i18n";
 import type { MemoryEntry } from "../memory/schema";
 import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { IconButton } from "../ui/icon-button";
 import { fieldsOf, fromDraft, optionsOf, toDraft, type Draft, type Field, type FieldName } from "./memory-fields";
+import { RelationshipMeter } from "./relationship-meter";
 
 const FIELD_LABELS = {
   place: "story.details.fields.place",
@@ -151,7 +153,7 @@ export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRo
   }
 
   return (
-    <li className="memory-entry stack tight">
+    <li className="memory" data-kind={entry.kind}>
       {isEditing ? (
         <form
           ref={form}
@@ -181,27 +183,23 @@ export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRo
       ) : (
         <>
           <EntryText entry={entry} />
-          <div className="cluster">
-            <button
+          <div className="memory-actions">
+            <IconButton
               ref={editButton}
-              type="button"
-              className="btn sm"
-              aria-label={t("story.details.editEntry", { label })}
+              icon="ic-phosphor-pencil-simple"
+              label={t("story.details.editEntry", { label })}
+              tip={t("story.details.edit")}
               onClick={() => {
                 setDraft(toDraft(entry));
               }}
-            >
-              {t("story.details.edit")}
-            </button>
+            />
             {onDelete ? (
-              <button
-                type="button"
-                className="btn sm"
-                aria-label={t("story.details.deleteEntry", { label })}
+              <IconButton
+                icon="ic-phosphor-trash"
+                label={t("story.details.deleteEntry", { label })}
+                tip={t("common.delete")}
                 onClick={() => void onDelete()}
-              >
-                {t("common.delete")}
-              </button>
+              />
             ) : null}
           </div>
         </>
@@ -216,37 +214,36 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
   switch (entry.kind) {
     case "scene":
       return (
-        <div className="stack tight">
-          <p>{[entry.place, entry.time].filter(Boolean).join(" · ")}</p>
+        <div className="scene">
+          <p className="scene-place">{entry.place}</p>
+          {entry.time ? <p className="quiet">{entry.time}</p> : null}
+          <p>{entry.situation}</p>
           {entry.present.length > 0 ? (
-            <p className="hint">
+            <p className="quiet">
               {t("story.details.present")}: {entry.present.join(", ")}
             </p>
           ) : null}
-          <p>{entry.situation}</p>
         </div>
       );
     case "emotions":
       return (
-        <div className="stack tight">
-          <p>{entry.mood}</p>
-          <ul className="stack tight">
+        <div className="mood">
+          <p className="mood-text">{entry.mood}</p>
+          <ul className="meters" aria-label={t("story.details.relationship")}>
             {RELATIONSHIP_LEVELS.map((level) => (
-              <li key={level}>
-                {t(`story.details.relationshipLevels.${level}`)}: {describeStep(level, entry.relationship[level])}
-              </li>
+              <RelationshipMeter key={level} level={level} value={entry.relationship[level]} />
             ))}
           </ul>
         </div>
       );
     case "intention":
       return (
-        <p>
-          {entry.text}{" "}
-          <span className="hint">
-            ({t(HOLDER_LABELS[entry.holder])}, {t(STATUS_LABELS[entry.status])})
-          </span>
-        </p>
+        <div>
+          <p>{entry.text}</p>
+          <p className="quiet">
+            {t(HOLDER_LABELS[entry.holder])} · {t(STATUS_LABELS[entry.status])}
+          </p>
+        </div>
       );
     case "summary":
     case "fact":
