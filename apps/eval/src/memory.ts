@@ -6,15 +6,20 @@ import { promisify } from "node:util";
 
 import { memoryDriver } from "@codenhub/store";
 import { array, object, string } from "@codenhub/validation";
-import type { ModelInfo, TextProvider } from "@racter/app/ai/types";
+import { ProviderError, type ModelInfo, type ObjectRequest, type TextProvider } from "@racter/app/ai/types";
 import { createIdSource } from "@racter/app/ids";
 import { MemoryVersionSchema, type MemoryVersion } from "@racter/app/memory/schema";
 import type { Embedder } from "@racter/app/memory/types";
-import { createStoryEngine, type StoryEngineOptions } from "@racter/app/simulation";
+import {
+  createStoryEngine,
+  STARTING_VALUES,
+  type SimulationValues,
+  type StoryEngineOptions,
+} from "@racter/app/simulation";
 import { createStoreStorage } from "@racter/app/storage";
 import type { Message } from "@racter/app/stories/schema";
 
-import type { Probe, Transcript, Version } from "./data.ts";
+import type { Probe, Transcript } from "./data.ts";
 import { EvalError, hash, missing, readJson, save } from "./files.ts";
 
 const APP_SOURCE = fileURLToPath(new URL("../../../packages/app/src/", import.meta.url));
@@ -58,14 +63,21 @@ export async function appSourceHash(dir = APP_SOURCE, entry = ENTRY): Promise<st
 
 interface Identity {
   transcript: string;
-  version: Version;
-  options: StoryEngineOptions;
+  values: SimulationValues;
+  boundedEmotions: boolean;
   model: string;
   embedder: string;
   source: string;
 }
 export function cacheFile(root: string, key: Identity): string {
   return join(root, ".out", "cache", hash(key) + ".json");
+}
+
+export function memoryInputs(options: StoryEngineOptions): { values: SimulationValues; boundedEmotions: boolean } {
+  return {
+    values: { ...STARTING_VALUES, ...options.values },
+    boundedEmotions: options.steps?.boundedEmotions !== false,
+  };
 }
 
 export async function cleanCache(root: string): Promise<number> {
@@ -179,8 +191,45 @@ export async function buildMemory(session: Session, file: string): Promise<Memor
   return versions;
 }
 
+function probeProvider(provider: TextProvider) {
+  let closed = false;
+  const refused = () => {
+    throw new ProviderError({ provider: provider.id, kind: "aborted" });
+  };
+  const wrapped: TextProvider = {
+    ...provider,
+    async checkKey(key, signal) {
+      if (closed) {
+        refused();
+      }
+      return provider.checkKey(key, signal);
+    },
+    async listModels(signal) {
+      if (closed) {
+        refused();
+      }
+      return provider.listModels(signal);
+    },
+    streamText(request) {
+      if (closed) {
+        refused();
+      }
+      return provider.streamText(request);
+    },
+    async generateObject<T>(request: ObjectRequest<T>) {
+      if (closed) {
+        refused();
+      }
+      return provider.generateObject(request);
+    },
+  } as TextProvider;
+  return { provider: wrapped, close: () => (closed = true) };
+}
+
 export async function probeReply(session: Session & { memory: MemoryVersion[] }, probe: Probe) {
-  const { engine, storage, last } = await openStory(session, probe.point);
+  const guarded = probeProvider(session.provider);
+  const probeSession = { ...session, provider: guarded.provider };
+  const { engine, storage, last } = await openStory(probeSession, probe.point);
   const snapshot = session.memory.filter((v) => v.afterMessageId <= last);
   if (snapshot.length) {
     await storage.memory.add(snapshot);
@@ -192,6 +241,7 @@ export async function probeReply(session: Session & { memory: MemoryVersion[] },
         throw event.error;
       }
       if (event.type === "done") {
+        guarded.close();
         reply = event.message;
       }
     }

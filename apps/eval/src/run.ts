@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
 
 import { ProviderError, type ModelInfo, type TextProvider } from "@racter/app/ai/types";
+import type { MemoryVersion } from "@racter/app/memory/schema";
 import type { Embedder } from "@racter/app/memory/types";
 import { PIPELINE_VERSIONS, STARTING_VALUES, type StoryEngineOptions } from "@racter/app/simulation";
 import { recentMessageBudget } from "@racter/app/simulation/window";
@@ -10,7 +11,7 @@ import { estimateJudgments, estimatePlay, estimateSavedPair, meter, price } from
 import { RunName, type RunConfig, type Transcript, type Version } from "./data.ts";
 import { checked, EvalError, hash, save } from "./files.ts";
 import { contextFor, judge, orderPair, calibrated, requireCalibration, type RunPair } from "./judge.ts";
-import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
+import { buildMemory, cacheFile, memoryInputs, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison, type PhaseCost } from "./report.ts";
 import { withRetries, type Wait } from "./retry.ts";
 import type { SpendTracker } from "./spend.ts";
@@ -69,6 +70,7 @@ async function prepare(options: RunOptions, source: string) {
     price(model, { input: 0, output: 0 });
   }
   const plays: Play[] = [];
+  const estimatedMemory = new Set<string>();
   let estimate = 0;
   for (const transcript of transcripts) {
     for (const model of panel) {
@@ -79,8 +81,7 @@ async function prepare(options: RunOptions, source: string) {
         const settings: StoryEngineOptions = { ...PIPELINE_VERSIONS[version], values: config.values?.[version] };
         const file = cacheFile(root, {
           transcript: transcript.hash,
-          version,
-          options: settings,
+          ...memoryInputs(settings),
           model: model.id,
           embedder: embedder.model,
           source,
@@ -88,6 +89,10 @@ async function prepare(options: RunOptions, source: string) {
         // Inspect one potentially large vector cache at a time.
         // oxlint-disable-next-line no-await-in-loop
         const cached = (await readCache(file, transcript)) !== undefined;
+        const cachedForEstimate = cached || estimatedMemory.has(file);
+        if (!cached) {
+          estimatedMemory.add(file);
+        }
         const play = {
           transcript,
           model,
@@ -99,7 +104,7 @@ async function prepare(options: RunOptions, source: string) {
           cached,
         };
         plays.push(play);
-        estimate += estimatePlay(play, cached);
+        estimate += estimatePlay(play, cachedForEstimate);
       }
     }
   }
@@ -110,8 +115,17 @@ async function prepare(options: RunOptions, source: string) {
   return { wallet, plays, estimate, judgeModel, provider, noteBudgets, ready };
 }
 
-async function restore(play: Play) {
-  const memory = play.cached ? await readCache(play.file, play.transcript) : await buildMemory(play, play.file);
+async function restore(play: Play, memories: Map<string, Promise<MemoryVersion[]>>) {
+  let pending = memories.get(play.file);
+  if (!pending) {
+    pending = (async () => {
+      const existing = await readCache(play.file, play.transcript);
+      const memory = existing ?? (await buildMemory(play, play.file));
+      return memory;
+    })();
+    memories.set(play.file, pending);
+  }
+  const memory = await pending;
   if (!memory) {
     throw new EvalError("The cache changed after confirmation. Re-estimate before continuing.");
   }
@@ -154,16 +168,19 @@ async function answer(session: Awaited<ReturnType<typeof restore>>, index: numbe
   return { story: transcript.name, index, model: model.id, version, ...saved, kind: probe.kind, correct };
 }
 
-async function playComparison(opponent: Play, state: { plays: Play[]; data: Evidence }) {
-  const { plays, data } = state;
+async function playComparison(
+  opponent: Play,
+  state: { plays: Play[]; data: Evidence; memories: Map<string, Promise<MemoryVersion[]>> },
+) {
+  const { plays, data, memories } = state;
   const { transcript, model, version } = opponent;
   const fullPlay = plays.find((p) => p.transcript === transcript && p.model === model && p.version === "full")!;
-  const full = version === "baseline" ? await restore(fullPlay) : undefined;
+  const full = version === "baseline" ? await restore(fullPlay, memories) : undefined;
   const label = transcript.name + "/" + model.id + "/";
   if (full) {
     data.completed.push(label + "full");
   }
-  const other = await restore(opponent);
+  const other = await restore(opponent, memories);
   data.completed.push(label + version);
   const previous = data.replies.filter(
     (r) => r.version === "full" && r.story === transcript.name && r.model === model.id,
@@ -287,6 +304,7 @@ export async function run(options: RunOptions) {
     return undefined;
   }
   const data = evidence(seed);
+  const memories = new Map<string, Promise<MemoryVersion[]>>();
   const play = await phase({
     spend,
     wallet,
@@ -297,7 +315,7 @@ export async function run(options: RunOptions) {
       for (const opponent of [...baseline, ...ablations]) {
         // Play baseline first to reuse the full replies, sharing one budget.
         // oxlint-disable-next-line no-await-in-loop
-        await playComparison(opponent, { plays, data });
+        await playComparison(opponent, { plays, data, memories });
       }
     },
   });

@@ -60,3 +60,21 @@ it("allows the baseline's notes the memory Reflect may have written by each prob
 
   expect(open - capped).toBeCloseTo(0.001, 10);
 });
+
+it("does not estimate reflection, belief revision or summary work after a probe", async () => {
+  const root = await temporary();
+  const transcript = await loadTranscript(root, "harbour");
+  const base = {
+    transcript: { ...transcript, probes: [transcript.probes[1]!] },
+    model: models[0]!,
+    options: { ...PIPELINE_VERSIONS.baseline },
+    provider: createScriptedProvider(),
+    embedder: createFakeEmbedder(),
+  };
+  const withDefaultInterval = estimatePlay(base, true);
+  const withRevisionAtProbe = estimatePlay(
+    { ...base, options: { ...base.options, values: { beliefRevisionInterval: 3 } } },
+    true,
+  );
+  expect(withRevisionAtProbe).toBe(withDefaultInterval);
+});

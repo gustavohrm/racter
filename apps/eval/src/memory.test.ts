@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 
 import { loadTranscript } from "./data.ts";
 import { models, temporary, reflection } from "./fixtures.ts";
-import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, cleanCache } from "./memory.ts";
+import { buildMemory, cacheFile, memoryInputs, probeReply, readCache, appSourceHash, cleanCache } from "./memory.ts";
 
 async function importGraph() {
   const root = await temporary();
@@ -38,8 +38,7 @@ async function importGraph() {
     return cacheFile(root, {
       source,
       transcript: "abc",
-      version: "full",
-      options: {},
+      ...memoryInputs({}),
       model: "a/cheap",
       embedder: "mini",
     });
@@ -86,8 +85,18 @@ it("cleans only generated memory files including caches no longer in any run", a
 it("changes cache identity for every input to memory", async () => {
   const key = {
     transcript: "abc",
-    version: "baseline" as const,
-    options: {},
+    values: {
+      recentMessagesContextShare: 0.25,
+      charactersPerToken: 4,
+      minRecentMessages: 12,
+      maxRelationshipChange: 1,
+      driftAfterQuietReplies: 6,
+      beliefRevisionInterval: 5,
+      maxRecallQueries: 4,
+      recalledMemories: 6,
+      maxAppraisalRevisions: 1,
+    },
+    boundedEmotions: true,
     model: "a/cheap",
     source: await appSourceHash(),
     embedder: "mini",
@@ -95,13 +104,57 @@ it("changes cache identity for every input to memory", async () => {
   const variants = [
     key,
     { ...key, transcript: "def" },
-    { ...key, version: "full" as const },
-    { ...key, options: { values: { minRecentMessages: 7 } } },
+    { ...key, values: { ...key.values, minRecentMessages: 7 } },
+    { ...key, boundedEmotions: false },
     { ...key, model: "b/mid" },
     { ...key, source: "changed" },
     { ...key, embedder: "other" },
   ];
   expect(new Set(variants.map((item) => cacheFile("root", item))).size).toBe(7);
+});
+
+it("does not reflect after a probe reply is done", async () => {
+  const root = await temporary();
+  const transcript = await loadTranscript(root, "harbour");
+  const provider = createScriptedProvider({
+    objects: [reflection, reflection],
+    streams: [{ chunks: ["Saved reply"] }],
+  });
+  const session = {
+    transcript,
+    model: models[0]!,
+    options: { design: "baseline" as const },
+    embedder: createFakeEmbedder(),
+    provider,
+  };
+  const file = cacheFile(root, {
+    transcript: transcript.hash,
+    values: {
+      recentMessagesContextShare: 0.25,
+      charactersPerToken: 4,
+      minRecentMessages: 12,
+      maxRelationshipChange: 1,
+      driftAfterQuietReplies: 6,
+      beliefRevisionInterval: 5,
+      maxRecallQueries: 4,
+      recalledMemories: 6,
+      maxAppraisalRevisions: 1,
+    },
+    boundedEmotions: true,
+    model: session.model.id,
+    source: "code",
+    embedder: session.embedder.model,
+  });
+  const memory = await buildMemory(session, file);
+  const before = provider.log.filter((entry) => entry.operation === "generateObject").length;
+
+  await expect(probeReply({ ...session, memory }, transcript.probes[1]!)).resolves.toEqual({
+    text: "Saved reply",
+    isFiltered: false,
+    isStopped: false,
+  });
+  expect(provider.log.filter((entry) => entry.operation === "streamText")).toHaveLength(1);
+  expect(provider.log.filter((entry) => entry.operation === "generateObject")).toHaveLength(before);
 });
 it("restores the early snapshot from disk without future facts, messages or another probe", async () => {
   const root = await temporary();
@@ -132,9 +185,8 @@ it("restores the early snapshot from disk without future facts, messages or anot
   };
   const file = cacheFile(root, {
     transcript: transcript.hash,
+    ...memoryInputs(session.options),
     model: session.model.id,
-    options: session.options,
-    version: "baseline",
     source: "code",
     embedder: session.embedder.model,
   });
@@ -158,5 +210,5 @@ it("restores the early snapshot from disk without future facts, messages or anot
   expect(prompts[1]).not.toContain("First probe reply");
   expect(prompts[2]).toContain("Future fact");
   expect(prompts[2]).toContain("shipwreck");
-  expect(provider.log.filter((x) => x.operation === "generateObject")).toHaveLength(5);
+  expect(provider.log.filter((x) => x.operation === "generateObject")).toHaveLength(2);
 });

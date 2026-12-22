@@ -131,15 +131,7 @@ export function estimatePlay(session: Session, cached: boolean): number {
         options.design === "baseline"
           ? Math.min(replies * REFLECTION, recentMessageBudget(model.contextLength, values))
           : 0;
-      total += cost(ANSWER, extra + notes) + reflectionCost(replies + 1, extra + ANSWER);
-      const probeWindow = {
-        ...window,
-        summaryThroughMessageId: through,
-        messages: [...history, { ...message, text: probe.message }, { ...message, text: " ".repeat(ANSWER) }],
-      };
-      if (planSummaryRetirement(probeWindow).length) {
-        total += cost(REFLECTION, extra + ANSWER);
-      }
+      total += cost(ANSWER, extra + notes);
       if (options.design === "baseline") {
         continue;
       }
