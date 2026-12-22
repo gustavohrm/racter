@@ -9,13 +9,15 @@ import { useModelCatalog, useServices } from "../services";
 import { LONG_TEXT_MAX, NAME_MAX, PERSONALITY_TEXT_MAX, RELATIONSHIP_LEVELS } from "../stories/schema";
 import type { Character, Personality } from "../stories/schema";
 import { ErrorAlert } from "../ui/error-alert";
+import { FormSection } from "../ui/form-section";
+import { Glyph, HUES } from "../ui/glyph";
 import { useGo } from "../ui/go";
 import { Link } from "../ui/link";
+import { PageHead } from "../ui/page-head";
 import { TextArea } from "../ui/text-area";
 import { draftPersonality } from "./draft-personality";
+import { FACETS } from "./facets";
 import { RelationshipDial } from "./relationship-dial";
-
-const TEXT_FIELDS = ["traits", "values", "fears", "wants", "voice", "limits", "underStress"] as const;
 
 function emptyToUndefined(text: string): string | undefined {
   return text.trim() === "" ? undefined : text;
@@ -152,7 +154,7 @@ export function CharacterEditor({ character }: { character: Character | undefine
   return (
     <div className="page editor">
       <title>{`${title} · ${t("brand.name")}`}</title>
-      <h1 className="page-title">{title}</h1>
+      <PageHead title={title} />
 
       <form className="editor-form" noValidate onSubmit={(event) => void save(event)}>
         <div className="editor-face">
@@ -160,7 +162,12 @@ export function CharacterEditor({ character }: { character: Character | undefine
         </div>
 
         <div className="editor-fields">
-          <section className="editor-section">
+          <FormSection
+            icon="ic-phosphor-duotone-identification-card"
+            hue={HUES.place}
+            title={t("characters.who.heading")}
+            hint={t("characters.who.hint")}
+          >
             <div className="field">
               <label className="label" htmlFor="character-name">
                 {t("characters.nameLabel")}
@@ -187,15 +194,16 @@ export function CharacterEditor({ character }: { character: Character | undefine
               isRequired
               onChange={setDescription}
             />
-          </section>
+          </FormSection>
 
-          <section className="editor-section" aria-labelledby="start-heading">
-            <div>
-              <h2 id="start-heading" className="section-title">
-                {t("characters.start.heading")}
-              </h2>
-              <p className="hint">{t("characters.start.hint")}</p>
-            </div>
+          <FormSection
+            icon="ic-phosphor-duotone-book-open-text"
+            hue={HUES.story}
+            title={t("characters.start.heading")}
+            hint={t("characters.start.hint")}
+            isFoldable
+            isOpen={Boolean(character?.scenario ?? character?.openingMessage ?? character?.exampleDialogue)}
+          >
             <TextArea
               id="character-scenario"
               label={t("characters.scenarioLabel")}
@@ -223,18 +231,17 @@ export function CharacterEditor({ character }: { character: Character | undefine
               max={LONG_TEXT_MAX}
               onChange={setExampleDialogue}
             />
-          </section>
+          </FormSection>
 
           {personality ? (
             <PersonalityFields personality={personality} onChange={setPersonality} drafted={drafted} />
           ) : (
-            <section className="editor-section" aria-labelledby="draft-heading">
-              <div>
-                <h2 id="draft-heading" className="section-title">
-                  {t("characters.personality.heading")}
-                </h2>
-                <p className="hint">{t("characters.draft.intro")}</p>
-              </div>
+            <FormSection
+              icon="ic-phosphor-duotone-fingerprint"
+              hue={HUES.self}
+              title={t("characters.personality.heading")}
+              hint={t("characters.draft.intro")}
+            >
               {needsKey ? (
                 <div role="alert" className="alert stack tight">
                   <p>{t("characters.draft.noKey")}</p>
@@ -253,18 +260,16 @@ export function CharacterEditor({ character }: { character: Character | undefine
                   <ModelField value={modelId} onChange={(id) => void chooseModel(id)} />
                 </div>
               ) : null}
-              {drafting ? (
-                <div className="drafting">
-                  <output>{t("characters.draft.working")}</output>
-                  <div className="drafting-lines" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </div>
-              ) : null}
-            </section>
+              <ul className="draft-facets" data-working={drafting ? "" : undefined}>
+                {FACETS.map(({ id, icon, hue }) => (
+                  <li key={id} className="draft-facet">
+                    <Glyph icon={icon} hue={hue} size="sm" />
+                    {t(`characters.personality.${id}`)}
+                  </li>
+                ))}
+              </ul>
+              {drafting ? <output className="hint">{t("characters.draft.working")}</output> : null}
+            </FormSection>
           )}
 
           {problem ? <ErrorAlert message={problem} /> : null}
@@ -301,57 +306,65 @@ function PersonalityFields({
   const t = useT();
 
   return (
-    <section className="editor-section" data-drafted={drafted ? "" : undefined} aria-labelledby="personality-heading">
-      <div>
-        <h2 id="personality-heading" className="section-title">
-          {t("characters.personality.heading")}
-        </h2>
-        {drafted ? <output className="hint">{t("characters.draft.ready")}</output> : null}
-      </div>
-      <div className="editor-traits">
-        {TEXT_FIELDS.map((field) => (
+    <>
+      <FormSection
+        icon="ic-phosphor-duotone-fingerprint"
+        hue={HUES.self}
+        title={t("characters.personality.heading")}
+        hint={drafted ? <output>{t("characters.draft.ready")}</output> : t("characters.personality.hint")}
+      >
+        <div className="editor-traits" data-drafted={drafted ? "" : undefined}>
+          {FACETS.map(({ id, icon, hue }) => (
+            <TextArea
+              key={id}
+              id={`personality-${id}`}
+              label={t(`characters.personality.${id}`)}
+              lead={<Glyph icon={icon} hue={hue} size="sm" />}
+              value={personality[id]}
+              max={PERSONALITY_TEXT_MAX}
+              onChange={(value) => {
+                onChange({ ...personality, [id]: value });
+              }}
+            />
+          ))}
           <TextArea
-            key={field}
-            id={`personality-${field}`}
-            label={t(`characters.personality.${field}`)}
-            value={personality[field]}
+            id="personality-mood"
+            label={t("characters.personality.mood")}
+            lead={<Glyph icon="ic-phosphor-duotone-mask-happy" hue={190} size="sm" />}
+            value={personality.temperament.mood}
             max={PERSONALITY_TEXT_MAX}
-            onChange={(value) => {
-              onChange({ ...personality, [field]: value });
+            onChange={(mood) => {
+              onChange({ ...personality, temperament: { ...personality.temperament, mood } });
             }}
           />
-        ))}
-        <TextArea
-          id="personality-mood"
-          label={t("characters.personality.mood")}
-          value={personality.temperament.mood}
-          max={PERSONALITY_TEXT_MAX}
-          onChange={(mood) => {
-            onChange({ ...personality, temperament: { ...personality.temperament, mood } });
-          }}
-        />
-      </div>
-      <fieldset className="dials">
-        <legend className="section-title">{t("characters.relationship.heading")}</legend>
-        <p className="hint">{t("characters.relationship.hint")}</p>
-        {RELATIONSHIP_LEVELS.map((level) => (
-          <RelationshipDial
-            key={level}
-            id={`relationship-${level}`}
-            level={level}
-            value={personality.temperament.relationship[level]}
-            onChange={(value) => {
-              onChange({
-                ...personality,
-                temperament: {
-                  ...personality.temperament,
-                  relationship: { ...personality.temperament.relationship, [level]: value },
-                },
-              });
-            }}
-          />
-        ))}
-      </fieldset>
-    </section>
+        </div>
+      </FormSection>
+      <FormSection
+        icon="ic-phosphor-duotone-handshake"
+        hue={HUES.key}
+        title={t("characters.relationship.heading")}
+        hint={t("characters.relationship.hint")}
+      >
+        <div className="dials">
+          {RELATIONSHIP_LEVELS.map((level) => (
+            <RelationshipDial
+              key={level}
+              id={`relationship-${level}`}
+              level={level}
+              value={personality.temperament.relationship[level]}
+              onChange={(value) => {
+                onChange({
+                  ...personality,
+                  temperament: {
+                    ...personality.temperament,
+                    relationship: { ...personality.temperament.relationship, [level]: value },
+                  },
+                });
+              }}
+            />
+          ))}
+        </div>
+      </FormSection>
+    </>
   );
 }

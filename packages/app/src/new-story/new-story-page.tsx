@@ -11,6 +11,8 @@ import { StorageNotice } from "../settings/storage-notice";
 import { LONG_TEXT_MAX, TITLE_MAX } from "../stories/schema";
 import type { Character, Persona } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
+import { CastArt } from "../ui/art";
+import { Empty } from "../ui/empty";
 import { ErrorAlert } from "../ui/error-alert";
 import { useGo } from "../ui/go";
 import { Link } from "../ui/link";
@@ -47,14 +49,11 @@ export function NewStoryPage() {
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
       {data.status === "loading" ? <Loading /> : null}
       {data.status === "ready" && data.value.characters.length === 0 ? (
-        <div className="stack">
-          <p className="first-lead">{t("newStory.noCharacters")}</p>
-          <div>
-            <Link className="btn primary" to="/characters/new">
-              {t("home.createCharacter")}
-            </Link>
-          </div>
-        </div>
+        <Empty art={<CastArt />} text={t("newStory.noCharacters")}>
+          <Link className="btn primary" to="/characters/new">
+            {t("home.createCharacter")}
+          </Link>
+        </Empty>
       ) : null}
       {data.status === "ready" && data.value.characters.length > 0 ? (
         <NewStoryForm
@@ -194,7 +193,7 @@ function NewStoryForm({
               onChange={setOpening}
             />
           </div>
-          <div className="setup-side">
+          <div className="setup-side sheet">
             <PersonaChoice
               personas={personas}
               value={personaId}

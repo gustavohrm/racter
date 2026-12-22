@@ -6,6 +6,8 @@ import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import type { Character } from "../stories/schema";
+import { CastArt } from "../ui/art";
+import { Empty } from "../ui/empty";
 import { ErrorAlert } from "../ui/error-alert";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
@@ -49,13 +51,11 @@ function WithCharacter({ children }: { children: (character: Character) => React
     return (
       <div className="page">
         <title>{`${t("characters.notFoundTitle")} · ${t("brand.name")}`}</title>
-        <h1 className="page-title">{t("characters.notFoundTitle")}</h1>
-        <p>{t("characters.notFound")}</p>
-        <div>
-          <Link className="btn" to="/characters">
+        <Empty art={<CastArt />} title={t("characters.notFoundTitle")} text={t("characters.notFound")}>
+          <Link className="btn primary" to="/characters">
             {t("characters.backToList")}
           </Link>
-        </div>
+        </Empty>
       </div>
     );
   }

@@ -13,3 +13,12 @@ export async function requestPersistence(): Promise<void> {
     // Persistence is a request, and a refusal is an ordinary answer.
   }
 }
+
+/** Whether the browser agreed to keep this site's storage, or nothing when it has no way to say. */
+export async function isStorageKept(): Promise<boolean | undefined> {
+  try {
+    return await navigator.storage?.persisted?.();
+  } catch {
+    return undefined;
+  }
+}

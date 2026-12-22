@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { requestPersistence } from "./persistence";
+import { isStorageKept, requestPersistence } from "./persistence";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,5 +26,21 @@ describe("asking the browser to keep storage", () => {
     vi.stubGlobal("navigator", { storage: { persist: vi.fn().mockRejectedValue(new Error("no")) } });
 
     await expect(requestPersistence()).resolves.toBeUndefined();
+  });
+});
+
+describe("asking whether the browser keeps storage", () => {
+  it("says what the browser answers", async () => {
+    vi.stubGlobal("navigator", { storage: { persisted: vi.fn().mockResolvedValue(true) } });
+
+    await expect(isStorageKept()).resolves.toBe(true);
+  });
+
+  it("says nothing in a browser that has no answer or fails to give one", async () => {
+    vi.stubGlobal("navigator", {});
+    await expect(isStorageKept()).resolves.toBeUndefined();
+
+    vi.stubGlobal("navigator", { storage: { persisted: vi.fn().mockRejectedValue(new Error("no")) } });
+    await expect(isStorageKept()).resolves.toBeUndefined();
   });
 });

@@ -30,6 +30,7 @@ test("a new user connects a key, makes a persona and a character, gets a streame
   await page.goto("/characters/new");
   await page.getByLabel("Name").fill("Keeper");
   await page.getByLabel("Description").fill("Keeps the lighthouse.");
+  await page.getByText("How stories start").click();
   await page.getByLabel("Scenario").fill("A storm is coming.");
   await page.getByLabel("Opening message").fill("See that sail?");
   await page.getByRole("button", { name: "Draft personality" }).click();

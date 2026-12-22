@@ -1,5 +1,8 @@
 /* The pieces every screen shares. Layout and motion live here; colours come from the tokens in style.css. */
 :root {
+  /* A pointer needs less than a finger: rows and controls as dense as a tool's, not as a page's. */
+  --control-height: 2.25rem;
+  --control-text: 0.875rem;
   /* What Tailwind calls the page's face, which the toaster's dialogs read. */
   --default-font-family: var(--font-default);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -36,7 +39,26 @@ h3 {
   color: var(--color-quiet);
 }
 .label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
   letter-spacing: 0;
+}
+.btn {
+  gap: 0.5rem;
+}
+/* The button beside the primary one: a surface with an edge, so in the light theme it does not read as disabled. */
+.btn:not(.primary, .ghost, .icon) {
+  background: light-dark(#fff, oklch(24% 0 none));
+  box-shadow:
+    inset 0 0 0 1px light-dark(oklch(0% 0 none / 0.16), oklch(100% 0 none / 0.12)),
+    0 1px 1px light-dark(#0000000a, #0003);
+}
+@media (hover: hover) {
+  .btn:not(.primary, .ghost, .icon):hover:not(:disabled) {
+    background: light-dark(oklch(96% 0 none), oklch(29% 0 none));
+  }
 }
 /* A fieldset is as wide as its widest line unless told otherwise, which on a phone is wider than the screen. */
 fieldset {
@@ -345,38 +367,7 @@ fieldset {
   position: relative;
 }
 
-/* One of a few, side by side, with the choice raised. */
-.segments {
-  display: inline-flex;
-  width: fit-content;
-  padding: 3px;
-  border-radius: 0.75rem;
-  background: var(--color-hover);
-}
-.segment {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.125rem;
-  padding: 0 0.875rem;
-  border-radius: 0.5625rem;
-  color: var(--color-quiet);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 0.16s,
-    color 0.12s,
-    box-shadow 0.16s;
-}
-.segment:has(:checked) {
-  background: var(--color-raised);
-  color: var(--color-text);
-  box-shadow:
-    0 0 0 1px var(--color-hairline),
-    0 1px 2px #0002;
-}
-.segment:has(:focus-visible),
+.look:has(:focus-visible) .look-view,
 .chip:has(:focus-visible),
 .cast-card:has(:focus-visible) .cast-frame,
 .model-row:has(:focus-visible) {
@@ -460,11 +451,12 @@ fieldset {
 @media (pointer: coarse) {
   :root {
     --control-height: 2.75rem;
+    /* A phone zooms into a field whose text is smaller than this. */
+    --control-text: 1rem;
   }
   .btn,
   .ipt,
   .select,
-  .segment,
   .menu-item,
   .plain-btn {
     min-height: 2.75rem;

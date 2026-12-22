@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
+
 /** A labelled box for writing, with a hint under the label, that grows with what is written in it. */
 export function TextArea({
   id,
   label,
   hint,
+  lead,
   value,
   rows = 2,
   max,
@@ -12,6 +15,8 @@ export function TextArea({
   id: string;
   label: string;
   hint?: string;
+  /** What stands before the label, such as an icon. */
+  lead?: ReactNode;
   value: string;
   rows?: number;
   max: number;
@@ -21,6 +26,7 @@ export function TextArea({
   return (
     <div className="field">
       <label className="label" htmlFor={id}>
+        {lead}
         {label}
       </label>
       <textarea

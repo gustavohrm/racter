@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router";
 import { Lockup } from "../brand/lockup";
 import { useT } from "../i18n";
 import { Avatar } from "../ui/avatar";
+import { IconButton } from "../ui/icon-button";
 import { Link } from "../ui/link";
 import { shortcutLabel } from "./shortcut";
 import type { Library } from "./use-library";
@@ -18,7 +19,8 @@ const LINKS = [
 const RECENT_MAX = 8;
 
 /**
- * The way around the app: the name, a new story, the search, the four places, and the stories played last.
+ * The way around the app: the name with the search and a new story beside it, the four places, and the stories played
+ * last.
  *
  * @remarks On a phone only the four places show, as a row of tabs under the thumb, and `styles/shell.css` hides
  * them while a story plays.
@@ -30,19 +32,19 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
 
   return (
     <header className="sidebar">
-      <Link to="/" className="sidebar-brand" aria-label={t("brand.name")}>
-        <Lockup />
-      </Link>
-      <div className="sidebar-actions">
-        <Link to="/stories/new" className="side-row side-new">
-          <i className="ic-phosphor-plus" aria-hidden="true" />
-          {t("home.new")}
+      <div className="sidebar-head">
+        <Link to="/" className="sidebar-brand" aria-label={t("brand.name")}>
+          <Lockup />
         </Link>
-        <button type="button" className="side-row" onClick={onSearch}>
-          <i className="ic-phosphor-magnifying-glass" aria-hidden="true" />
-          {t("frame.search")}
-          <kbd className="side-key">{shortcutLabel()}</kbd>
-        </button>
+        <IconButton
+          icon="ic-phosphor-magnifying-glass"
+          label={t("frame.search")}
+          tip={`${t("frame.search")} ${shortcutLabel()}`}
+          onClick={onSearch}
+        />
+        <Link to="/stories/new" className="icon-btn side-new" aria-label={t("home.new")} data-tip={t("home.new")}>
+          <i className="ic-phosphor-note-pencil" aria-hidden="true" />
+        </Link>
       </div>
       <nav aria-label={t("frame.navLabel")} className="sidebar-nav">
         <ul>

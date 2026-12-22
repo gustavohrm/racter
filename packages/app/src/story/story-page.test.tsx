@@ -567,27 +567,26 @@ describe("the storage notice", () => {
     const { services } = await setup();
     const first = renderStory(services);
 
-    expect(await screen.findByRole("heading", { name: "Where everything lives" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Your data" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Got it" }));
-    expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your data" })).not.toBeInTheDocument();
     first.unmount();
     renderStory(services);
 
     await screen.findByRole("heading", { level: 1, name: "Landfall" });
-    expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your data" })).not.toBeInTheDocument();
   });
 
   it("shows the first sentence, and keeps the rest behind More until it is opened", async () => {
     const { services } = await setup();
     renderStory(services);
 
-    expect(await screen.findByText(/kept in this browser, and nowhere else\.$/)).toBeVisible();
-    const rest = screen.getByText("Racter has no server, so there is no copy to restore.");
+    expect(await screen.findByText(/kept in this browser, and nowhere else/)).toBeVisible();
+    const rest = screen.getByText(/deletes all of it for good/);
     expect(rest).not.toBeVisible();
     await userEvent.click(screen.getByText("More"));
     expect(rest).toBeVisible();
     expect(screen.getByText(/Clearing this site.s data/)).toBeVisible();
-    expect(screen.getByText("Your stories have exactly one home. Treat it kindly.")).toBeVisible();
   });
 
   it("does not show once the user has more than one story", async () => {
@@ -596,6 +595,6 @@ describe("the storage notice", () => {
     renderStory(services);
 
     await screen.findByRole("heading", { level: 1, name: "Landfall" });
-    expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your data" })).not.toBeInTheDocument();
   });
 });

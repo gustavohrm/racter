@@ -4,23 +4,19 @@ import { useT } from "../i18n";
 import { chooseTheme, useThemeChoice } from "./theme";
 import type { ThemeChoice } from "./theme";
 
-const CHOICES: readonly { value: ThemeChoice; icon: string }[] = [
-  { value: "system", icon: "ic-phosphor-desktop" },
-  { value: "light", icon: "ic-phosphor-sun" },
-  { value: "dark", icon: "ic-phosphor-moon" },
-];
+const CHOICES: readonly ThemeChoice[] = ["system", "light", "dark"];
 
-/** Light, dark, or following the operating system: three choices side by side, applied as soon as one is picked. */
+/** Light, dark, or following the operating system: each drawn as the app looks in it, and applied once picked. */
 export function ThemeSwitch() {
   const t = useT();
   const name = useId();
   const choice = useThemeChoice();
 
   return (
-    <fieldset className="segments">
+    <fieldset className="looks">
       <legend className="visually-hidden">{t("theme.label")}</legend>
-      {CHOICES.map(({ value, icon }) => (
-        <label key={value} className="segment">
+      {CHOICES.map((value) => (
+        <label key={value} className="look">
           <input
             type="radio"
             className="cover-input"
@@ -31,10 +27,39 @@ export function ThemeSwitch() {
               chooseTheme(value);
             }}
           />
-          <i className={icon} aria-hidden="true" />
-          {t(`theme.${value}`)}
+          <span className="look-view" aria-hidden="true">
+            {value === "system" ? (
+              <>
+                <LookPreview theme="light" />
+                <LookPreview theme="dark" />
+              </>
+            ) : (
+              <LookPreview theme={value} />
+            )}
+          </span>
+          <span className="look-name">{t(`theme.${value}`)}</span>
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/** The app in miniature: its sidebar, a message, an answer, and the box to write in. */
+function LookPreview({ theme }: { theme: "light" | "dark" }) {
+  return (
+    <span className="look-app" data-look={theme}>
+      <span className="look-side">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="look-pane">
+        <i />
+        <i />
+        <b />
+        <i />
+        <u />
+      </span>
+    </span>
   );
 }

@@ -11,6 +11,7 @@ import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
+import { PageHead } from "../ui/page-head";
 import { FirstSteps } from "./first-steps";
 import { StoryCard } from "./story-card";
 
@@ -74,14 +75,14 @@ export function HomePage() {
   return (
     <div className="page">
       <title>{`${t("pages.home.title")} · ${t("brand.name")}`}</title>
-      <div className="page-head">
-        <h1 className="page-title">{t("pages.home.title")}</h1>
+      <PageHead title={t("pages.home.title")} count={stories.length}>
         {stories.length > 0 ? (
-          <Link className="btn primary phone-only" to="/stories/new">
+          <Link className="btn primary" to="/stories/new">
+            <i className="ic-phosphor-plus" aria-hidden="true" />
             {t("home.new")}
           </Link>
         ) : null}
-      </div>
+      </PageHead>
 
       {problem ? <ErrorAlert message={problem} /> : null}
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}

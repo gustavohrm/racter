@@ -74,12 +74,12 @@ A story holds its character, its persona, a title, a scenario, the model it play
 
 ## Screens
 
-- **Around every screen:** the four places, Stories, Characters, Personas, and Settings. On a wide screen they are in a sidebar with New story and the eight stories played last, so changing stories is one press; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
+- **Around every screen:** the four places, Stories, Characters, Personas, and Settings. On a wide screen they are one list in a sidebar, under the name with the search and New story beside it, and over the eight stories played last, so changing stories is one press; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
 - **Stories,** the first screen: stories, most recently played first, each with its title, the character's name and picture, and when it was last played. The latest one is large and quotes the message it stopped at. Opening one resumes it where it stopped. Empty, it shows what comes before a first story, in order, with what is done marked: connecting a key, making a character, starting the story. Each story can be deleted from its menu, after a confirmation that says its messages and everything the character remembered go with it, and that it cannot be undone.
-- **Characters:** every character, as portraits. Each has a page of its own, with who they are, their stories, their personality, and New story, and an editor behind Edit.
+- **Characters:** every character, as portraits. Each has a page of its own, with who they are, their stories, their personality, and New story, and an editor behind Edit. The editor asks for a name and a description first; how stories start is optional, and stays folded until it is opened or has something in it.
 - **A story:** the conversation, with the details panel.
-- **Personas:** every persona, to create, edit, and delete, and to choose the default.
-- **Settings:** the provider key, as [Providers](providers.md#keys) describes, the light or dark theme, a link to the personas, and the notice about where everything is stored.
+- **Personas:** every persona, with how many stories it plays in, to create, edit, and delete, and to choose the default.
+- **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the account's credits at the provider, the light or dark theme as a picture of each, the default persona with a way to the others, and the notice about where everything is stored, which also says whether the browser agreed to keep it.
 
 Each screen and each story has its own path, so reloading or going back lands where the user was, as [Architecture](../architecture.md#routing) records.
 

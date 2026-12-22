@@ -10,8 +10,10 @@ import { parseAppraisal } from "../simulation";
 import { createInitialEmotions } from "../simulation/emotions";
 import type { Character, Message, Persona, Story } from "../stories/schema";
 import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { Avatar } from "../ui/avatar";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
+import { SheetRow } from "../ui/sheet";
 import { Tabs } from "../ui/tabs";
 import { MemoryEntryRow } from "./memory-entry";
 import { ModelSwitcher } from "./model-switcher";
@@ -128,7 +130,7 @@ export function DetailsPanel({
       return <p className="quiet">{t("story.details.none")}</p>;
     }
     return (
-      <ul className="memories">
+      <ul className="memories is-list">
         {items.map((item) => {
           const label = labelOf(item.entry);
           return (
@@ -269,14 +271,31 @@ export function DetailsPanel({
           <>
             <Section title={t("story.details.lastReply")}>
               {appraisal ? (
-                <dl className="terms">
-                  <Term label={t("story.details.appraisal.notices")} value={appraisal.notices} />
-                  <Term label={t("story.details.appraisal.feeling")} value={appraisal.feeling} />
-                  <Term label={t("story.details.appraisal.wants")} value={appraisal.wants} />
-                  <Term label={t("story.details.appraisal.action")} value={appraisal.action} />
-                  <Term label={t("story.details.appraisal.changeCause")} value={appraisal.changeCause} />
-                  <Term label={t("story.details.appraisal.mood")} value={appraisal.mood} />
+                <dl className="sheet terms">
+                  <Term icon="ic-phosphor-eye" label={t("story.details.appraisal.notices")} value={appraisal.notices} />
                   <Term
+                    icon="ic-phosphor-heart"
+                    label={t("story.details.appraisal.feeling")}
+                    value={appraisal.feeling}
+                  />
+                  <Term icon="ic-phosphor-target" label={t("story.details.appraisal.wants")} value={appraisal.wants} />
+                  <Term
+                    icon="ic-phosphor-check-circle"
+                    label={t("story.details.appraisal.action")}
+                    value={appraisal.action}
+                  />
+                  <Term
+                    icon="ic-phosphor-arrows-left-right"
+                    label={t("story.details.appraisal.changeCause")}
+                    value={appraisal.changeCause}
+                  />
+                  <Term
+                    icon="ic-phosphor-mask-happy"
+                    label={t("story.details.appraisal.mood")}
+                    value={appraisal.mood}
+                  />
+                  <Term
+                    icon="ic-phosphor-handshake"
                     label={t("story.details.appraisal.relationshipChange")}
                     value={RELATIONSHIP_LEVELS.map(
                       (level) =>
@@ -291,7 +310,7 @@ export function DetailsPanel({
             {lastReply?.thoughts ? (
               <Section title={t("story.details.recalled")}>
                 {lastReply.thoughts.recalled.length > 0 ? (
-                  <ul className="memories">
+                  <ul className="memories is-list">
                     {lastReply.thoughts.recalled.map((line, index) => (
                       // oxlint-disable-next-line react/no-array-index-key
                       <li key={index} className="memory">
@@ -310,21 +329,28 @@ export function DetailsPanel({
         {tab === "story" ? (
           <>
             <Section title={t("story.details.model")}>
-              <ModelSwitcher
-                story={story}
-                isReplying={isReplying}
-                isOpen={isModelOpen}
-                onOpenChange={onModelOpenChange}
-                onSwitched={onModelSwitched}
-              />
+              <div className="sheet sheet-pad">
+                <ModelSwitcher
+                  story={story}
+                  isReplying={isReplying}
+                  isOpen={isModelOpen}
+                  onOpenChange={onModelOpenChange}
+                  onSwitched={onModelSwitched}
+                />
+              </div>
             </Section>
             <Section title={t("story.details.scenario")}>
-              <p className="details-prose">{story.scenario || t("story.details.noScenario")}</p>
+              <p className="sheet sheet-pad details-prose">{story.scenario || t("story.details.noScenario")}</p>
             </Section>
             {persona ? (
               <Section title={t("story.details.persona")}>
-                <p>{persona.name}</p>
-                {persona.description ? <p className="quiet details-prose">{persona.description}</p> : null}
+                <div className="sheet">
+                  <SheetRow
+                    lead={<Avatar picture={persona.picture} name={persona.name} size="sm" />}
+                    name={persona.name}
+                    note={persona.description}
+                  />
+                </div>
               </Section>
             ) : null}
           </>
@@ -360,10 +386,13 @@ function Section({
   );
 }
 
-function Term({ label, value }: { label: string; value: string }) {
+function Term({ icon, label, value }: { icon: string; label: string; value: string }) {
   return value ? (
     <div>
-      <dt>{label}</dt>
+      <dt>
+        <i className={icon} aria-hidden="true" />
+        {label}
+      </dt>
       <dd>{value}</dd>
     </div>
   ) : null;

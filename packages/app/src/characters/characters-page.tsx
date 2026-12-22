@@ -3,10 +3,13 @@ import { useCallback } from "react";
 import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
+import { CastArt } from "../ui/art";
+import { Empty } from "../ui/empty";
 import { ErrorAlert } from "../ui/error-alert";
 import { excerpt } from "../ui/excerpt";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
+import { PageHead } from "../ui/page-head";
 import { Portrait } from "../ui/portrait";
 
 const SUMMARY_MAX = 110;
@@ -17,21 +20,30 @@ export function CharactersPage() {
   const { storage } = useServices();
   const load = useCallback(() => storage.characters.list(), [storage]);
   const [characters, reload] = useResource(load);
+  const isEmpty = characters.status === "ready" && characters.value.length === 0;
+  const makeOne = (
+    <Link className="btn primary" to="/characters/new">
+      <i className="ic-phosphor-plus" aria-hidden="true" />
+      {t("characters.new")}
+    </Link>
+  );
 
   return (
     <div className="page">
       <title>{`${t("pages.characters.title")} · ${t("brand.name")}`}</title>
-      <div className="page-head">
-        <h1 className="page-title">{t("pages.characters.title")}</h1>
-        <Link className="btn primary" to="/characters/new">
-          {t("characters.new")}
-        </Link>
-      </div>
+      <PageHead
+        title={t("pages.characters.title")}
+        count={characters.status === "ready" ? characters.value.length : undefined}
+      >
+        {isEmpty ? null : makeOne}
+      </PageHead>
 
       {characters.status === "failed" ? <ErrorAlert message={characters.message} onRetry={reload} /> : null}
       {characters.status === "loading" ? <Loading /> : null}
-      {characters.status === "ready" && characters.value.length === 0 ? (
-        <p className="first-lead">{t("characters.empty")}</p>
+      {isEmpty ? (
+        <Empty art={<CastArt />} text={t("characters.empty")}>
+          {makeOne}
+        </Empty>
       ) : null}
       {characters.status === "ready" && characters.value.length > 0 ? (
         <ul className="wall" aria-label={t("characters.list")}>

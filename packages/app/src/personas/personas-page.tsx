@@ -5,12 +5,16 @@ import { i18n, useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import type { Persona } from "../stories/schema";
+import { TalkArt } from "../ui/art";
 import { Avatar } from "../ui/avatar";
 import { confirmDeletion, inform } from "../ui/dialogs";
+import { Empty } from "../ui/empty";
 import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
 import { IconButton } from "../ui/icon-button";
 import { Loading } from "../ui/loading";
+import { PageHead } from "../ui/page-head";
+import { State } from "../ui/sheet";
 import { PersonaForm } from "./persona-form";
 import { describeStories } from "./story-labels";
 
@@ -18,8 +22,11 @@ import { describeStories } from "./story-labels";
 export function PersonasPage() {
   const t = useT();
   const { storage } = useServices();
-  const load = useCallback(() => storage.personas.list(), [storage]);
-  const [personas, reload] = useResource(load);
+  const load = useCallback(async () => {
+    const [all, stories] = await Promise.all([storage.personas.list(), storage.stories.list()]);
+    return { all, plays: (id: string) => stories.filter((story) => story.personaId === id).length };
+  }, [storage]);
+  const [data, reload] = useResource(load);
   const [editing, setEditing] = useState<Persona | "new" | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
@@ -69,7 +76,8 @@ export function PersonasPage() {
     });
   }
 
-  const isEmpty = personas.status === "ready" && personas.value.length === 0;
+  const personas = data.status === "ready" ? data.value.all : [];
+  const isEmpty = data.status === "ready" && personas.length === 0;
   const form = (persona: Persona | undefined) => (
     <PersonaForm
       key={persona?.id ?? "new"}
@@ -85,33 +93,39 @@ export function PersonasPage() {
     />
   );
 
+  const makeOne = (
+    <button
+      type="button"
+      className="btn primary"
+      onClick={() => {
+        open("new");
+      }}
+    >
+      <i className="ic-phosphor-plus" aria-hidden="true" />
+      {t("personas.new")}
+    </button>
+  );
+
   return (
-    <div className="page narrow-page">
+    <div className="page">
       <title>{`${t("pages.personas.title")} · ${t("brand.name")}`}</title>
-      <div className="page-head">
-        <h1 className="page-title">{t("pages.personas.title")}</h1>
-        {personas.status === "ready" && editing !== "new" ? (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              open("new");
-            }}
-          >
-            {t("personas.new")}
-          </button>
-        ) : null}
-      </div>
+      <PageHead title={t("pages.personas.title")} count={personas.length}>
+        {personas.length > 0 && editing !== "new" ? makeOne : null}
+      </PageHead>
 
       {problem ? <ErrorAlert message={problem} /> : null}
-      {personas.status === "failed" ? <ErrorAlert message={personas.message} onRetry={reload} /> : null}
-      {personas.status === "loading" ? <Loading /> : null}
-      {editing === "new" && personas.status === "ready" ? form(undefined) : null}
-      {isEmpty && editing === undefined ? <p className="first-lead">{t("personas.empty")}</p> : null}
-      {personas.status === "ready" && personas.value.length > 0 ? (
+      {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
+      {data.status === "loading" ? <Loading /> : null}
+      {editing === "new" && data.status === "ready" ? form(undefined) : null}
+      {isEmpty && editing === undefined ? (
+        <Empty art={<TalkArt />} text={t("personas.empty")}>
+          {makeOne}
+        </Empty>
+      ) : null}
+      {data.status === "ready" && personas.length > 0 ? (
         <ul className="people" aria-label={t("personas.list")}>
-          {personas.value.map((persona) => (
-            <li key={persona.id}>
+          {personas.map((persona) => (
+            <li key={persona.id} className={editing !== "new" && editing?.id === persona.id ? "is-open" : undefined}>
               {editing !== "new" && editing?.id === persona.id ? (
                 form(persona)
               ) : (
@@ -120,10 +134,11 @@ export function PersonasPage() {
                   <div className="person-text">
                     <h2 className="person-name">
                       <span className="wrap-anywhere">{persona.name}</span>
-                      {persona.isDefault ? <span className="badge">{t("personas.defaultBadge")}</span> : null}
+                      {persona.isDefault ? <State kind="good">{t("personas.defaultBadge")}</State> : null}
                     </h2>
-                    {persona.description ? <p className="person-about">{persona.description}</p> : null}
+                    <p className="person-plays">{t("personas.plays", { count: data.value.plays(persona.id) })}</p>
                   </div>
+                  {persona.description ? <p className="person-about">{persona.description}</p> : null}
                   <div className="person-actions">
                     <IconButton
                       icon="ic-phosphor-pencil-simple"

@@ -6,11 +6,16 @@
 /* Icons come through the Tailwind source, so the build emits only the ones the app names, as
    docs/architecture.md#shared-presentation requires. Phosphor, regular weight, is the brand's. */
 @import "@codenhub/icons/tw";
+/* One logo, OpenRouter's, where the app says what it connects to. Brand icons have to be asked for by family. */
+@plugin "@codenhub/icons/tailwind" {
+  families: simple-icons;
+}
 /* The toaster's layout and colours. It composes with the tokens above, so it comes after them. */
 @import "@codenhub/toaster/styles";
 /* Racter's own: the shared pieces, the frame around the screens, the screens, and the story. */
 @import "./styles/base.css";
 @import "./styles/shell.css";
+@import "./styles/pieces.css";
 @import "./styles/screens.css";
 @import "./styles/story.css";
 
@@ -28,6 +33,8 @@
   --color-shell: light-dark(oklch(95% 0 none), oklch(11% 0 none));
   /* What floats over the page: menus, the palette, the box a message is written in. */
   --color-raised: light-dark(#fff, oklch(19% 0 none));
+  /* A group of rows or fields lying on the page: one step off it, so the edge can stay thin. */
+  --color-sheet: light-dark(#fff, oklch(17.6% 0 none));
   /* An edge that separates without asking to be looked at. A control's own edge keeps the kit's stronger one. */
   --color-hairline: light-dark(oklch(0% 0 none / 0.1), oklch(100% 0 none / 0.1));
   /* A row under the pointer, and the one that is chosen. */

@@ -44,7 +44,7 @@ export function StoryCard({
           <span className="story-title">{label}</span>
           <span className="story-meta">
             {story.title ? <span>{name}</span> : null}
-            <span>{played}</span>
+            <span className="story-played">{played}</span>
           </span>
           {isLatest && lastMessage?.text ? (
             <span className="story-quote">{excerpt(lastMessage.text, QUOTE_MAX)}</span>

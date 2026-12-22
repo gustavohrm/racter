@@ -4,18 +4,21 @@ import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
+import { RELATIONSHIP_LEVELS } from "../stories/schema";
 import type { Character } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { formatSince } from "../ui/format-since";
+import { Glyph, HUES } from "../ui/glyph";
 import { useGo } from "../ui/go";
 import { Link } from "../ui/link";
 import { Menu } from "../ui/menu";
 import { Portrait } from "../ui/portrait";
+import { SheetGroup } from "../ui/sheet";
+import { FACETS } from "./facets";
+import { RelationshipMeter } from "./relationship-meter";
 
-/** What the page shows of the personality, in the order a stranger would want to know it. */
-const SHOWN_TRAITS = ["traits", "wants", "fears", "values", "voice", "limits", "underStress"] as const;
 /** A description longer than this folds, so the stories under it stay in sight. */
 const FOLD_AT = 320;
 
@@ -100,42 +103,61 @@ export function CharacterProfile({ character }: { character: Character }) {
       </header>
       {problem ? <ErrorAlert message={problem} /> : null}
 
-      <section className="block-group" aria-labelledby="character-stories-heading">
-        <h2 id="character-stories-heading" className="section-title">
-          {t("characters.stories.heading")}
-        </h2>
+      <SheetGroup id="character-stories-heading" title={t("characters.stories.heading")}>
         {stories.status === "failed" ? <ErrorAlert message={stories.message} onRetry={reload} /> : null}
         {stories.status === "ready" && stories.value.length === 0 ? (
-          <p className="quiet">{t("characters.stories.empty")}</p>
+          <p className="sheet sheet-pad quiet">{t("characters.stories.empty")}</p>
         ) : null}
         {stories.status === "ready" && stories.value.length > 0 ? (
-          <ul className="rows" aria-label={t("characters.stories.list")}>
+          <ul className="sheet" aria-label={t("characters.stories.list")}>
             {stories.value.map((story) => (
               <li key={story.id}>
-                <Link className="row" to={`/stories/${story.id}`} aria-label={story.title || character.name}>
-                  <span className="row-label">{story.title || character.name}</span>
-                  <span className="row-meta">{formatSince(story.updatedAt, now())}</span>
+                <Link className="sheet-row" to={`/stories/${story.id}`} aria-label={story.title || character.name}>
+                  <Glyph icon="ic-phosphor-duotone-book-open-text" hue={HUES.story} />
+                  <span className="sheet-text">
+                    <span className="sheet-name">{story.title || character.name}</span>
+                    <span className="sheet-note">
+                      {t("home.played", { when: formatSince(story.updatedAt, now()) })}
+                    </span>
+                  </span>
                   <i className="ic-phosphor-caret-right" aria-hidden="true" />
                 </Link>
               </li>
             ))}
           </ul>
         ) : null}
-      </section>
+      </SheetGroup>
 
-      <section className="block-group" aria-labelledby="character-personality-heading">
-        <h2 id="character-personality-heading" className="section-title">
-          {t("characters.personality.heading")}
-        </h2>
-        <dl className="traits">
-          {SHOWN_TRAITS.filter((field) => character.personality[field].trim()).map((field) => (
-            <div key={field}>
-              <dt>{t(`characters.personality.${field}`)}</dt>
-              <dd>{character.personality[field]}</dd>
+      <SheetGroup id="character-personality-heading" title={t("characters.personality.heading")}>
+        <dl className="facets">
+          {FACETS.filter(({ id }) => character.personality[id].trim()).map(({ id, icon, hue }) => (
+            <div key={id} className="facet">
+              <dt>
+                <Glyph icon={icon} hue={hue} size="sm" />
+                {t(`characters.personality.${id}`)}
+              </dt>
+              <dd>{character.personality[id]}</dd>
             </div>
           ))}
+          <div className="facet is-wide">
+            <dt>
+              <Glyph icon="ic-phosphor-duotone-handshake" hue={HUES.key} size="sm" />
+              {t("characters.relationship.heading")}
+            </dt>
+            <dd>
+              <ul className="meters">
+                {RELATIONSHIP_LEVELS.map((level) => (
+                  <RelationshipMeter
+                    key={level}
+                    level={level}
+                    value={character.personality.temperament.relationship[level]}
+                  />
+                ))}
+              </ul>
+            </dd>
+          </div>
         </dl>
-      </section>
+      </SheetGroup>
     </div>
   );
 }

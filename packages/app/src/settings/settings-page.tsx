@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { useT } from "../i18n";
+import { useServices } from "../services";
+import { useResource } from "../services/use-resource";
 import { ThemeSwitch } from "../shell/theme-switch";
+import { Avatar } from "../ui/avatar";
+import { Glyph, HUES } from "../ui/glyph";
 import { Link } from "../ui/link";
+import { SheetGroup } from "../ui/sheet";
 import { readConnectResult } from "./connect-result";
 import { KeySection } from "./key-section";
 import { StorageNotice } from "./storage-notice";
 
-/** Settings: the provider key, the look, a way to the personas, and where everything is stored. */
+/** Settings: the provider key, who plays by default, the look, and where everything is stored. */
 export function SettingsPage({ redirect }: { redirect?: (url: string) => void }) {
   const t = useT();
   const location = useLocation();
@@ -25,7 +30,9 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
   return (
     <div className="page narrow-page settings">
       <title>{`${t("pages.settings.title")} · ${t("brand.name")}`}</title>
-      <h1 className="page-title">{t("pages.settings.title")}</h1>
+      <div className="page-head">
+        <h1 className="page-title">{t("pages.settings.title")}</h1>
+      </div>
 
       {connect?.status === "saved" ? <output className="alert">{t("settings.connectResult.saved")}</output> : null}
       {connect?.status === "incomplete" ? (
@@ -41,26 +48,43 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
 
       <KeySection redirect={redirect} />
 
-      <section className="setting" aria-labelledby="look-heading">
-        <h2 id="look-heading" className="section-title">
-          {t("settings.look.heading")}
-        </h2>
-        <ThemeSwitch />
-      </section>
-
-      <section className="setting" aria-labelledby="personas-heading">
-        <h2 id="personas-heading" className="section-title">
-          {t("settings.personas.heading")}
-        </h2>
-        <p className="quiet">{t("settings.personas.body")}</p>
-        <div>
-          <Link className="btn" to="/personas">
-            {t("settings.personas.link")}
-          </Link>
+      <SheetGroup id="look-heading" title={t("settings.look.heading")}>
+        <div className="sheet sheet-pad">
+          <ThemeSwitch />
         </div>
-      </section>
+      </SheetGroup>
+
+      <SheetGroup id="personas-heading" title={t("settings.personas.heading")}>
+        <div className="sheet">
+          <DefaultPersona />
+        </div>
+      </SheetGroup>
 
       <StorageNotice />
     </div>
+  );
+}
+
+/** Who new stories are played as, leading to the page that changes it. */
+function DefaultPersona() {
+  const t = useT();
+  const { storage } = useServices();
+  const load = useCallback(async () => (await storage.personas.list()).find((one) => one.isDefault), [storage]);
+  const [persona] = useResource(load);
+  const current = persona.status === "ready" ? persona.value : undefined;
+
+  return (
+    <Link className="sheet-row" to="/personas">
+      {current ? (
+        <Avatar picture={current.picture} name={current.name} size="sm" />
+      ) : (
+        <Glyph icon="ic-phosphor-duotone-user-circle" hue={HUES.self} />
+      )}
+      <span className="sheet-text">
+        <span className="sheet-name">{current?.name ?? t("settings.personas.none")}</span>
+        <span className="sheet-note">{current ? t("settings.personas.default") : t("settings.personas.body")}</span>
+      </span>
+      <i className="ic-phosphor-caret-right" aria-hidden="true" />
+    </Link>
   );
 }

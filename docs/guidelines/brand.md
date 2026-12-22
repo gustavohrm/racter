@@ -162,7 +162,7 @@ Keep a quarter of the mark's height clear around it. The regular mark goes down 
 - Do not draw the cursor in any colour but the lamp, except in the single-colour versions.
 - Do not turn the mark point down. Point down it is a heart, and Racter is not a dating app, whatever the users do with it.
 - Do not set the wordmark in another face, or type it live in Gloock.
-- Do not add effects: glows, gradients, smoke, or candles.
+- Do not add effects: glows, gradients, smoke, or candles. The shadow under the pointer in [the age gate's drawing](#drawings) is the one exception.
 
 ### Versions
 
@@ -217,7 +217,23 @@ Inter is the Coden family's interface face and stays readable at chat sizes for 
 
 ## Iconography
 
-Phosphor, through `@codenhub/icons`, at regular weight, in the text colour. Icons are never red.
+Phosphor, through `@codenhub/icons`. Controls and navigation use the regular weight in the text colour.
+
+Where an icon says what a group, a row, or a part of a character is about, it is duotone and stands on a tile of its own hue: `Glyph` draws it, and `HUES` and `characters/facets.ts` hold the hues. A subject keeps its hue on every screen, so fears are violet on the character's page and in the editor. Icons and tiles are never red.
+
+Until 2026-12-22 every icon was in the text colour, which left Settings and the age gate as pages of paragraphs that had to be read to know what they were about. Rejected: tiles on navigation and buttons, where the colour would compete with the choice that is marked.
+
+Another product's logo appears only where Racter connects to it, in that product's own shape and colour, as OpenRouter's does in Settings.
+
+## Surfaces
+
+What belongs together lies on one sheet, a step off the page with a thin edge, and each of its rows reads the same way: a picture, a name, a short value or one sentence, and the control at the end. A screen says a thing with a value, a state, or a picture before it says it with a sentence, and a paragraph with a button under it is the last choice. `ui/sheet.tsx` and `ui/form-section.tsx` draw them.
+
+## Drawings
+
+Empty screens and first steps are drawn with the app's own pieces: the mark, the plates a character without a picture gets, a message, and the cursor. They are plain shapes that repeat what the text beside them says, so assistive technology skips them. `ui/art.tsx` holds them.
+
+The age gate has the only large one: a letterboard with the mark lying on it as its pointer, which is [the idea](#the-idea) drawn once, where Racter introduces itself. The pointer glides into place once and stays there, and it is the one place the mark has a shadow, because there it is an object on a board and not a logo. No candles, no smoke.
 
 ## Graphic element
 

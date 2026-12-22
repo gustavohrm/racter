@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+import { RelationshipMeter } from "../characters/relationship-meter";
 import { describeStep } from "../characters/relationship-scale";
 import { useT } from "../i18n";
 import type { MemoryEntry } from "../memory/schema";
 import { RELATIONSHIP_LEVELS } from "../stories/schema";
 import { IconButton } from "../ui/icon-button";
+import { State } from "../ui/sheet";
 import { fieldsOf, fromDraft, optionsOf, toDraft, type Draft, type Field, type FieldName } from "./memory-fields";
-import { RelationshipMeter } from "./relationship-meter";
 
 const FIELD_LABELS = {
   place: "story.details.fields.place",
@@ -31,6 +32,8 @@ const STATUS_LABELS = {
   kept: "story.details.statuses.kept",
   broken: "story.details.statuses.broken",
 } as const;
+
+const STATUS_KINDS = { open: "plain", kept: "good", broken: "warning" } as const;
 
 export interface MemoryEntryRowProps {
   entry: MemoryEntry;
@@ -215,12 +218,22 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
     case "scene":
       return (
         <div className="scene">
-          <p className="scene-place">{entry.place}</p>
-          {entry.time ? <p className="quiet">{entry.time}</p> : null}
+          <p className="scene-place">
+            <i className="ic-phosphor-map-pin" aria-hidden="true" />
+            {entry.place}
+          </p>
           <p>{entry.situation}</p>
+          {entry.time ? (
+            <p className="scene-fact">
+              <i className="ic-phosphor-clock" aria-hidden="true" />
+              {entry.time}
+            </p>
+          ) : null}
           {entry.present.length > 0 ? (
-            <p className="quiet">
-              {t("story.details.present")}: {entry.present.join(", ")}
+            <p className="scene-fact">
+              <i className="ic-phosphor-users" aria-hidden="true" />
+              <span className="visually-hidden">{t("story.details.present")}: </span>
+              {entry.present.join(", ")}
             </p>
           ) : null}
         </div>
@@ -238,10 +251,11 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
       );
     case "intention":
       return (
-        <div>
+        <div className="intention">
           <p>{entry.text}</p>
-          <p className="quiet">
-            {t(HOLDER_LABELS[entry.holder])} · {t(STATUS_LABELS[entry.status])}
+          <p className="intention-meta">
+            <State kind={STATUS_KINDS[entry.status]}>{t(STATUS_LABELS[entry.status])}</State>
+            {t(HOLDER_LABELS[entry.holder])}
           </p>
         </div>
       );

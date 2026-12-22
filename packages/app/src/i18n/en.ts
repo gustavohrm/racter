@@ -307,9 +307,13 @@ export const en = {
     actions: "More for {name}",
     more: "More",
     less: "Less",
+    who: {
+      heading: "Who they are",
+      hint: "The one part that has to be written. The rest grows out of it.",
+    },
     start: {
       heading: "How stories start",
-      hint: "All optional, and each story can change it.",
+      hint: "Optional: the scene, the first line, how they talk. Each story can change it.",
     },
     nameLabel: "Name",
     descriptionLabel: "Description",
@@ -331,8 +335,7 @@ export const en = {
     draft: {
       button: "Draft personality",
       working: "Drafting the personality from the description.",
-      intro:
-        "Racter asks the model for a personality from the name and description, and shows it to you here to correct before anything is saved.",
+      intro: "The model drafts these from the description, and you correct what it got wrong.",
       noKey:
         "Drafting needs a provider key, and none is saved. Connect OpenRouter in Settings, then come back: what you typed stays on this page.",
       settings: "Open Settings in a new tab",
@@ -344,6 +347,7 @@ export const en = {
     },
     personality: {
       heading: "Personality",
+      hint: "What the character is made of. Replies follow it from the next one on.",
       traits: "Traits",
       values: "Values",
       fears: "Fears",
@@ -386,6 +390,7 @@ export const en = {
     },
   },
   personas: {
+    plays: "{count, plural, =0 {No stories yet} one {1 story} other {# stories}}",
     empty: "No personas yet. Somebody has to be the other half of the conversation, and it is you.",
     list: "Your personas",
     new: "New persona",
@@ -408,13 +413,15 @@ export const en = {
   },
   settings: {
     key: {
-      heading: "Provider key",
-      intro:
-        "Racter talks to OpenRouter with your own key, and OpenRouter bills your account. Racter never sees the key: it goes from this browser straight to OpenRouter.",
-      none: "No key is saved, so characters cannot reply yet.",
-      saved: "Saved key: {masked}",
-      savedHint:
-        "Only the start and the last four characters are shown, and the full key is never shown again. It is kept unencrypted in this browser, and Remove deletes it.",
+      heading: "Connection",
+      intro: "Characters reply through your own OpenRouter account, and OpenRouter bills it for each reply.",
+      none: "No key is saved yet",
+      connected: "Connected",
+      kept: "The key stays in this browser, unencrypted, and goes only to OpenRouter. It is never shown in full again.",
+      credits: {
+        name: "Credits and usage",
+        note: "OpenRouter bills your account for each reply.",
+      },
       connect: "Connect OpenRouter",
       connectHint: "You sign in on openrouter.ai and come back here. OpenRouter creates the key for Racter.",
       connecting: "Taking you to openrouter.ai.",
@@ -431,6 +438,7 @@ export const en = {
         "The key is deleted from this browser. Stories stay, and characters cannot reply until you add a key again.",
       removeConfirm: "Remove key",
       or: "or paste a key yourself",
+      orSignIn: "Or let OpenRouter make a new one:",
       done: {
         saved: "The key is saved in this browser.",
         noCredit:
@@ -451,16 +459,27 @@ export const en = {
     },
     look: { heading: "Appearance" },
     personas: {
-      heading: "Personas",
-      body: "A persona is who you play. Create them, and pick a default for new stories, on their own page.",
-      link: "Manage personas",
+      heading: "Playing as",
+      none: "Nobody yet",
+      body: "A persona is who you are in a story.",
+      default: "Your persona in new stories",
     },
     storage: {
-      heading: "Where everything lives",
-      body: "Your characters, stories, personas, and key are kept in this browser, and nowhere else.",
-      noServer: "Racter has no server, so there is no copy to restore.",
-      loss: "Clearing this site's data, or the browser's, deletes all of it for good. The browser may also clear it when space runs low, and Racter asks it not to, which is a request, not a promise.",
-      joke: "Your stories have exactly one home. Treat it kindly.",
+      heading: "Your data",
+      home: {
+        name: "It all lives in this browser",
+        note: "Characters, stories, personas, and the key are kept in this browser, and nowhere else. Racter has no server, so there is no copy to restore.",
+      },
+      loss: {
+        name: "Clearing deletes it",
+        note: "Clearing this site's data, or the browser's, deletes all of it for good.",
+      },
+      space: {
+        name: "When space runs low",
+        kept: "Kept",
+        asked: "Not promised",
+        note: "The browser may clear it by itself. Racter asks it not to, which is a request, not a promise.",
+      },
     },
   },
   connect: {
@@ -473,21 +492,31 @@ export const en = {
   consent: {
     title: "Before you start",
     age: {
-      heading: "Age",
-      body: "Racter is for adults only: people who are 18 or older, or of legal age where they live if that is higher. This is a confirmation, not a verification. Racter collects no birth date, document, or identity.",
+      heading: "Adults only",
+      body: "Racter is for people who are 18 or older, or of legal age where they live if that is higher. This is a confirmation, not a verification. Racter collects no birth date, document, or identity.",
     },
     disclaimer: {
       heading: "What Racter is",
-      replies:
-        "Replies are generated by a language model from the provider you choose. They are fiction. They can be wrong, offensive, or disturbing, and they are not the views of Racter or its author.",
-      noFilter:
-        "Racter does not filter what you ask for or what the model replies. Whatever your provider allows is what you get.",
-      responsibility:
-        "You are responsible for what you generate, and for following your provider's terms and the law where you live.",
-      privacy:
-        "Requests go straight from your browser to your provider, with your key, and the provider bills you. Racter never sees your key, your story, or your bill.",
-      simulation:
-        "Characters are simulations. However convincing they are, nobody is on the other side: a model does not feel or care, whatever its character says.",
+      replies: {
+        name: "Fiction, written by a model",
+        body: "Replies are generated by a language model from the provider you choose. They can be wrong, offensive, or disturbing, and they are not the views of Racter or its author.",
+      },
+      noFilter: {
+        name: "Nothing is filtered",
+        body: "Racter does not filter what you ask for or what the model replies. Whatever your provider allows is what you get.",
+      },
+      responsibility: {
+        name: "Your responsibility",
+        body: "You are responsible for what you generate, and for following your provider's terms and the law where you live.",
+      },
+      privacy: {
+        name: "Your key, your bill",
+        body: "Requests go straight from your browser to your provider, with your key, and the provider bills you. Racter never sees your key, your story, or your bill.",
+      },
+      simulation: {
+        name: "Nobody is there",
+        body: "Characters are simulations. However convincing they are, nobody is on the other side: a model does not feel or care, whatever its character says.",
+      },
     },
     accept: "I am of legal age, and I accept",
     decline: "Decline",

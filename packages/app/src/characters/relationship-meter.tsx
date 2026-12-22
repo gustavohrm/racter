@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 
-import { describeStep } from "../characters/relationship-scale";
 import { useT } from "../i18n";
 import { HIGHEST_STEP } from "../simulation";
 import type { RelationshipLevel } from "../stories/schema";
+import { describeStep } from "./relationship-scale";
 
 /** One level of the relationship as a mark on a line from its lowest step to its highest, with the step's name. */
 export function RelationshipMeter({ level, value }: { level: RelationshipLevel; value: number }) {
