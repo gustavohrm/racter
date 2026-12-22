@@ -3,6 +3,11 @@
 @import "@codenhub/styles/tw";
 /* The interface face, bundled with the app, so no page asks a font service for anything. */
 @import "@fontsource-variable/inter";
+/* Icons come through the Tailwind source, so the build emits only the ones the app names, as
+   docs/architecture.md#shared-presentation requires. Phosphor, regular weight, is the brand's. */
+@import "@codenhub/icons/tw";
+/* The toaster's layout and colours. It composes with the tokens above, so it comes after them. */
+@import "@codenhub/toaster/styles";
 
 /* Tailwind generates the classes it finds in the files it scans. The app's live in this package, which a host
    reaches through node_modules, where Tailwind does not look on its own. */

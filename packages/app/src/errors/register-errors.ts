@@ -1,0 +1,60 @@
+import { getErrorRegistry } from "@codenhub/error";
+import type { ErrorFeedback } from "@codenhub/error";
+import { storeErrors } from "@codenhub/store";
+
+import { PROVIDER_ERROR_KINDS } from "../ai/types";
+import type { ProviderErrorKind } from "../ai/types";
+import { t } from "../i18n";
+
+/*
+ * Whether repeating the failed call is safe, which is what `isRetryable` means: it says nothing about whether
+ * a retry will work. A reply that failed is only text and a bill, even one that may have run, so asking again
+ * is safe for every provider failure but `aborted`, the user's own stop, which nobody retries. Every write to
+ * the browser's storage replaces a whole record, so repeating one is safe; a full storage fails the same way
+ * again, and an invalid value stays invalid.
+ */
+const PROVIDER_FAILURES: Record<ProviderErrorKind, { message: () => string; isRetryable: boolean }> = {
+  auth: { message: () => t("errors.provider.auth"), isRetryable: true },
+  quota: { message: () => t("errors.provider.quota"), isRetryable: true },
+  "rate-limit": { message: () => t("errors.provider.rateLimit"), isRetryable: true },
+  network: { message: () => t("errors.provider.network"), isRetryable: true },
+  unavailable: { message: () => t("errors.provider.unavailable"), isRetryable: true },
+  "invalid-request": { message: () => t("errors.provider.invalidRequest"), isRetryable: true },
+  "invalid-output": { message: () => t("errors.provider.invalidOutput"), isRetryable: true },
+  aborted: { message: () => t("errors.provider.aborted"), isRetryable: false },
+  unknown: { message: () => t("errors.provider.providerUnknown"), isRetryable: true },
+};
+
+/** The store's codes, by what the browser did. A code the store adds later keeps the package's own message. */
+const STORE_FAILURES: Record<string, { message: () => string; isRetryable: boolean }> = {
+  "store.read_failed": { message: () => t("errors.store.readFailed"), isRetryable: true },
+  "store.write_failed": { message: () => t("errors.store.writeFailed"), isRetryable: true },
+  "store.quota_exceeded": { message: () => t("errors.store.quotaExceeded"), isRetryable: false },
+  "store.invalid_value": { message: () => t("errors.store.invalidValue"), isRetryable: false },
+};
+
+/**
+ * Registers every failure code the interface can show, once, at startup, in `@codenhub/error`'s global
+ * registry: the provider's, the store's, and the embedder's. An error whose code is not registered here
+ * reaches the screen as a generic message, never as its own text.
+ *
+ * @remarks The messages are read from the dictionary now, so `i18n.init()` must have finished. Calling it
+ * again replaces each entry with the same one.
+ */
+export function registerErrors(): void {
+  const { codes } = getErrorRegistry();
+
+  for (const kind of PROVIDER_ERROR_KINDS) {
+    const { message, isRetryable } = PROVIDER_FAILURES[kind];
+    codes.add(`provider.${kind}`, { message: message(), source: "provider", isRetryable });
+  }
+
+  for (const [code, feedback] of Object.entries(storeErrors)) {
+    codes.add(code, feedback as ErrorFeedback);
+  }
+  for (const [code, { message, isRetryable }] of Object.entries(STORE_FAILURES)) {
+    codes.add(code, { message: message(), source: "store", isRetryable });
+  }
+
+  codes.add("embedder.failed", { message: t("errors.embedder.failed"), source: "embedder", isRetryable: true });
+}
