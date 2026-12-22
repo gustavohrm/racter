@@ -501,6 +501,37 @@ it("replaces the partial report in place with the same results as a calibrated r
   expect(options.provider.log.map((x) => x.request?.modelId)).toEqual([undefined, ...Array(3).fill(config.judge)]);
 }, 20000);
 
+it("rebuilds pending pairs with edited checks before judging", async () => {
+  const options = await setup(false);
+  const result = await run(options);
+  const slug = basename(result!.report, ".md");
+  await save(join(options.root, "transcripts", "harbour", "probes.json"), [
+    files["probes.json"][0],
+    { ...files["probes.json"][1], checks: "Use the newly approved voice check." },
+  ]);
+  await pass(options.root);
+  await resume({ ...options, slug, provider: judgeOnly(3) });
+  const savedPairs = (await readJson(join(options.root, ".out", slug, "pairs.json"))) as {
+    pairs: Array<{ pair: { checks?: string } }>;
+  };
+  expect(savedPairs.pairs.map((entry) => entry.pair.checks)).toEqual(
+    Array(3).fill("Use the newly approved voice check."),
+  );
+}, 20000);
+
+it("refuses a check edit after an affected pair has been judged", async () => {
+  const options = await paused();
+  await pass(options.root);
+  await resume({ ...options, budget: 0.00000001 });
+  const requests = options.provider.log.filter((entry) => entry.request).length;
+  await save(join(options.root, "transcripts", "harbour", "probes.json"), [
+    files["probes.json"][0],
+    { ...files["probes.json"][1], checks: "Changed after judging started." },
+  ]);
+  await expect(resume(options)).rejects.toThrow(/Changed transcript: harbour/);
+  expect(options.provider.log.filter((entry) => entry.request)).toHaveLength(requests);
+}, 20000);
+
 it("requires calibration on resume before listing models", async () => {
   const options = await paused();
   await expect(resume(options)).rejects.toThrow(/calibrat/);

@@ -35,7 +35,12 @@ export const files = {
   "manifest.json": { approved: true, items: plan.items.slice(0, 1) },
   "probes.json": [
     { kind: "recall", point: 2, message: "Name?", expected: ["Kestrel", "Falcon"] },
-    { kind: "voice", point: 4, message: "What now?" },
+    {
+      kind: "voice",
+      point: 4,
+      message: "What now?",
+      checks: "The reply should preserve the character's guarded voice.",
+    },
   ],
 };
 export const pair = {
@@ -43,6 +48,7 @@ export const pair = {
   earlierEvents: ["The ferry is called Kestrel."],
   history: messages,
   message: "What now?",
+  checks: "The reply should preserve the character's guarded voice.",
   A: "Row!",
   B: "We wait.",
 };

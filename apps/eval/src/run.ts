@@ -10,7 +10,7 @@ import { recentMessageBudget } from "@racter/app/simulation/window";
 import { estimateJudgments, estimatePlay, estimateSavedPair, meter, price } from "./cost.ts";
 import { RunName, type RunConfig, type Transcript, type Version } from "./data.ts";
 import { checked, EvalError, hash, save } from "./files.ts";
-import { contextFor, judge, orderPair, calibrated, requireCalibration, type RunPair } from "./judge.ts";
+import { contextFor, judge, orderPair, calibrated, requireCalibration, type Pair, type RunPair } from "./judge.ts";
 import { buildMemory, cacheFile, memoryInputs, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
 import { renderReport, type Reply, type Comparison, type PhaseCost } from "./report.ts";
 import { withRetries, type Wait } from "./retry.ts";
@@ -81,7 +81,7 @@ async function prepare(options: RunOptions, source: string) {
       for (const version of config.versions) {
         const settings: StoryEngineOptions = { ...PIPELINE_VERSIONS[version], values: config.values?.[version] };
         const file = cacheFile(root, {
-          transcript: transcript.hash,
+          memoryHash: transcript.memoryHash,
           ...memoryInputs(settings),
           model: model.id,
           embedder: embedder.model,
@@ -149,8 +149,12 @@ function evidence(seed: number) {
       return;
     }
     const swapped = orderPair(seed, pairs.length);
-    const pair = {
-      ...contextFor(transcript, transcript.probes[index]!),
+    const context = contextFor(transcript, transcript.probes[index]!);
+    if (!context.checks) {
+      throw new EvalError("Invalid judged probe checks.");
+    }
+    const pair: Pair = {
+      ...context,
       A: swapped ? other.text : full.text,
       B: swapped ? full.text : other.text,
     };
@@ -248,7 +252,7 @@ async function judgeRemaining(
     // Persist each verdict before paying for the next one.
     /* oxlint-disable no-await-in-loop */
     const answer = await withUsage(context.model.id, data.targets[index]!.opponent, () =>
-      judge(context, data.pairs[index]!.pair),
+      judge(context, data.pairs[index]!.pair as Pair),
     );
     data.judgments.push({ index, spent: context.spent(), swapped: orderPair(data.seed, index), answer });
     await saveUsage(context.raw, data, context.spend);
@@ -491,8 +495,12 @@ function restoreEvidence(saved: Awaited<ReturnType<typeof readRun>>) {
       data.compare(transcript, first, reply);
     }
   }
-  if (hash(data.pairs) !== hash(pairs)) {
-    throw new EvalError("Invalid saved pairs. The replies or their order changed.");
+  if (judgments.length > 0) {
+    const changed = data.pairs.findIndex((entry, index) => hash(entry) !== hash(pairs[index]));
+    if (changed !== -1 || data.pairs.length !== pairs.length) {
+      const story = data.pairs[changed]?.story ?? pairs[changed]?.story ?? "unknown";
+      throw new EvalError("Changed transcript: " + story + ".");
+    }
   }
   return { ...data, judgments, replies, completed: [...completed] };
 }
@@ -509,13 +517,14 @@ export async function resume(options: Services & { slug: string; budget?: number
     throw new EvalError("The app source hash changed.");
   }
   const data = restoreEvidence(saved);
+  await save(join(raw, "pairs.json"), { seed: state.seed, pairs: data.pairs });
   data.usage = await previousUsage(raw);
   await requireCalibration(root, config.judge);
   const budget = options.budget ?? config.budget;
   const { provider, wallet } = paid(options, budget);
   const model = findModel(await provider.listModels(), config.judge);
   const pairs = pendingPairs(data);
-  const estimate = pairs.reduce((sum, entry) => sum + estimateSavedPair(model, entry.pair), 0);
+  const estimate = pairs.reduce((sum, entry) => sum + estimateSavedPair(model, entry.pair as Pair), 0);
   print(`Estimated cost USD ${estimate.toFixed(6)} for ${pairs.length} remaining judgments. Budget USD ${budget}.`);
   if (!(await options.confirm())) {
     return undefined;

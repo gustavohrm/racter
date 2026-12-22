@@ -24,6 +24,7 @@ export const Kind = oneOf(["recall", "relevance", "intentions", "mood-inertia", 
 export const RunName = string({ max: 100 }, pattern(/^\d{4}-\d\d-\d\d-[a-z0-9-]+-[a-f0-9]{8}$/));
 export const Model = string({ max: 200 }, pattern(/^[\w.-]+\/[\w.:~-]+$/));
 const Text = string({ trim: true, min: 1, max: 100000 });
+const Checks = string({ trim: true, min: 1, max: 2000 });
 export const Message = object({ author: oneOf(MESSAGE_AUTHORS), text: Text });
 const Point = number({ int: true, min: 1, max: 600 });
 export const Item = object({
@@ -38,6 +39,7 @@ const Probe = object({
   message: Text,
   kind: Kind,
   expected: optional(union([Text, array(Text, { min: 1, max: 100 })])),
+  checks: optional(Checks),
 });
 export type Probe = Infer<typeof Probe>;
 const Plan = object({
@@ -142,11 +144,13 @@ export async function loadTranscript(root: string, name: string) {
   for (const probe of probes) {
     if (
       probe.point > messages.length ||
-      (probe.kind !== "scene" && (probe.kind === "recall") !== (probe.expected !== undefined))
+      (probe.kind !== "scene" && (probe.kind === "recall") !== (probe.expected !== undefined)) ||
+      (probe.expected === undefined) !== (probe.checks !== undefined)
     ) {
       throw new EvalError("Invalid probes.json point or exact answer for this kind.");
     }
   }
+  const replyQuestions = (questions as Record<string, unknown>[]).map(({ checks: _checks, ...probe }) => probe);
   return {
     name,
     character,
@@ -154,6 +158,7 @@ export async function loadTranscript(root: string, name: string) {
     messages,
     manifest,
     probes,
-    hash: hash([cast, player, history, plants, questions]),
+    hash: hash([cast, player, history, plants, replyQuestions]),
+    memoryHash: hash([cast, player, history]),
   };
 }

@@ -25,7 +25,12 @@ it("shows the judge old events through the point and only recent dialogue", asyn
     { point: 450, kind: "promise", text: "I owe you." },
     { point: 451, kind: "fact", text: "Future revelation" },
   ];
-  const context = contextFor(transcript, { point: 450, kind: "relevance", message: "A loan?" });
+  const context = contextFor(transcript, {
+    point: 450,
+    kind: "relevance",
+    message: "A loan?",
+    checks: "The reply should set hard terms after the robbery.",
+  });
   expect(context.earlierEvents).toEqual(["The crew was robbed.", "I owe you."]);
   expect(context.history.map((m) => m.text)).toEqual(Array.from({ length: 12 }, (_, i) => "line " + (439 + i)));
   const input = { ...context, A: "No.", B: "Sure." };
@@ -38,6 +43,8 @@ it("shows the judge old events through the point and only recent dialogue", asyn
   });
   await judge({ provider, model: models[3]! }, input);
   expect(prompt).toContain("Earlier events in the story");
+  expect(prompt).toContain("What this probe checks");
+  expect(prompt).toContain("The reply should set hard terms after the robbery.");
   expect(prompt).toContain("The crew was robbed.");
   expect(prompt).not.toMatch(/Future revelation|line 451/);
 });

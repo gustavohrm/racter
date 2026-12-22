@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 
 import plan from "../plans/harbour.json";
 import { loadCorpus, loadTranscript, parseConfig, parsePlan } from "./data.ts";
+import { hash } from "./files.ts";
 import { config, temporary, files } from "./fixtures.ts";
 
 it("keeps the README comparison on identical starting values for all versions", async () => {
@@ -40,6 +41,33 @@ it("reads the cast, history, plant locations and exact answers", async () => {
   expect(transcript.manifest).toEqual(files["manifest.json"]);
   expect(transcript.probes).toEqual(files["probes.json"]);
   expect(transcript.hash).toMatch(/^[a-f0-9]{64}$/);
+});
+it("requires checks on judged probes and rejects them on exact probes", async () => {
+  const root = await temporary({
+    "probes.json": [{ point: 4, kind: "voice", message: "What now?", checks: "  Keep the guarded voice.  " }],
+  });
+  await expect(loadTranscript(root, "harbour")).resolves.toMatchObject({
+    probes: [{ checks: "Keep the guarded voice." }],
+  });
+  await expect(
+    loadTranscript(await temporary({ "probes.json": [{ point: 4, kind: "voice", message: "What now?" }] }), "harbour"),
+  ).rejects.toThrow(/probes/);
+  await expect(
+    loadTranscript(
+      await temporary({
+        "probes.json": [{ point: 2, kind: "recall", message: "Name?", expected: "Kestrel", checks: "Recall it." }],
+      }),
+      "harbour",
+    ),
+  ).rejects.toThrow(/probes/);
+});
+it("keeps the reply hash equal to the old transcript hash when probes have no checks", async () => {
+  const probes = [{ point: 2, kind: "recall", message: "Name?", expected: "Kestrel" }];
+  const root = await temporary({ "probes.json": probes });
+  const transcript = await loadTranscript(root, "harbour");
+  expect(transcript.hash).toBe(
+    hash([files["character.json"], files["persona.json"], files["messages.json"], files["manifest.json"], probes]),
+  );
 });
 it.each([
   ["character.json", {}],

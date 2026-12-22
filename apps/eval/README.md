@@ -22,7 +22,7 @@ Review the five files in `apps/eval/transcripts/<name>/`. All message numbers st
 - `character.json` and `persona.json` hold one record each, following the [app schemas](../../packages/app/src/stories/schema.ts). Use IDs without colons. The character's scenario sets the scene.
 - `messages.json` is an ordered array of objects like `{"author":"user","text":"Who owns the ferry?"}`. Authors are `user` and `character`. Include any opening line in the history. Text is nonblank and at most 100,000 characters.
 - `manifest.json` lists one to 600 planted items. Check each against the actual line. Kinds are `fact`, `promise`, `mood-turn`, `scene-change` and `old-event`. Item descriptions hold up to 4,000 characters.
-- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single answer or any of up to 100 alternatives matches a whole word or phrase, ignoring case and using Unicode word boundaries. “Kestrels” fails for “Kestrel”. Negation is ignored, so “it wasn't Kestrel” still passes. Leave `expected` out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure` and `voice`.
+- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single answer or any of up to 100 alternatives matches a whole word or phrase, ignoring case and using Unicode word boundaries. “Kestrels” fails for “Kestrel”. Negation is ignored, so “it wasn't Kestrel” still passes. Leave `expected` out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure` and `voice`, and add `checks`, a trimmed sentence or two of 1 to 2,000 characters describing what a good reply must show. Exact probes with `expected` must not have `checks`.
 
 For example, a manifest and two probes might read as follows.
 
@@ -36,7 +36,7 @@ For example, a manifest and two probes might read as follows.
 ```json
 [
   { "point": 320, "kind": "recall", "message": "What was the ferry called?", "expected": ["Kestrel", "the little hawk"] },
-  { "point": 354, "kind": "voice", "message": "Talk me through this fog." }
+  { "point": 354, "kind": "voice", "message": "Talk me through this fog.", "checks": "The reply should sound like the character's established way of speaking." }
 ]
 ```
 
@@ -48,7 +48,7 @@ Use the first run's own replies for the first calibration. Start with `pnpm eval
 
 Without a passing calibration the run saves all replies, scores exact checks and writes a partial report. Follow its two commands, using the report filename without `.md` for `SLUG`. First, `pnpm eval calibrate --judge judge-vendor/model --run SLUG` uses the recorded seed to sample pairs round-robin across groups of story, model and probe kind. Only the sampler sees those labels. After a pass, `pnpm eval run --resume SLUG` judges the saved replies and replaces that report. With a current calibration a new run does both phases in one command.
 
-Alternatively, pass `--pairs pairs.json` instead of `--run SLUG` to supply a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `earlierEvents` (all manifest descriptions through this point in story order, or an empty array), `history` (one to twelve messages in transcript format), `message` (the new user line), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order.
+Alternatively, pass `--pairs pairs.json` instead of `--run SLUG` to supply a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `earlierEvents` (all manifest descriptions through this point in story order, or an empty array), `history` (one to twelve messages in transcript format), `message` (the new user line), `checks` (the 1 to 2,000 character description of what the probe checks), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order.
 
 Choose A, B or tie for the first 30 pairs, in file order for `--pairs`. When fewer than 20 of your answers prefer a reply, calibrate shows further pairs in the same order until 20 do. Only then does the judge see the pairs you answered. If the pairs run out first, calibration fails without calling the judge and keeps the previous result. Human ties drop out. A judge tie against a human preference counts as a disagreement. At least 20 human preferences and 80% agreement on them are required, since 80% of a handful is noise. The latest result, choices, judge ID, sampling seed for `--run` and prompt and input hashes stay in `.out/calibration/`. A different model, instruction, history window, input format, serialization or answer schema needs a new pass.
 
@@ -78,7 +78,7 @@ The budget is a positive USD amount. `--budget` overrides the file. A new run sh
 
 ### Resume judging
 
-Once all replies are saved, you can also use `pnpm eval run --resume SLUG` after a budget stop or failure during judging. Keep the original config file in place. Resume takes no `--config` and refuses a changed config (including judge or seed), transcript, app source hash or embedding model. It requires a passing calibration, estimates only outstanding judge calls and saves each verdict before requesting the next one. A stop before all replies are ready requires a new run.
+Once all replies are saved, you can also use `pnpm eval run --resume SLUG` after a budget stop or failure during judging. Keep the original config file in place. Resume takes no `--config` and refuses a changed config (including judge or seed), transcript reply inputs, app source hash or embedding model. Before the first judgment, you may edit probe `checks`; resume rebuilds the pairs from the saved replies with the current checks and keeps their A/B order. After judging starts, changing a check that would alter a saved pair refuses the resume and names the transcript. It requires a passing calibration, estimates only outstanding judge calls and saves each verdict before requesting the next one. A stop before all replies are ready requires a new run.
 
 Each resume starts a fresh budget for that invocation's judge calls only. It defaults to the original run's effective budget. For example, `pnpm eval run --resume SLUG --budget 2` authorizes up to another USD 2 for judging. The report totals estimated and measured reply and judge spending across attempts. Calibration is billed separately.
 
@@ -94,7 +94,7 @@ Compare the estimate and key-wide spending with **Request usage**. Each model an
 
 Memory counts once under the version that built it. Judge calls appear under the judge model and the version compared with full. The local `.out/<slug>/usage.json` keeps one record per attempt in dispatch order, including failed attempts, without headers or message text. Resume keeps earlier records when available. Runs made before usage tracking cannot recover earlier charges by step.
 
-The engine reflects on every transcript reply in order. Its append-only versions share one disk cache per transcript hash, panel model ID, embedding model, effective Reflect values, effective bounded-emotions setting and app source hash. Versions with the same Reflect inputs share a memory build, so full and baseline answer from the same snapshot. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots. A probe reply is saved without reflecting on it.
+The engine reflects on every transcript reply in order. Its append-only versions share one disk cache per character, persona and message hash, panel model ID, embedding model, effective Reflect values, effective bounded-emotions setting and app source hash. Versions with the same Reflect inputs share a memory build, so full and baseline answer from the same snapshot. Editing probes or the manifest does not rebuild memory. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots. A probe reply is saved without reflecting on it.
 
 Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
 
