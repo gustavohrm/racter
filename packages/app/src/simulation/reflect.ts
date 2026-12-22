@@ -1,4 +1,4 @@
-import type { ModelInfo, TextProvider } from "../ai/types";
+import { ProviderError, type ModelInfo, type TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import type { Embedding, MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { SINGLE_ENTRY_IDS } from "../memory/schema";
@@ -62,6 +62,8 @@ export interface ReflectionInput {
   values: SimulationValues;
   /** False for the ablation without bounded emotions. */
   isBounded: boolean;
+  /** False while a failed summary rewrite waits to be asked for again; the summary is then left as it is. */
+  shouldSummarise: boolean;
   signal: AbortSignal | undefined;
 }
 
@@ -69,6 +71,8 @@ export interface ReflectionResult {
   versions: MemoryVersion[];
   /** True when the embedder failed, and the versions were kept without vectors, for words-only search. */
   hasEmbedderFailed: boolean;
+  /** Whether the summary was rewritten, or failed and was left as it was; absent when it was not due or paused. */
+  summary?: "written" | "failed";
 }
 
 /** Of the entries Reflect may revise, this share at most are chosen for their relevance to the exchange. */
@@ -307,7 +311,7 @@ function writeBeliefs(
 /**
  * Works out what one reply changed in memory: the scene, episodes, facts, intentions, and the emotional state
  * every time; beliefs every `beliefRevisionInterval` replies; and the summary when messages are about to leave
- * the recent ones.
+ * the recent ones. A failed summary is reported, not thrown, and the earlier summary stays.
  *
  * @remarks
  * Every version records the reply as the message it was written after, and the emotional state comes last.
@@ -365,6 +369,9 @@ export async function workOutReflection(
   };
 
   const summarise = async () => {
+    if (!input.shouldSummarise) {
+      return undefined;
+    }
     const retiring = planSummaryRetirement({
       messages,
       summaryThroughMessageId: summaryThrough,
@@ -386,8 +393,21 @@ export async function workOutReflection(
     return { text: clip(answer.summary.trim(), STORED_SUMMARY), throughMessageId: retiring.at(-1)!.id };
   };
 
-  // The summary does not depend on the reflection, so the two requests run together.
-  const [answer, newSummary] = await Promise.all([reflect(), summarise()]);
+  // The summary does not depend on the reflection, so the two requests run together. A failed summary leaves the
+  // earlier one in place and fails nothing else, so a model that cannot write one still keeps memory moving.
+  const [answer, summarised] = await Promise.all([
+    reflect(),
+    summarise().then(
+      (value) => ({ value }),
+      (error: unknown) => {
+        if (signal?.aborted || !(error instanceof ProviderError) || error.kind === "aborted") {
+          throw error;
+        }
+        return { value: undefined, hasFailed: true };
+      },
+    ),
+  ]);
+  const newSummary = summarised.value;
 
   const scene = fitScene(answer.scene);
   if (!isSameScene(scene, memory.scene?.entry)) {
@@ -457,5 +477,6 @@ export async function workOutReflection(
 
   writer.write(SINGLE_ENTRY_IDS.emotions, { kind: "emotions", ...nextEmotions });
   const hasEmbedderFailed = await embedVersions(deps.embedder, writer.versions, signal);
-  return { versions: writer.versions, hasEmbedderFailed };
+  const outcome = "hasFailed" in summarised ? "failed" : newSummary ? "written" : undefined;
+  return { versions: writer.versions, hasEmbedderFailed, ...(outcome ? { summary: outcome } : {}) };
 }

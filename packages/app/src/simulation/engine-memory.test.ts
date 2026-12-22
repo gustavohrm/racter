@@ -2,6 +2,7 @@ import { StoreError } from "@codenhub/store";
 import { describe, expect, it } from "vitest";
 
 import type { MemoryVersion } from "../memory/schema";
+import type { Message } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import {
   STORY_ID,
@@ -469,5 +470,33 @@ describe("the summary", () => {
     await play(playground, "And then?");
 
     expect(lastContent(requestsNamed(playground, "summary")[0]!)).toContain("## Scene");
+  });
+});
+
+describe("a fact's history", () => {
+  it("travels with the recalled fact, saying how long ago each earlier value stopped being true", async () => {
+    const playground = await createPlayground();
+    const [first, , third] = await playground.seed(["Hi.", "Hello.", "The watch?", "Broken now."]);
+    await play(playground, "Caught up.");
+    const fact = (message: Message, text: string): MemoryVersion => ({
+      id: playground.ids(),
+      storyId: STORY_ID,
+      entryId: "watch",
+      afterMessageId: message.id,
+      source: "reflect",
+      createdAt: 1,
+      entry: { kind: "fact", text },
+    });
+    await playground.seedMemory([
+      fact(first!, "The watch stopped at twenty past four."),
+      fact(third!, "The watch is broken."),
+    ]);
+    playground.provider.answer("recall", { queries: ["watch"] });
+
+    await play(playground, "When did it stop?");
+
+    expect(lastContent(requestsNamed(playground, "appraisal").at(-1)!)).toContain(
+      "- The watch is broken.\n  earlier, until 4 messages ago: The watch stopped at twenty past four.",
+    );
   });
 });

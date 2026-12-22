@@ -26,7 +26,7 @@ export const Model = string({ max: 200 }, pattern(/^[\w.-]+\/[\w.:~-]+$/));
 const Text = string({ trim: true, min: 1, max: 100000 });
 const Checks = string({ trim: true, min: 1, max: 2000 });
 export const Message = object({ author: oneOf(MESSAGE_AUTHORS), text: Text });
-const Point = number({ int: true, min: 1, max: 600 });
+export const Point = number({ int: true, min: 1, max: 600 });
 export const Item = object({
   point: Point,
   kind: oneOf(["fact", "promise", "mood-turn", "scene-change", "old-event"]),

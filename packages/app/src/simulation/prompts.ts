@@ -35,6 +35,8 @@ export interface StoryCast {
 export interface RecalledNote {
   text: string;
   sources: readonly string[];
+  /** A fact's earlier values, oldest first, each as "until 3 messages ago: …". */
+  earlier?: readonly string[];
 }
 
 /** What changes from one request to the next, in the order it is sent. */
@@ -124,8 +126,12 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
       section(
         `What ${name} recalls`,
         notes.recalled
-          .map(({ text, sources }) =>
-            [`- ${text}`, ...sources.map((source) => `  > ${source.replaceAll("\n", " ")}`)].join("\n"),
+          .map(({ text, sources, earlier = [] }) =>
+            [
+              `- ${text}`,
+              ...earlier.map((value) => `  earlier, ${value}`),
+              ...sources.map((source) => `  > ${source.replaceAll("\n", " ")}`),
+            ].join("\n"),
           )
           .join("\n"),
       ),

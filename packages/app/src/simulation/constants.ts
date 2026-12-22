@@ -93,11 +93,20 @@ export const SUMMARY_TRIGGER_SHARE = 0.8;
 /** A summary rewrite retires the oldest messages until those left fill at most this share of the budget. */
 export const SUMMARY_KEEP_SHARE = 0.5;
 
+/**
+ * After a summary rewrite fails, the summary is asked for again only this many replies later, so a model that
+ * cannot write one costs a failed request every few replies rather than on every one.
+ */
+export const SUMMARY_RETRY_REPLIES = 5;
+
 /** How many of the best recalled episodes bring the messages they came from, when those left the recent ones. */
 export const RECALLED_EPISODES_WITH_SOURCES = 2;
 
 /** At most this many characters of each source message travel with a recalled episode. */
 export const RECALLED_SOURCE_CHARACTERS = 600;
+
+/** A recalled fact brings at most this many of its earlier values, the latest ones. */
+export const RECALLED_EARLIER_VALUES = 3;
 
 /** At most this many tool calls during one appraisal. */
 export const MAX_APPRAISAL_TOOL_CALLS = 3;

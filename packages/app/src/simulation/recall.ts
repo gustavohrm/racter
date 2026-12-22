@@ -26,6 +26,12 @@ const RECENCY_HALF_LIFE_MESSAGES = 100;
 const FACT_IMPORTANCE = 3;
 const BELIEF_IMPORTANCE = 4;
 const MAX_IMPORTANCE = 5;
+/**
+ * How many of each list's first matches are kept for the places the score does not fill. Merging the lists makes a
+ * first place barely outweigh a tenth, so without this, the one memory a query found first can lose every place to
+ * recent, weightier memories another query found.
+ */
+const BEST_MATCHES_KEPT = 2;
 
 /** A memory Recall found, with what ranked it. */
 export interface RankedMemory {
@@ -124,33 +130,53 @@ function rankedPositions(scores: readonly number[]): number[] {
  * @remarks
  * Every query makes two lists: the items whose vectors are close to the query's, and the items that share its
  * rarer words. The lists are merged by reciprocal rank fusion, so an item first in any list ranks well, and one
- * found by several queries or both searches ranks better. An item no list found is never recalled, however
- * important. Ties keep the order the items were given in.
+ * found by several queries or both searches ranks better. The best scores take half the places, and each
+ * list's first matches that the score left out take the rest first. An item no list found is never recalled, however
+ * important. A fact is found by any of its values, current or earlier, and ranks by the best of them. Ties keep the
+ * order the items were given in.
  */
 export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
   const { items, queries, weights, queryVectors, embedderModel, messageIds, limit } = input;
   if (items.length === 0 || queries.length === 0 || limit <= 0) {
     return [];
   }
-  const termIndex = createTermIndex(items.map(({ entry }) => entry.text));
-  const vectors = items.map((item) => usableEmbedding(item.version.embedding, embedderModel));
+  // Each value an item can be found by, with the item it belongs to: its current one, and a fact's earlier ones.
+  const values = items.flatMap((item, owner) => [
+    { owner, text: item.entry.text, embedding: item.version.embedding },
+    ...("earlier" in item ? item.earlier.map(({ text, embedding }) => ({ owner, text, embedding })) : []),
+  ]);
+  const termIndex = createTermIndex(values.map(({ text }) => text));
+  const vectors = values.map(({ embedding }) => usableEmbedding(embedding, embedderModel));
+  /** An item's score in one list is its best value's. */
+  const byItem = (scores: readonly number[]) => {
+    const best = Array.from({ length: items.length }, () => 0);
+    scores.forEach((score, index) => {
+      const { owner } = values[index]!;
+      best[owner] = Math.max(best[owner]!, score);
+    });
+    return best;
+  };
   const fused = Array.from({ length: items.length }, () => 0);
+  const bestMatches = new Set<number>();
   const addList = (positions: readonly number[], weight: number) => {
     positions.forEach((position, rank) => {
       fused[position]! += weight / (FUSION_DAMPING + rank + 1);
     });
+    positions.slice(0, BEST_MATCHES_KEPT).forEach((position) => bestMatches.add(position));
   };
   queries.forEach((query, queryIndex) => {
     const weight = weights?.[queryIndex] ?? 1;
-    addList(rankedPositions(termIndex.score(query)), weight);
+    addList(rankedPositions(byItem(termIndex.score(query))), weight);
     const queryVector = queryVectors?.[queryIndex];
     if (queryVector) {
       addList(
         rankedPositions(
-          vectors.map((vector) => {
-            const similarity = vector ? dot(vector, queryVector) : 0;
-            return similarity >= MIN_SIMILARITY ? similarity : 0;
-          }),
+          byItem(
+            vectors.map((vector) => {
+              const similarity = vector ? dot(vector, queryVector) : 0;
+              return similarity >= MIN_SIMILARITY ? similarity : 0;
+            }),
+          ),
         ),
         weight,
       );
@@ -161,7 +187,7 @@ export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
     return [];
   }
   const recencyOf = createRecency(messageIds);
-  return items
+  const ranked = items
     .flatMap((item, index) => {
       const relevance = fused[index]! / best;
       if (relevance === 0) {
@@ -171,7 +197,17 @@ export function rankMemories(input: RankMemoriesInput): RankedMemory[] {
       const score = RELEVANCE_WEIGHT * relevance + IMPORTANCE_WEIGHT * importance + RECENCY_WEIGHT * recencyOf(item);
       return [{ item, relevance, score, index }];
     })
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, limit)
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  // The best scores take the first half of the places; the lists' best matches the score left out take the rest
+  // first, best score first, and the score fills what they leave.
+  const chosen = new Set(ranked.slice(0, limit - Math.floor(limit / 2)));
+  for (const candidate of [...ranked.filter(({ index }) => bestMatches.has(index)), ...ranked]) {
+    if (chosen.size >= limit) {
+      break;
+    }
+    chosen.add(candidate);
+  }
+  return ranked
+    .filter((candidate) => chosen.has(candidate))
     .map(({ item, relevance, score }) => ({ item, relevance, score }));
 }
