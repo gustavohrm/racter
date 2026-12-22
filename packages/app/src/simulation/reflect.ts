@@ -217,14 +217,22 @@ function createVersionWriter(
   };
 }
 
+/*
+ * What one reflection may add is limited, as docs/specs/simulation.md#memory requires: the first new entries of
+ * each kind are kept and the rest dropped, never the whole answer refused. A revision of a known entry is not
+ * counted, since it adds no entry and dropping it would leave memory saying what the story has changed.
+ */
+
 function writeFacts(
   memory: CurrentMemory,
   factRefs: Map<string, CurrentMemory["facts"][number]>,
   answer: Reflection,
+  limit: number,
   writer: VersionWriter,
   ids: IdSource,
 ) {
   const known = new Set(memory.facts.map(({ entry }) => entry.text));
+  let added = 0;
   for (const { ref, text: proposed } of answer.facts) {
     const text = clip(proposed.trim(), STORED_TEXT);
     if (!text || known.has(text)) {
@@ -235,6 +243,9 @@ function writeFacts(
       // A reference Reflect was never given is a mistake, not a new fact.
       continue;
     }
+    if (!existing && added++ >= limit) {
+      continue;
+    }
     known.add(text);
     writer.write(existing?.entryId ?? ids(), { kind: "fact", text });
   }
@@ -243,16 +254,22 @@ function writeFacts(
 function writeIntentions(
   intentionRefs: Map<string, CurrentMemory["intentions"][number]>,
   answer: Reflection,
+  limit: number,
   writer: VersionWriter,
   ids: IdSource,
 ) {
+  let added = 0;
   for (const { ref, text: proposed, holder, status } of answer.intentions) {
     const text = clip(proposed.trim(), STORED_TEXT);
     const existing = intentionRefs.get(ref.trim());
     if (
       !text ||
       (ref.trim() && !existing) ||
-      (existing && existing.entry.text === text && existing.entry.status === status && existing.entry.holder === holder)
+      (existing &&
+        existing.entry.text === text &&
+        existing.entry.status === status &&
+        existing.entry.holder === holder) ||
+      (!existing && added++ >= limit)
     ) {
       continue;
     }
@@ -335,6 +352,7 @@ export async function workOutReflection(
     const { reference, task } = writeReflectTask(cast, {
       facts: referenced(factRefs),
       intentions: referenced(intentionRefs),
+      limits: values,
     });
     const prompt = composePrompt({
       cast,
@@ -376,19 +394,18 @@ export async function workOutReflection(
     writer.write(SINGLE_ENTRY_IDS.scene, scene);
   }
   const episodeMessageIds = exchange.map(({ id }) => id).slice(-STORED_IDS);
-  for (const { text, importance, intensity } of answer.episodes) {
-    if (text.trim()) {
-      writer.write(deps.ids(), {
-        kind: "episode",
-        text: clip(text.trim(), STORED_TEXT),
-        messageIds: episodeMessageIds,
-        importance,
-        intensity,
-      });
-    }
+  const episodes = answer.episodes.filter(({ text }) => text.trim()).slice(0, values.maxNewEpisodes);
+  for (const { text, importance, intensity } of episodes) {
+    writer.write(deps.ids(), {
+      kind: "episode",
+      text: clip(text.trim(), STORED_TEXT),
+      messageIds: episodeMessageIds,
+      importance,
+      intensity,
+    });
   }
-  writeFacts(memory, factRefs, answer, writer, deps.ids);
-  writeIntentions(intentionRefs, answer, writer, deps.ids);
+  writeFacts(memory, factRefs, answer, values.maxNewFacts, writer, deps.ids);
+  writeIntentions(intentionRefs, answer, values.maxNewIntentions, writer, deps.ids);
   const proposal = storedProposal(reply) ?? { change: answer.relationshipChange, mood: answer.mood };
   const nextEmotions = applyEmotionProposal(
     emotions,
