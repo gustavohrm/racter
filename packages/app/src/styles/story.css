@@ -343,13 +343,13 @@
   border-radius: 1.5rem;
   background: var(--color-raised);
   box-shadow:
-    inset 0 0 0 1px var(--color-control-border),
+    inset 0 0 0 1px var(--pill-edge),
     0 8px 24px -12px light-dark(#0003, #000);
   transition: box-shadow 0.16s;
 }
 .composer-box:focus-within {
   box-shadow:
-    inset 0 0 0 1px var(--color-text),
+    inset 0 0 0 1px var(--pill-edge-focus),
     0 12px 32px -12px light-dark(#0004, #000);
 }
 .composer-box[data-disabled] {
