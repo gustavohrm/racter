@@ -1,7 +1,12 @@
 import { Route, Routes, useLocation } from "react-router";
 
+import { CharacterPage, CharactersPage } from "../characters";
 import { ScreenErrorBoundary } from "../errors";
+import { HomePage } from "../home";
 import { useT } from "../i18n";
+import { NewStoryPage } from "../new-story";
+import { PersonasPage } from "../personas";
+import { ConnectPage, SettingsPage } from "../settings";
 import { NotFoundPage } from "./not-found-page";
 import { PlaceholderPage } from "./placeholder-page";
 
@@ -13,14 +18,15 @@ export function AppRoutes() {
   return (
     <ScreenErrorBoundary resetKeys={[pathname]}>
       <Routes>
-        <Route path="/" element={<PlaceholderPage title={t("pages.home.title")} />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/stories/new" element={<NewStoryPage />} />
         <Route path="/stories/:storyId" element={<PlaceholderPage title={t("pages.story.title")} />} />
-        <Route path="/characters" element={<PlaceholderPage title={t("pages.characters.title")} />} />
-        <Route path="/characters/new" element={<PlaceholderPage title={t("pages.newCharacter.title")} />} />
-        <Route path="/characters/:characterId" element={<PlaceholderPage title={t("pages.character.title")} />} />
-        <Route path="/personas" element={<PlaceholderPage title={t("pages.personas.title")} />} />
-        <Route path="/settings" element={<PlaceholderPage title={t("pages.settings.title")} />} />
-        <Route path="/connect/openrouter" element={<PlaceholderPage title={t("pages.connectOpenRouter.title")} />} />
+        <Route path="/characters" element={<CharactersPage />} />
+        <Route path="/characters/new" element={<CharacterPage />} />
+        <Route path="/characters/:characterId" element={<CharacterPage />} />
+        <Route path="/personas" element={<PersonasPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/connect/openrouter" element={<ConnectPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </ScreenErrorBoundary>

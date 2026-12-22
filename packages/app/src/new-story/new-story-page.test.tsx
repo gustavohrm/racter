@@ -1,0 +1,133 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { createScriptedProvider } from "../ai/scripted";
+import { registerErrors } from "../errors";
+import { i18n } from "../i18n";
+import { character, persona } from "../storage/fixtures";
+import { renderScreen } from "../test/render";
+import { createTestServices } from "../test/services";
+import { NewStoryPage } from "./new-story-page";
+
+const MODELS = [
+  {
+    id: "acme/haiku",
+    name: "Acme Haiku",
+    contextLength: 8000,
+    pricing: { input: 1, output: 2 },
+    supports: { tools: true, structuredOutputs: true, jsonMode: true },
+  },
+  {
+    id: "acme/sonnet",
+    name: "Acme Sonnet",
+    contextLength: 8000,
+    pricing: { input: 3, output: 6 },
+    supports: { tools: true, structuredOutputs: true, jsonMode: true },
+  },
+];
+
+beforeAll(async () => {
+  await i18n.init({ locale: "en" });
+  registerErrors();
+});
+
+async function setup(options: { preferred?: string } = {}) {
+  const services = createTestServices({ provider: createScriptedProvider({ models: MODELS }) });
+  await services.storage.characters.put(
+    character({ id: "c1", name: "Keeper", scenario: "A storm is coming.", openingMessage: "See that sail?" }),
+  );
+  await services.storage.characters.put(
+    character({ id: "c2", name: "Baker", scenario: undefined, openingMessage: undefined }),
+  );
+  await services.storage.personas.put(persona({ id: "p1", name: "Sailor", isDefault: true }));
+  await services.storage.personas.put(persona({ id: "p2", name: "Cook", isDefault: false }));
+  if (options.preferred) {
+    await services.preferences.setNextModelId(options.preferred);
+  }
+  return services;
+}
+
+function renderPage(services: Awaited<ReturnType<typeof setup>>, route = "/stories/new") {
+  return renderScreen(
+    <Routes>
+      <Route path="/stories/new" element={<NewStoryPage />} />
+      <Route path="/stories/:storyId" element={<p>the story</p>} />
+    </Routes>,
+    { route, services },
+  );
+}
+
+describe("starting a story", () => {
+  it("copies the character's scenario and opening message, and the default persona", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c1");
+
+    expect(await screen.findByLabelText("Scenario")).toHaveValue("A storm is coming.");
+    expect(screen.getByLabelText("Opening message")).toHaveValue("See that sail?");
+    expect(screen.getByLabelText("Persona")).toHaveValue("p1");
+  });
+
+  it("refills the scenario and opening when another character is chosen", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c1");
+    await userEvent.selectOptions(await screen.findByLabelText("Character"), "c2");
+
+    expect(screen.getByLabelText("Scenario")).toHaveValue("");
+    expect(screen.getByLabelText("Opening message")).toHaveValue("");
+  });
+
+  it("saves the story with the edited scenario and the opening as the character's first message", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c1");
+    const scenario = await screen.findByLabelText("Scenario");
+    await userEvent.clear(scenario);
+    await userEvent.type(scenario, "Calm seas.");
+    await userEvent.click(await screen.findByRole("radio", { name: /Acme Sonnet/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    expect(await screen.findByText("the story")).toBeInTheDocument();
+    const [saved] = await services.storage.stories.list();
+    expect(saved).toMatchObject({
+      characterId: "c1",
+      personaId: "p1",
+      scenario: "Calm seas.",
+      modelId: "acme/sonnet",
+      title: "",
+    });
+    await expect(services.storage.messages.list(saved!.id)).resolves.toMatchObject([
+      { author: "character", text: "See that sail?" },
+    ]);
+    await expect(services.preferences.getNextModelId()).resolves.toBe("acme/sonnet");
+  });
+
+  it("saves no first message when the opening is empty", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c2");
+    await screen.findByLabelText("Scenario");
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    await screen.findByText("the story");
+    const [saved] = await services.storage.stories.list();
+    await expect(services.storage.messages.list(saved!.id)).resolves.toEqual([]);
+  });
+
+  it("asks for a model when none is chosen, and saves nothing", async () => {
+    const services = await setup();
+    renderPage(services, "/stories/new?character=c1");
+    await screen.findByLabelText("Scenario");
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a model.");
+    await waitFor(async () => {
+      await expect(services.storage.stories.list()).resolves.toEqual([]);
+    });
+  });
+
+  it("points to creating a character when there are none", async () => {
+    renderPage(createTestServices());
+
+    expect(await screen.findByText(/needs a character/)).toBeInTheDocument();
+  });
+});
