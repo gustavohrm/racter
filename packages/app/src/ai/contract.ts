@@ -206,6 +206,14 @@ export function describeProviderContract(name: string, createHarness: HarnessFac
       });
     });
 
+    it("says in the invalid-output cause why the last answer did not fit", async () => {
+      const harness = await createHarness();
+      const error = await harness.invalidObjectTwice().catch((caught: unknown) => caught);
+      expect((error as Error).cause).toEqual({
+        providerMessage: expect.stringMatching(/^The model returned an invalid structured answer: answer: \S/),
+      });
+    });
+
     it("offers tools only when supported, validates input, and respects the call limit", async () => {
       const harness = await createHarness();
       const result = await harness.tools.run();
