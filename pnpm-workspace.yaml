@@ -5,6 +5,26 @@ packages:
 # Every version is declared once, here, and packages refer to it as `catalog:`, so the workspace can never
 # hold two versions of one dependency by accident. A new third-party dependency adds its version here.
 catalog:
+  "@codenhub/error": 0.4.0
+  "@codenhub/i18n": 0.7.0
+  "@codenhub/icons": 0.8.0
+  "@codenhub/store": 0.2.0
+  "@codenhub/theme": 0.4.1
+  "@codenhub/toaster": 0.4.0
+  "@codenhub/validation": 0.7.1
+  "@huggingface/transformers": 4.3.2
+  "@openrouter/ai-sdk-provider": 3.1.0
+  "@playwright/test": 1.66.1
+  "@testing-library/jest-dom": 8.0.0
+  "@testing-library/react": 16.3.3
+  "@testing-library/user-event": 14.6.15
+  # Held at 7.1.4: later releases reach, through their gateway package, an @vercel/oidc 6 release the trust policy
+  # below refuses as a downgrade. Raise it once the latest release installs under the policy.
+  ai: 7.1.4
+  jsdom: 31.3.0
+  react-markdown: 10.1.0
+  react-router: 8.5.5
+  zod: 4.6.7
   "@codenhub/styles": 0.16.1
   "@fontsource-variable/inter": 5.3.1
   "@tailwindcss/vite": 4.3.5
@@ -49,6 +69,11 @@ allowBuilds:
   esbuild: true
   # The Workers runtime Wrangler runs locally; its install script links the platform binary.
   workerd: true
+  # Denied: its install script only downloads CUDA binaries for Linux GPUs; the CPU binaries the evaluation
+  # runs the embedding model on ship in the package.
+  onnxruntime-node: false
+  # Denied: its install script only checks the installed version of itself.
+  protobufjs: false
 
 # Makes pnpm refuse an install outside `engines` in package.json instead of only printing a warning, so a
 # mismatch surfaces before it turns into a failure no one can reproduce (docs/workspace.md, "Toolchain"). It lives
