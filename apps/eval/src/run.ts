@@ -3,7 +3,8 @@ import { join } from "node:path";
 
 import { ProviderError, type ModelInfo, type TextProvider } from "@racter/app/ai/types";
 import type { Embedder } from "@racter/app/memory/types";
-import { PIPELINE_VERSIONS, type StoryEngineOptions } from "@racter/app/simulation";
+import { PIPELINE_VERSIONS, STARTING_VALUES, type StoryEngineOptions } from "@racter/app/simulation";
+import { recentMessageBudget } from "@racter/app/simulation/window";
 
 import { estimateJudgments, estimatePlay, meter, price } from "./cost.ts";
 import type { RunConfig, Transcript, Version } from "./data.ts";
@@ -88,7 +89,11 @@ async function prepare(options: RunOptions, source: string) {
       }
     }
   }
-  return { wallet, plays, estimate, judgeModel, provider };
+  const noteBudgets = panel.map((model) => ({
+    model: model.id,
+    characters: recentMessageBudget(model.contextLength, { ...STARTING_VALUES, ...config.values?.baseline }),
+  }));
+  return { wallet, plays, estimate, judgeModel, provider, noteBudgets };
 }
 
 async function restore(play: Play) {
@@ -201,7 +206,7 @@ export async function run(options: RunOptions) {
     print("Report saved in reports/" + slug + ".md");
     throw error;
   }
-  const { wallet, plays, judgeModel, estimate, provider } = prepared;
+  const { wallet, plays, judgeModel, estimate, provider, noteBudgets } = prepared;
   print(`Estimated cost USD ${estimate.toFixed(6)} including requested ablations. Budget USD ${config.budget}.`);
   if (!(await options.confirm())) {
     return undefined;
@@ -247,6 +252,7 @@ export async function run(options: RunOptions) {
     report,
     renderReport({
       ...metadata,
+      noteBudgets,
       estimate,
       spent: wallet.spent(),
       spending,
