@@ -1,0 +1,387 @@
+import type { ModelInfo, TextProvider } from "../ai/types";
+import type { IdSource } from "../ids";
+import type { MemoryVersion } from "../memory/schema";
+import { EmbedderError, type Embedder } from "../memory/types";
+import { MessageSchema, type Message, type Thoughts } from "../stories/schema";
+import {
+  BASELINE_MAX_EPISODES,
+  MAX_APPRAISAL_TOOL_CALLS,
+  MAX_ENTRIES_SHOWN,
+  RECALLED_EPISODES_WITH_SOURCES,
+  RECALLED_SOURCE_CHARACTERS,
+  type SimulationValues,
+} from "./constants";
+import { boundChange, createInitialEmotions, type Emotions } from "./emotions";
+import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
+import {
+  composePrompt,
+  writeAppraiseTask,
+  writeBaselineReference,
+  writeCheckTask,
+  writeRecallTask,
+  writeSpeakTask,
+  type PromptNotes,
+  type RecalledNote,
+  type StoryCast,
+} from "./prompts";
+import { rankMemories, type RankedMemory } from "./recall";
+import { AppraisalSchema, CheckAnswerSchema, RecallAnswerSchema, type Appraisal } from "./schemas";
+import { clip, createAppraisalTools } from "./tools";
+import { selectRecentMessages } from "./window";
+
+/*
+ * One reply, as docs/specs/simulation.md#a-reply lays it out: Recall, Appraise, Check, and Speak, or, for the
+ * evaluation's baseline, one request with the memory in the prompt. Reflect runs afterwards, from the engine.
+ */
+
+/** The steps a run can turn off, for the evaluation's ablations. Each is on unless a run says otherwise. */
+export interface PipelineSteps {
+  /** Recall searches memory before Appraise. Off, Appraise works from the scene and intentions alone. */
+  recall: boolean;
+  /** Appraise decides before Speak writes. Off, Speak decides and writes at once, and Check cannot run. */
+  appraise: boolean;
+  /** Check reads the appraisal and may send it back once. */
+  check: boolean;
+  /** Appraise may call the tools, when the model supports them. */
+  tools: boolean;
+  /** Speak's instruction repeats the voice and the limits right before the reply. */
+  repeatVoice: boolean;
+  /** Emotions move at most one step per level per reply, and drift back toward temperament. */
+  boundedEmotions: boolean;
+}
+
+/** Which design a reply runs: the pipeline, or the single request Simulation rejected, kept as a baseline. */
+export type PipelineDesign = "pipeline" | "baseline";
+
+export interface PipelineSettings {
+  design: PipelineDesign;
+  steps: PipelineSteps;
+  values: SimulationValues;
+}
+
+/** A step before the reply, which the story shows as the character thinking. */
+export type ThinkingStep = "catch-up" | "recall" | "appraise" | "check" | "revise";
+
+export type PipelineEvent = { type: "thinking"; step: ThinkingStep } | { type: "text"; text: string };
+
+export interface PipelineDependencies {
+  provider: TextProvider;
+  embedder: Embedder;
+  ids: IdSource;
+  now: () => number;
+}
+
+export interface PipelineInput {
+  cast: StoryCast;
+  model: ModelInfo;
+  /** The story's messages, oldest first, the user's latest last. */
+  messages: readonly Message[];
+  versions: readonly MemoryVersion[];
+  settings: PipelineSettings;
+  signal: AbortSignal | undefined;
+  /** Told whether each use of the embedder worked, for the story's status. */
+  onEmbedder: (hasFailed: boolean) => void;
+}
+
+/** How a reply ended. `stopped` replies keep what was written; nothing when nothing was. */
+export type PipelineOutcome =
+  | { kind: "finished"; message: Message }
+  | { kind: "stopped"; message: Message | undefined };
+
+const MAX_MESSAGE_TEXT = 100_000;
+const MAX_THOUGHT_APPRAISAL = 10_000;
+const MAX_THOUGHT_RECALLED = 2000;
+
+/**
+ * Keeps an appraisal for the details panel, as JSON in the message's thoughts, shortened field by field when it
+ * would not fit.
+ */
+export function serializeAppraisal(appraisal: Appraisal): string {
+  const fitted = { ...appraisal };
+  const textFields = ["notices", "feeling", "wants", "action", "changeCause", "mood"] as const;
+  let json = JSON.stringify(fitted);
+  while (json.length > MAX_THOUGHT_APPRAISAL) {
+    const longest = textFields.reduce((a, b) => (fitted[a].length >= fitted[b].length ? a : b));
+    fitted[longest] = clip(fitted[longest], Math.floor(fitted[longest].length / 2));
+    json = JSON.stringify(fitted);
+  }
+  return json;
+}
+
+/**
+ * Reads back the appraisal a reply's thoughts keep, for the details panel.
+ *
+ * @returns The appraisal, or `undefined` for a reply without one, such as one written by the baseline.
+ */
+export function parseAppraisal(thoughts: Thoughts | undefined): Appraisal | undefined {
+  if (!thoughts?.appraisal) {
+    return undefined;
+  }
+  try {
+    const checked = AppraisalSchema(JSON.parse(thoughts.appraisal));
+    return checked.ok ? checked.value : undefined;
+  } catch {
+    // Thoughts are read from storage, which a hand edit or an older version may have written; text that is
+    // not an appraisal shows as none.
+    return undefined;
+  }
+}
+
+function currentEmotions(memory: CurrentMemory, cast: StoryCast): Emotions {
+  return memory.emotions?.entry ?? createInitialEmotions(cast.character.personality);
+}
+
+function openIntentions(memory: CurrentMemory) {
+  return memory.intentions.filter(({ entry }) => entry.status === "open").map(({ entry }) => entry);
+}
+
+async function embedQueries(
+  embedder: Embedder,
+  queries: readonly string[],
+  input: PipelineInput,
+): Promise<Float32Array[] | undefined> {
+  try {
+    const vectors = await embedder.embed(queries, input.signal);
+    input.onEmbedder(false);
+    return vectors;
+  } catch (error) {
+    input.signal?.throwIfAborted();
+    if (error instanceof EmbedderError) {
+      // Search by words still runs; the story's status says search by meaning is down.
+      input.onEmbedder(true);
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function writeRecalledNotes(
+  ranked: readonly RankedMemory[],
+  messages: readonly Message[],
+  recent: readonly Message[],
+): RecalledNote[] {
+  const inRecent = new Set(recent.map(({ id }) => id));
+  const byId = new Map(messages.map((message) => [message.id, message]));
+  let withSources = 0;
+  return ranked.map(({ item }) => {
+    if (item.entry.kind !== "episode" || withSources >= RECALLED_EPISODES_WITH_SOURCES) {
+      return { text: item.entry.text, sources: [] };
+    }
+    const sources = item.entry.messageIds
+      .filter((id) => !inRecent.has(id))
+      .flatMap((id) => {
+        const source = byId.get(id);
+        return source ? [clip(source.text, RECALLED_SOURCE_CHARACTERS)] : [];
+      })
+      .slice(-2);
+    if (sources.length > 0) {
+      withSources++;
+    }
+    return { text: item.entry.text, sources };
+  });
+}
+
+/**
+ * Runs one reply up to the saved message: the steps before it, then Speak, streamed.
+ *
+ * @remarks
+ * Yields a `thinking` event as each step before the reply starts, and `text` events as the reply streams. A
+ * signal aborted before Speak ends the reply as stopped, with nothing saved; aborted during Speak, the reply is
+ * saved with what was written and `isStopped`, as is a reply that reaches the length a message keeps, which ends
+ * there. A reply the provider's content filter ended is saved with `isFiltered`. Saving is the engine's.
+ *
+ * @throws {@link ProviderError} when a step fails, and {@link EmbedderError} never: search by meaning that cannot
+ * run gives way to search by words.
+ * @yields Each step before the reply as it starts, then the reply's text as it streams.
+ */
+export async function* runPipeline(
+  deps: PipelineDependencies,
+  input: PipelineInput,
+): AsyncGenerator<PipelineEvent, PipelineOutcome> {
+  const { cast, model, messages, settings, signal } = input;
+  const { steps, values } = settings;
+  const memory = foldMemory(input.versions);
+  const summary = memory.summary?.entry;
+  const recent = selectRecentMessages({
+    messages,
+    summaryThroughMessageId: summary?.throughMessageId,
+    contextLength: model.contextLength,
+    values,
+  });
+  const base = { cast, summary: summary?.text, recent };
+  const notes: PromptNotes = {
+    scene: memory.scene?.entry,
+    intentions: openIntentions(memory),
+    emotions: currentEmotions(memory, cast),
+  };
+
+  let appraisal: Appraisal | undefined;
+  let recalled: RecalledNote[] = [];
+  let speakNotes: PromptNotes;
+  let speakTask: string;
+
+  if (settings.design === "baseline") {
+    speakNotes = {
+      ...notes,
+      reference: writeBaselineReference(cast, {
+        episodes: memory.episodes.slice(-BASELINE_MAX_EPISODES).map(({ entry }) => entry.text),
+        facts: memory.facts.slice(-MAX_ENTRIES_SHOWN).map(({ entry }) => entry.text),
+        beliefs: memory.beliefs.map(({ entry }) => entry.text),
+      }),
+    };
+    speakTask = writeSpeakTask(cast, { hasAppraisal: false, repeatsVoice: false });
+  } else {
+    if (steps.recall) {
+      yield { type: "thinking", step: "recall" };
+      const prompt = composePrompt({ ...base, notes, task: writeRecallTask(cast, values.maxRecallQueries) });
+      const answer = await deps.provider.generateObject({
+        model,
+        name: "recall",
+        schema: RecallAnswerSchema,
+        ...prompt,
+        signal,
+      });
+      const queries = answer.queries
+        .map((query) => query.trim())
+        .filter(Boolean)
+        .slice(0, values.maxRecallQueries);
+      const items = listSearchableEntries(memory);
+      const ranked =
+        queries.length && items.length
+          ? rankMemories({
+              items,
+              queries,
+              queryVectors: await embedQueries(deps.embedder, queries, input),
+              embedderModel: deps.embedder.model,
+              messageIds: messages.map(({ id }) => id),
+              limit: values.recalledMemories,
+            })
+          : [];
+      recalled = writeRecalledNotes(ranked, messages, recent);
+    }
+    const recallNotes: PromptNotes = { ...notes, recalled };
+
+    if (steps.appraise) {
+      const hasTools = steps.tools && model.supports.tools;
+      const tools = hasTools
+        ? createAppraisalTools({ cast, messages, episodes: memory.episodes, embedder: deps.embedder })
+        : undefined;
+      const appraise = (revision?: { appraisal: Appraisal; note: string }) => {
+        const prompt = composePrompt({
+          ...base,
+          notes: recallNotes,
+          task: writeAppraiseTask(cast, { hasTools, revision }),
+        });
+        return deps.provider.generateObject({
+          model,
+          name: "appraisal",
+          schema: AppraisalSchema,
+          ...prompt,
+          ...(tools ? { tools, maxToolCalls: MAX_APPRAISAL_TOOL_CALLS } : {}),
+          signal,
+        });
+      };
+      yield { type: "thinking", step: "appraise" };
+      appraisal = await appraise();
+
+      if (steps.check) {
+        for (let revisions = 0; revisions < values.maxAppraisalRevisions; revisions++) {
+          yield { type: "thinking", step: "check" };
+          const facts = memory.facts.slice(-MAX_ENTRIES_SHOWN).map(({ entry }) => entry.text);
+          const prompt = composePrompt({
+            ...base,
+            notes: { ...recallNotes, facts, appraisal },
+            task: writeCheckTask(cast),
+          });
+          // Each check reads the appraisal the previous one sent back, so they run in turn.
+          // oxlint-disable-next-line no-await-in-loop
+          const verdict = await deps.provider.generateObject({
+            model,
+            name: "check",
+            schema: CheckAnswerSchema,
+            ...prompt,
+            signal,
+          });
+          if (verdict.verdict === "ok") {
+            break;
+          }
+          yield { type: "thinking", step: "revise" };
+          // oxlint-disable-next-line no-await-in-loop
+          appraisal = await appraise({ appraisal, note: verdict.note });
+        }
+      }
+      if (steps.boundedEmotions) {
+        // Speak writes to the change that will apply, and Reflect applies this same change from the thoughts, so
+        // what the character says and what memory keeps never disagree.
+        appraisal = {
+          ...appraisal,
+          relationshipChange: boundChange(appraisal.relationshipChange, values.maxRelationshipChange),
+        };
+      }
+    }
+    speakNotes = { ...recallNotes, appraisal };
+    speakTask = writeSpeakTask(cast, { hasAppraisal: appraisal !== undefined, repeatsVoice: steps.repeatVoice });
+  }
+
+  const thoughts: Thoughts | undefined =
+    appraisal || recalled.length
+      ? {
+          appraisal: appraisal ? serializeAppraisal(appraisal) : "",
+          recalled: recalled.map(({ text }) => clip(text, MAX_THOUGHT_RECALLED)),
+        }
+      : undefined;
+  const prompt = composePrompt({ ...base, notes: speakNotes, task: speakTask });
+  let text = "";
+  let isFiltered = false;
+  const writeReply = (flags: { isStopped?: true; isFiltered?: true }): Message => {
+    const message: Message = {
+      id: deps.ids(),
+      storyId: cast.story.id,
+      author: "character",
+      text,
+      createdAt: deps.now(),
+      ...flags,
+      ...(thoughts ? { thoughts } : {}),
+    };
+    return MessageSchema(message).ok ? message : { ...message, thoughts: undefined };
+  };
+  let isCut = false;
+  try {
+    for await (const event of deps.provider.streamText({ model, ...prompt, signal })) {
+      if (event.type === "text") {
+        // A reply longer than storage keeps ends at the limit, as if stopped there, so the story shows exactly
+        // what it saves; one that failed the schema would be lost entirely.
+        const more = fitText(event.text, MAX_MESSAGE_TEXT - text.length);
+        isCut = more.length < event.text.length;
+        if (more) {
+          text += more;
+          yield { type: "text", text: more };
+        }
+        if (isCut) {
+          break;
+        }
+      } else {
+        isFiltered = event.reason === "content-filter";
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted) {
+      return { kind: "stopped", message: text ? writeReply({ isStopped: true }) : undefined };
+    }
+    throw error;
+  }
+  if (isCut) {
+    return { kind: "stopped", message: writeReply({ isStopped: true }) };
+  }
+  return { kind: "finished", message: writeReply(isFiltered ? { isFiltered: true } : {}) };
+}
+
+/** At most `room` characters of `text`, never ending on half of a surrogate pair. */
+function fitText(text: string, room: number): string {
+  if (text.length <= room) {
+    return text;
+  }
+  const cut = text.slice(0, Math.max(0, room));
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}

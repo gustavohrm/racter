@@ -1,0 +1,57 @@
+/** Releases a held lock; calling it again does nothing. */
+export type Release = () => void;
+
+/** Lets one piece of work at a time run, in the order they asked. */
+export interface Lock {
+  /**
+   * Waits for every earlier holder to release, then holds the lock.
+   *
+   * @throws The signal's reason when it is aborted while waiting; the lock is then never held, and those who
+   * asked after still wait for those who asked before.
+   */
+  acquire(signal?: AbortSignal): Promise<Release>;
+}
+
+export function abortion(signal: AbortSignal): { promise: Promise<never>; dispose: () => void } {
+  let dispose = () => {};
+  const promise = new Promise<never>((_resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    dispose = () => signal.removeEventListener("abort", onAbort);
+  });
+  return { promise, dispose };
+}
+
+/** Creates a first-come, first-served lock. */
+export function createLock(): Lock {
+  let tail: Promise<void> = Promise.resolve();
+  return {
+    async acquire(signal) {
+      signal?.throwIfAborted();
+      const previous = tail;
+      let release!: Release;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // Whoever asks next waits for both: this holder's release, and everyone before, even if this one gives up.
+      tail = (async () => {
+        await previous;
+        await released;
+      })();
+      if (!signal) {
+        await previous;
+        return release;
+      }
+      const aborted = abortion(signal);
+      try {
+        await Promise.race([previous, aborted.promise]);
+      } catch (error) {
+        release();
+        throw error;
+      } finally {
+        aborted.dispose();
+      }
+      return release;
+    },
+  };
+}
