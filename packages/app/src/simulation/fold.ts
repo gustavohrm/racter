@@ -1,4 +1,10 @@
-import { SINGLE_ENTRY_IDS, type MemoryEntryOf, type MemoryKind, type MemoryVersion } from "../memory/schema";
+import {
+  SINGLE_ENTRY_IDS,
+  type Embedding,
+  type MemoryEntryOf,
+  type MemoryKind,
+  type MemoryVersion,
+} from "../memory/schema";
 
 /** One entry as it stands now: its latest version, and when it was first written. */
 export interface CurrentEntry<TKind extends MemoryKind = MemoryKind> {
@@ -10,6 +16,22 @@ export interface CurrentEntry<TKind extends MemoryKind = MemoryKind> {
   firstAfterMessageId: string;
 }
 
+/** A value a fact held before it changed. */
+export interface EarlierValue {
+  text: string;
+  /** The message after which the next value replaced it. */
+  untilMessageId: string;
+  embedding: Embedding | undefined;
+}
+
+/**
+ * A fact as it stands now, with the values it held before, oldest first: a value that a user's correction
+ * replaced, or that a deletion removed, was never true and is not among them, nor is one equal to the current.
+ */
+export interface CurrentFact extends CurrentEntry<"fact"> {
+  earlier: EarlierValue[];
+}
+
 /** A story's memory as every step reads it: the latest version of each entry, with deleted entries left out. */
 export interface CurrentMemory {
   scene: CurrentEntry<"scene"> | undefined;
@@ -17,7 +39,7 @@ export interface CurrentMemory {
   emotions: CurrentEntry<"emotions"> | undefined;
   /** Each list is in the order its entries were first written. */
   episodes: CurrentEntry<"episode">[];
-  facts: CurrentEntry<"fact">[];
+  facts: CurrentFact[];
   beliefs: CurrentEntry<"belief">[];
   intentions: CurrentEntry<"intention">[];
 }
@@ -49,6 +71,7 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
   const sorted = [...versions].sort((a, b) => compareIds(a.id, b.id));
   const latest = new Map<string, MemoryVersion>();
   const first = new Map<string, MemoryVersion>();
+  const history = new Map<string, { value: Omit<EarlierValue, "untilMessageId">; earlier: EarlierValue[] }>();
   for (const version of sorted) {
     const { kind } = version.entry;
     const isFixedId = SINGLE_IDS.has(version.entryId);
@@ -56,6 +79,7 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
       continue;
     }
     latest.set(version.entryId, version);
+    trackFactHistory(history, version);
     if (!first.has(version.entryId)) {
       first.set(version.entryId, version);
     }
@@ -91,7 +115,11 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
         memory.episodes.push({ ...current, entry });
         break;
       case "fact":
-        memory.facts.push({ ...current, entry });
+        memory.facts.push({
+          ...current,
+          entry,
+          earlier: (history.get(entryId)?.earlier ?? []).filter(({ text }) => text !== entry.text),
+        });
         break;
       case "belief":
         memory.beliefs.push({ ...current, entry });
@@ -104,8 +132,33 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
   return memory;
 }
 
+/** Records what a fact held before this version changed it, as `CurrentFact` describes. */
+function trackFactHistory(
+  history: Map<string, { value: Omit<EarlierValue, "untilMessageId">; earlier: EarlierValue[] }>,
+  version: MemoryVersion,
+): void {
+  const { entryId, entry } = version;
+  const known = history.get(entryId);
+  if (version.isDeleted || entry.kind !== "fact") {
+    history.delete(entryId);
+    return;
+  }
+  if (!known) {
+    history.set(entryId, { value: { text: entry.text, embedding: version.embedding }, earlier: [] });
+    return;
+  }
+  if (known.value.text === entry.text) {
+    known.value.embedding = version.embedding ?? known.value.embedding;
+    return;
+  }
+  if (version.source !== "user") {
+    known.earlier.push({ ...known.value, untilMessageId: version.afterMessageId });
+  }
+  known.value = { text: entry.text, embedding: version.embedding };
+}
+
 /** The entries Recall searches: episodes, facts, and beliefs. */
-export type SearchableEntry = CurrentEntry<"episode"> | CurrentEntry<"fact"> | CurrentEntry<"belief">;
+export type SearchableEntry = CurrentEntry<"episode"> | CurrentFact | CurrentEntry<"belief">;
 
 /** Every entry Recall searches: the episodes, then the facts, then the beliefs. */
 export function listSearchableEntries(memory: CurrentMemory): SearchableEntry[] {

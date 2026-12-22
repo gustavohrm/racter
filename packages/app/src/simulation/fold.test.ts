@@ -77,6 +77,55 @@ describe("foldMemory", () => {
     expect(foldMemory([fact("V1", "scene", "Not a scene.")]).facts).toEqual([]);
   });
 
+  it("keeps a fact's earlier values, oldest first, with the message each was replaced after", () => {
+    const memory = foldMemory([
+      fact("V1", "watch", "The watch stopped at twenty past four.", { afterMessageId: "02" }),
+      fact("V2", "watch", "The watch is in Mara's coat.", { afterMessageId: "05" }),
+      fact("V3", "watch", "The watch is broken.", { afterMessageId: "09" }),
+    ]);
+    expect(memory.facts[0]!.entry.text).toBe("The watch is broken.");
+    expect(memory.facts[0]!.earlier).toEqual([
+      expect.objectContaining({ text: "The watch stopped at twenty past four.", untilMessageId: "05" }),
+      expect.objectContaining({ text: "The watch is in Mara's coat.", untilMessageId: "09" }),
+    ]);
+  });
+
+  it("keeps no earlier value that a user's correction replaced, or that a deletion removed", () => {
+    const memory = foldMemory([
+      fact("V1", "boat", "The boat is called Kestrel.", { afterMessageId: "02" }),
+      fact("V2", "boat", "The boat is called Kittiwake.", { afterMessageId: "04", source: "user" }),
+      fact("V3", "boat", "The boat was sold.", { afterMessageId: "08" }),
+      fact("V4", "net", "The net is torn.", { afterMessageId: "02" }),
+      fact("V5", "net", "The net is torn.", { afterMessageId: "03", isDeleted: true }),
+      fact("V6", "net", "The net is mended.", { afterMessageId: "06" }),
+    ]);
+    expect(memory.facts.map(({ earlier }) => earlier.map(({ text }) => text))).toEqual([
+      ["The boat is called Kittiwake."],
+      [],
+    ]);
+  });
+
+  it("counts a version that repeats a fact's value, such as a new vector, as no change", () => {
+    const vector = { model: "test/embedding", vector: [1, 0] };
+    const memory = foldMemory([
+      fact("V1", "bell", "The bell is named Agnes.", { afterMessageId: "02" }),
+      fact("V2", "bell", "The bell is named Agnes.", { afterMessageId: "02", embedding: vector }),
+      fact("V3", "bell", "The bell is cracked.", { afterMessageId: "07" }),
+      fact("V4", "bell", "The bell is named Agnes.", { afterMessageId: "09" }),
+    ]);
+    expect(memory.facts[0]!.earlier).toEqual([
+      { text: "The bell is cracked.", untilMessageId: "09", embedding: expect.anything() },
+    ]);
+    const first = foldMemory([
+      fact("V1", "bell", "The bell is named Agnes.", { afterMessageId: "02" }),
+      fact("V2", "bell", "The bell is named Agnes.", { afterMessageId: "02", embedding: vector }),
+      fact("V3", "bell", "The bell is cracked.", { afterMessageId: "07" }),
+    ]);
+    expect(first.facts[0]!.earlier).toEqual([
+      { text: "The bell is named Agnes.", untilMessageId: "07", embedding: vector },
+    ]);
+  });
+
   it("sorts every kind into its own list", () => {
     const memory = foldMemory([
       version({

@@ -6,11 +6,11 @@ import {
   type TextRequest,
 } from "@racter/app/ai/types";
 import { STARTING_VALUES } from "@racter/app/simulation";
-import { planSummaryRetirement, selectRecentMessages } from "@racter/app/simulation/window";
+import { planSummaryRetirement, recentMessageBudget, selectRecentMessages } from "@racter/app/simulation/window";
 
 import type { Transcript } from "./data.ts";
 import { EvalError } from "./files.ts";
-import { contextFor, serializePair } from "./judge.ts";
+import { contextFor, serializePair, type Pair } from "./judge.ts";
 import { messagesFor, type Session } from "./memory.ts";
 
 export function price(model: ModelInfo, chars: { input: number; output: number }): number {
@@ -126,15 +126,12 @@ export function estimatePlay(session: Session, cached: boolean): number {
     }
     for (const probe of transcript.probes.filter((p) => p.point === index + 1)) {
       const extra = probe.message.length;
-      total += cost(ANSWER, extra) + reflectionCost(replies + 1, extra + ANSWER);
-      const probeWindow = {
-        ...window,
-        summaryThroughMessageId: through,
-        messages: [...history, { ...message, text: probe.message }, { ...message, text: " ".repeat(ANSWER) }],
-      };
-      if (planSummaryRetirement(probeWindow).length) {
-        total += cost(REFLECTION, extra + ANSWER);
-      }
+      // The baseline's notes hold at most what the reflections so far may have written, up to their budget.
+      const notes =
+        options.design === "baseline"
+          ? Math.min(replies * REFLECTION, recentMessageBudget(model.contextLength, values))
+          : 0;
+      total += cost(ANSWER, extra + notes);
       if (options.design === "baseline") {
         continue;
       }
@@ -159,4 +156,8 @@ export function estimateJudgments(model: ModelInfo, transcript: Transcript): num
       const input = serializePair({ ...contextFor(transcript, probe), A: "", B: "" }).length + 2 * ANSWER + VERDICT;
       return sum + price(model, { input, output: VERDICT });
     }, 0);
+}
+
+export function estimateSavedPair(model: ModelInfo, pair: Pair) {
+  return price(model, { input: serializePair(pair).length + VERDICT, output: VERDICT });
 }

@@ -2,6 +2,7 @@ import { number, object } from "@codenhub/validation";
 import { ProviderError } from "@racter/app/ai/types";
 
 import { EvalError } from "./files.ts";
+import { captureUsage, requestUsage, type RequestUsage } from "./usage.ts";
 
 const ORIGIN = "https://openrouter.ai";
 const INTERVAL = 20;
@@ -50,6 +51,12 @@ export function describeSpending(result: Spending): string {
 }
 export type SpendTracker = ReturnType<typeof trackSpend>;
 export function trackSpend(key: string, fetcher: typeof fetch) {
+  const records: RequestUsage[] = [];
+  const captures: Promise<void>[] = [];
+  async function takeUsage() {
+    await Promise.all(captures.splice(0));
+    return records.splice(0);
+  }
   let initial: number | undefined;
   let last: number | undefined;
   let limit: number | undefined;
@@ -81,6 +88,7 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
       throw new EvalError("Unexpected provider origin.");
     }
     const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    let record: RequestUsage | undefined;
     if (method.toUpperCase() === "POST") {
       // Count HTTP calls inside tools and retries too. Sample between requests, once
       // the previous response (including a streamed reply) has been consumed.
@@ -94,6 +102,10 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
         throw new EvalError("Key spending reached the budget.");
       }
       requests++;
+      record = requestUsage(init?.body);
+      if (record) {
+        records.push(record);
+      }
     }
     // Keep transport and server failures distinct from an invalid structured
     // answer, which the provider would otherwise ask the model to correct.
@@ -106,6 +118,9 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
         throw transportFailure;
       }
       throw error;
+    }
+    if (record) {
+      captures.push(captureUsage(record, response));
     }
     if (response.status >= 500 && response.status < 600) {
       await response.body?.cancel();
@@ -129,5 +144,5 @@ export function trackSpend(key: string, fetcher: typeof fetch) {
     transportFailure = undefined;
     return failure;
   }
-  return { start, fetch: guarded, blocked: () => refused, finish, takeFailure };
+  return { start, fetch: guarded, blocked: () => refused, finish, takeFailure, takeUsage };
 }

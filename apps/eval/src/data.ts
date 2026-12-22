@@ -24,8 +24,9 @@ export const Kind = oneOf(["recall", "relevance", "intentions", "mood-inertia", 
 export const RunName = string({ max: 100 }, pattern(/^\d{4}-\d\d-\d\d-[a-z0-9-]+-[a-f0-9]{8}$/));
 export const Model = string({ max: 200 }, pattern(/^[\w.-]+\/[\w.:~-]+$/));
 const Text = string({ trim: true, min: 1, max: 100000 });
+const Checks = string({ trim: true, min: 1, max: 2000 });
 export const Message = object({ author: oneOf(MESSAGE_AUTHORS), text: Text });
-const Point = number({ int: true, min: 1, max: 600 });
+export const Point = number({ int: true, min: 1, max: 600 });
 export const Item = object({
   point: Point,
   kind: oneOf(["fact", "promise", "mood-turn", "scene-change", "old-event"]),
@@ -38,6 +39,7 @@ const Probe = object({
   message: Text,
   kind: Kind,
   expected: optional(union([Text, array(Text, { min: 1, max: 100 })])),
+  checks: optional(Checks),
 });
 export type Probe = Infer<typeof Probe>;
 const Plan = object({
@@ -57,7 +59,7 @@ export function parsePlan(input: unknown) {
 }
 
 export type Version = keyof typeof PIPELINE_VERSIONS;
-const VersionName = oneOf(Object.keys(PIPELINE_VERSIONS) as Version[]);
+export const VersionName = oneOf(Object.keys(PIPELINE_VERSIONS) as Version[]);
 const Count = optional(number({ int: true, min: 1, max: Number.MAX_SAFE_INTEGER }));
 const Values = object({
   recentMessagesContextShare: optional(number({ min: Number.EPSILON, max: 1 })),
@@ -68,18 +70,27 @@ const Values = object({
   beliefRevisionInterval: Count,
   maxRecallQueries: Count,
   recalledMemories: Count,
+  maxNewEpisodes: Count,
+  maxNewFacts: Count,
+  maxNewIntentions: Count,
   maxAppraisalRevisions: optional(number({ int: true, min: 0, max: Number.MAX_SAFE_INTEGER })),
 });
 const Config = object({
   versions: array(VersionName, { min: 2, max: Object.keys(PIPELINE_VERSIONS).length }),
   values: optional(record(VersionName, Values, { max: Object.keys(PIPELINE_VERSIONS).length })),
-  panel: array(Model, { min: 3, max: 3 }),
+  panel: array(Model, { min: 3, max: 8 }),
   judge: Model,
   transcripts: array(Name, { min: 1, max: 5 }),
   budget: number({ min: Number.MIN_VALUE, max: Number.MAX_SAFE_INTEGER }),
   seed: optional(Seed),
 });
 export type RunConfig = Infer<typeof Config>;
+export async function loadConfig(configFile: string, budget?: number) {
+  const raw = await readJson(configFile);
+  const config = parseConfig(budget !== undefined && raw && typeof raw === "object" ? { ...raw, budget } : raw);
+  return { config, configFile, configHash: hash(raw) };
+}
+
 export function parseConfig(input: unknown): RunConfig {
   const config = checked(Config, input, "run config");
   for (const list of [config.panel, config.versions, config.transcripts]) {
@@ -133,11 +144,13 @@ export async function loadTranscript(root: string, name: string) {
   for (const probe of probes) {
     if (
       probe.point > messages.length ||
-      (probe.kind !== "scene" && (probe.kind === "recall") !== (probe.expected !== undefined))
+      (probe.kind !== "scene" && (probe.kind === "recall") !== (probe.expected !== undefined)) ||
+      (probe.expected === undefined) !== (probe.checks !== undefined)
     ) {
       throw new EvalError("Invalid probes.json point or exact answer for this kind.");
     }
   }
+  const replyQuestions = (questions as Record<string, unknown>[]).map(({ checks: _checks, ...probe }) => probe);
   return {
     name,
     character,
@@ -145,6 +158,7 @@ export async function loadTranscript(root: string, name: string) {
     messages,
     manifest,
     probes,
-    hash: hash([cast, player, history, plants, questions]),
+    hash: hash([cast, player, history, plants, replyQuestions]),
+    memoryHash: hash([cast, player, history]),
   };
 }

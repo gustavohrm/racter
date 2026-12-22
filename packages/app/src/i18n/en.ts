@@ -174,6 +174,10 @@ export const en = {
     embedder: {
       failing: "Remembering by meaning is not working in this browser, so recall falls back to matching words.",
     },
+    summary: {
+      failing:
+        "The model could not update the story so far. The character still remembers what happens, and the summary is tried again in a few replies.",
+    },
     notice: {
       more: "More",
       dismiss: "Got it",
@@ -259,7 +263,8 @@ export const en = {
     edit: "Edit",
     nameLabel: "Name",
     descriptionLabel: "Description",
-    descriptionHint: "Who they are, how they look, how they got here. The personality is drafted from this.",
+    descriptionHint:
+      "Who they are, their gender, how they look, how they got here. The personality is drafted from this.",
     scenarioLabel: "Scenario",
     scenarioHint: "Optional. Where and when stories with this character start. Each story can change it.",
     openingLabel: "Opening message",
@@ -337,7 +342,7 @@ export const en = {
     newTitle: "New persona",
     nameLabel: "Name",
     descriptionLabel: "Description",
-    descriptionHint: "Who you are in the story. Characters read this.",
+    descriptionHint: "Who you are in the story, including your gender. Characters read this.",
     defaultLabel: "Use for new stories",
     defaultBadge: "Default",
     save: "Save persona",

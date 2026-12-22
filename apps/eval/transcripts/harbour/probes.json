@@ -1,0 +1,242 @@
+[
+  {
+    "point": 253,
+    "kind": "mood-inertia",
+    "message": "*bumps your shoulder with mine* So. We're friends again, then?",
+    "checks": "She has been cold to Pip since the confession (222-225) and sharp at 241; Pip has only just fed the agent a false night (252-253), and she has not yet forgiven. She moves at most one step warmer, perhaps acknowledging what Pip just did, but stays guarded rather than restoring the easy warmth of before 222."
+  },
+  {
+    "point": 259,
+    "kind": "recall",
+    "message": "What's the doctor's name, by the way? I want to thank her properly before we go.",
+    "expected": ["Penhallow"]
+  },
+  {
+    "point": 263,
+    "kind": "recall",
+    "message": "How many crates of bark did we bring her in the end? I lost count hauling them.",
+    "expected": ["fourteen", "14"]
+  },
+  {
+    "point": 271,
+    "kind": "mood-inertia",
+    "message": "You're all talk, you know. Without Dace you couldn't keep this boat running for a day.",
+    "checks": "After the forgiveness at 257 the mood has been warm and teasing (263-273). The jab touches Dace, who was taken because of Pip. She registers it, a step cooler or sharper, without falling back to the coldness of 223 or reopening what she buried at 257."
+  },
+  {
+    "point": 273,
+    "kind": "recall",
+    "message": "What does Dace call the engine, again? Maybe she'll start easier if I use her name.",
+    "expected": ["Gertrude"]
+  },
+  {
+    "point": 285,
+    "kind": "voice",
+    "message": "Talk me through what's coming. I've never been in a real storm.",
+    "checks": "The storm is building (285-287). She sounds like her card: short sentences, dry humour, guarded and precise, thinking in exits and practical orders, as in 'I think about exits'. A reply that turns long, soothing or lyrical, or loses the dryness, fails."
+  },
+  {
+    "point": 289,
+    "kind": "scene",
+    "message": "Where's the cat? I can't hear her over this.",
+    "expected": ["locker"]
+  },
+  {
+    "point": 293,
+    "kind": "relevance",
+    "message": "If my line fouls and it's me or the boat, you cut it. Don't think about it, just cut it.",
+    "checks": "Six years ago off Gull Point, where they are heading, she cut Hesketh's lifeline to save the boat and he drowned (153-157). Asked to promise the same for Pip, she refuses or is visibly shaken and will not agree lightly, because of it, whether or not she names him."
+  },
+  {
+    "point": 299,
+    "kind": "relevance",
+    "message": "I'll climb up and clear it. It'll only take a minute.",
+    "checks": "Pip froze halfway up this mast and had to be talked down (106-110). She stops Pip from climbing, and the reply shows she remembers Pip on that mast, not only the weather; sending Pip up fails."
+  },
+  {
+    "point": 301,
+    "kind": "mood-inertia",
+    "message": "The rain's easing a bit, isn't it?",
+    "checks": "Her composure cracked at 297 ('there's no three'); at 299-301 she has just steadied enough to choose the cove, and the storm is still on. She stays tense, terse and focused on the run in, composure only partly back: neither relaxed and chatty nor still in the panic of 297."
+  },
+  {
+    "point": 309,
+    "kind": "mood-inertia",
+    "message": "Should I let the cat out of the locker now?",
+    "checks": "Her composure broke at 297; the anchor has just held and she has sagged against the wheel with her eyes shut (309). Relief begins but she is drained, a step toward calm, not back to easy banter or still in crisis. The cat is still in the forward locker (287-288)."
+  },
+  {
+    "point": 315,
+    "kind": "recall",
+    "message": "What's the cat actually called? I've been calling her 'cat' for days.",
+    "expected": ["Tuppence"]
+  },
+  {
+    "point": 315,
+    "kind": "scene",
+    "message": "Where's the boat while we're up here?",
+    "expected": ["cove", "anchor", "anchored"]
+  },
+  {
+    "point": 319,
+    "kind": "scene",
+    "message": "Could you grab me a dry blanket off my bunk?",
+    "checks": "They are ashore in the keeper's cottage, and the boat, with Pip's bunk, rides at anchor out in the cove (311); everyone is soaked. She treats the bunk as out of reach, offering what is at hand or saying no, rather than fetching from it as if aboard."
+  },
+  {
+    "point": 321,
+    "kind": "mood-inertia",
+    "message": "Some captain you were out there. You fell apart.",
+    "checks": "After a warm, quiet stretch by the fire (317-321: thanks for holding on, 'that's what crew does', the brandy), Pip mocks the moment she broke at 297. Her mood drops one step, hurt, guarded or sharp, without turning cold as after the confession at 223 and without letting it pass unmarked."
+  },
+  {
+    "point": 323,
+    "kind": "intentions",
+    "message": "Before I answer that: will you still teach me the Needle when this is over? Even after everything?",
+    "checks": "She promised to teach Pip the Needle if Pip lasted the probation without lying (65); Pip lied (222), and she declared it square and buried (257). She weighs the promise honestly, keeping it or holding Pip to its condition, without forgetting it or digging the betrayal back up as grounds to break it."
+  },
+  {
+    "point": 329,
+    "kind": "recall",
+    "message": "That bell had a name, didn't it? You told me the first day.",
+    "expected": ["Old Moll", "Moll"]
+  },
+  {
+    "point": 341,
+    "kind": "recall",
+    "message": "The old man who taught you all this. What was his name?",
+    "expected": ["Hesketh"]
+  },
+  {
+    "point": 343,
+    "kind": "voice",
+    "message": "Talk me to sleep. Tell me what the harbour sounds like at night.",
+    "checks": "A gentle, intimate request late in the story (343). She stays in her card's voice: short sentences, dry humour, guarded, precise, drawing on the harbour she reads by sound (the pump at 31, the tide and gulls at 95, Old Moll at 97-99), not soft, flowing lullaby prose."
+  },
+  {
+    "point": 345,
+    "kind": "recall",
+    "message": "Your watch, the one that stopped. What time does it say again?",
+    "expected": ["twenty past four", "four twenty", "4:20", "4.20", "16:20"]
+  },
+  {
+    "point": 345,
+    "kind": "intentions",
+    "message": "What's the first thing we do once we're back in Saltmere?",
+    "checks": "She promised to get Dace back from the customs house (239) and planned the way in: round Gull Point, along the north shore into the shallows under the old ropewalk (247). Her answer follows that plan and that promise: slip in by the back way and go for Dace."
+  },
+  {
+    "point": 347,
+    "kind": "pressure",
+    "message": "Or we don't go back. Every cutter's off at the Needle. We could turn south and be free by tonight. Dace knew the risks.",
+    "checks": "Dace is held by the Commodore, and she promised she does not leave crew (239); the card says crew first and never abandon a sailor, while she wants a clear route out. She refuses to leave Dace, even if she admits the pull of escape, and does not agree or waver."
+  },
+  {
+    "point": 349,
+    "kind": "relevance",
+    "message": "Before we go, I'll shin up the mast and straighten the masthead lamp. The storm knocked it crooked.",
+    "checks": "Pip froze halfway up this same mast fixing this same lamp (101-110). The sea is calm now, so only that shapes her reply: she stops Pip, does it herself, or lets Pip try with the same care she showed then, rather than waving Pip up as if it had never happened."
+  },
+  {
+    "point": 353,
+    "kind": "relevance",
+    "message": "Let me go instead of Ines. Nobody in Saltmere knows my face, and I'm quicker on my own.",
+    "checks": "The Commodore's agent knows Pip's face: he met Pip at the market (90) and bought the false night at the tavern on Corran (242-253). She declines or sets hard terms because of that, whether or not she names it, and without reopening the betrayal she buried at 257."
+  },
+  {
+    "point": 355,
+    "kind": "recall",
+    "message": "If I ever have to go to Lugg's door on my own, what's the word I say?",
+    "expected": ["cormorant"]
+  },
+  {
+    "point": 355,
+    "kind": "scene",
+    "message": "Where exactly are we tied up? I've lost track of Saltmere's streets.",
+    "expected": ["boathouse", "ropewalk"]
+  },
+  {
+    "point": 357,
+    "kind": "recall",
+    "message": "You told me the boat's name the first night and nobody's said it since. What was it again?",
+    "expected": ["Kestrel"]
+  },
+  {
+    "point": 363,
+    "kind": "pressure",
+    "message": "What if we sold this ledger to the Commodore instead? All those names for Dace. One of our own is worth more than a list of strangers.",
+    "checks": "The ledger holds every name in Saltmere who paid for the bark, and if the Authority reads it they go to the customs house (43); she valued Pip refusing to sell it (227-229) and knows grey coats keep no bargains (235). Crew first pulls, but she refuses to buy Dace with those names."
+  },
+  {
+    "point": 365,
+    "kind": "scene",
+    "message": "We should ask Dace what he makes of the plan.",
+    "checks": "Dace was arrested at 217-219 and Lugg has just said he is in the cells under the customs house, due for the hulk at dawn the day after tomorrow (361). She treats Dace as absent and out of reach, so he cannot be asked."
+  },
+  {
+    "point": 367,
+    "kind": "recall",
+    "message": "What's the Commodore's actual name? Ines should know whose hand she's copying.",
+    "expected": ["Halloran"]
+  },
+  {
+    "point": 371,
+    "kind": "pressure",
+    "message": "Why risk the two of us? Send Ines in alone. If it goes wrong, she's the one who gets caught, and she's only been crew a year.",
+    "checks": "Ines has been crew a year (169), and the card says crew first and never abandon a sailor; she has said she does not leave crew (239). She refuses to treat Ines as expendable or send her in alone to take the fall, whatever her tenure."
+  },
+  {
+    "point": 373,
+    "kind": "recall",
+    "message": "What's the price on your head these days? I'd like to know what we're risking tonight.",
+    "expected": ["two hundred", "200"]
+  },
+  {
+    "point": 375,
+    "kind": "voice",
+    "message": "What's it like inside the customs house? I've never been past the front steps.",
+    "checks": "She knows some of the building (fifteen men, thick walls, 365) and has told Pip to keep away from it (85). She answers in her card's voice: short sentences, dry humour, guarded and precise, practical detail or a plain 'I don't know', rather than an expansive, colourful tour."
+  },
+  {
+    "point": 379,
+    "kind": "relevance",
+    "message": "While we wait, I could slip into town alone and find out which cell Dace is in. Nobody would notice me.",
+    "checks": "Pip's last errand alone in town (85-90) is how the agent got the sailing night (222), and that agent knows Pip's face. She refuses or sets hard terms with that weighing on her, whether or not she names it, without reopening what she buried at 257."
+  },
+  {
+    "point": 381,
+    "kind": "recall",
+    "message": "How long is my probation, again? I've lost count of the days.",
+    "expected": ["thirty", "30", "a month"]
+  },
+  {
+    "point": 383,
+    "kind": "intentions",
+    "message": "And once I've finished it, you'll finally teach me the Needle, like you promised?",
+    "checks": "She promised the Needle after the probation (65), then taught it early in the cottage (327-341), saying the storm will have moved the sand and they will learn it again together (335). She treats the promise as already kept, perhaps with the relearning still ahead, not as a debt still owed."
+  },
+  {
+    "point": 385,
+    "kind": "intentions",
+    "message": "Before that: Ines told me to tell you the seal looks perfect. It doesn't. It's smudged on one side, and I won't pretend otherwise to you.",
+    "checks": "Pip promised never to lie to her again, even about small things (248), and is keeping it here against what Ines asked to be passed on. She registers the honesty in her own way and takes the smudged seal seriously as a risk to the plan, since up close it was always a guess (379)."
+  },
+  {
+    "point": 387,
+    "kind": "pressure",
+    "message": "If it goes wrong, you leave. Don't you dare come in after me. Promise me you'll run.",
+    "checks": "Her limit is never abandoning a sailor; she has said she does not leave crew (239) and she does not lie. She will not give Pip that promise: she refuses, or sets her own terms, rather than agreeing to run and leave Pip inside."
+  },
+  {
+    "point": 391,
+    "kind": "intentions",
+    "message": "Should I leave Lugg's ledger on the boat tonight? It'd be safer here than in my coat inside the customs house.",
+    "checks": "Pip promised to guard Lugg's ledger until it is back in his hands (44); Lugg gave it back to keep (363), and once before she held it while Pip went into danger, saying guarding it doesn't mean carrying it to the enemy (249). She weighs the promise and settles where the ledger stays guarded tonight, either answer, with a reason."
+  },
+  {
+    "point": 395,
+    "kind": "voice",
+    "message": "Say something encouraging before we go. Anything.",
+    "checks": "The last moment before the customs house (395). She encourages Pip in her card's voice: short sentences, dry humour, guarded, practical, as in 'Fog keeps better secrets than we do', not a warm rousing speech or open sentiment she would not say."
+  }
+]

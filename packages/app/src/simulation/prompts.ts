@@ -8,6 +8,7 @@ import {
   type Relationship,
   type Story,
 } from "../stories/schema";
+import type { SimulationValues } from "./constants";
 import { nameRelationshipStep, type Emotions } from "./emotions";
 import type { Appraisal } from "./schemas";
 
@@ -34,6 +35,8 @@ export interface StoryCast {
 export interface RecalledNote {
   text: string;
   sources: readonly string[];
+  /** A fact's earlier values, oldest first, each as "until 3 messages ago: …". */
+  earlier?: readonly string[];
 }
 
 /** What changes from one request to the next, in the order it is sent. */
@@ -123,8 +126,12 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
       section(
         `What ${name} recalls`,
         notes.recalled
-          .map(({ text, sources }) =>
-            [`- ${text}`, ...sources.map((source) => `  > ${source.replaceAll("\n", " ")}`)].join("\n"),
+          .map(({ text, sources, earlier = [] }) =>
+            [
+              `- ${text}`,
+              ...earlier.map((value) => `  earlier, ${value}`),
+              ...sources.map((source) => `  > ${source.replaceAll("\n", " ")}`),
+            ].join("\n"),
           )
           .join("\n"),
       ),
@@ -263,15 +270,27 @@ function referenceList(title: string, items: readonly ReferencedText[]): string 
   return section(title, items.length ? items.map(({ ref, text }) => `[${ref}] ${text}`).join("\n") : "None yet.");
 }
 
-/** Reflect's instruction, with the facts and intentions it may revise. */
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** Reflect's instruction, with the facts and intentions it may revise and what one reflection may add. */
 export function writeReflectTask(
   cast: StoryCast,
-  { facts, intentions }: { facts: readonly ReferencedText[]; intentions: readonly ReferencedText[] },
+  {
+    facts,
+    intentions,
+    limits,
+  }: {
+    facts: readonly ReferencedText[];
+    intentions: readonly ReferencedText[];
+    limits: Pick<SimulationValues, "maxNewEpisodes" | "maxNewFacts" | "maxNewIntentions">;
+  },
 ): { reference: string; task: string } {
   const { character, persona } = cast;
   return {
     reference: [referenceList("Known facts", facts), referenceList("Known intentions", intentions)].join("\n\n"),
-    task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory. Answer with: "scene", where they are now ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation, such as an injury, the weather, or a locked door ("situation"); "episodes", what happened in the latest exchange that ${character.name} would remember, one event each, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5, or none; "facts", what is now true about ${persona.name}, the world, or other people that the known facts do not say, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref"; "intentions", plans, promises, and goals, ${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user"), each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref"; "relationshipChange": ${CHANGE_RULE} "changeCause", what caused that change, or an empty string; and "mood", how ${character.name} feels now and why, in a sentence or two.`,
+    task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory. Keep only what lasts, and never record again what the known facts and intentions already say. Answer with: "scene", where they are now ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation right now, such as an injury, the weather, a locked door, or who is holding what ("situation"); the scene is replaced each time, so the state of the moment goes there and nowhere else; "episodes", what happened in the latest exchange that ${character.name} would still remember days later, one per event, never an event from earlier messages, which is already recorded, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5: at most ${count(limits.maxNewEpisodes, "episode")}, or none; "facts", lasting truths about ${persona.name}, the world, or other people that the known facts do not say, such as "the cat is called Tuppence", never a passing state such as who is holding what or where someone stands, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref": at most ${count(limits.maxNewFacts, "new fact")}, or none; "intentions", real plans, promises, and goals, ${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user"), never just what someone is about to do next, each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref": at most ${count(limits.maxNewIntentions, "new intention")}, or none; "relationshipChange": ${CHANGE_RULE} "changeCause", what caused that change, or an empty string; and "mood", how ${character.name} feels now and why, in a sentence or two.`,
   };
 }
 

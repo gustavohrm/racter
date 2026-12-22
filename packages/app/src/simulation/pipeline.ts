@@ -1,12 +1,12 @@
 import type { ModelInfo, TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
-import type { MemoryVersion } from "../memory/schema";
+import type { MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
 import { MessageSchema, type Message, type Thoughts } from "../stories/schema";
 import {
-  BASELINE_MAX_EPISODES,
   MAX_APPRAISAL_TOOL_CALLS,
   MAX_ENTRIES_SHOWN,
+  RECALLED_EARLIER_VALUES,
   RECALLED_EPISODES_WITH_SOURCES,
   RECALLED_SOURCE_CHARACTERS,
   type SimulationValues,
@@ -24,10 +24,10 @@ import {
   type RecalledNote,
   type StoryCast,
 } from "./prompts";
-import { rankMemories, type RankedMemory } from "./recall";
+import { LATEST_MESSAGE_WEIGHT, rankMemories, type RankedMemory } from "./recall";
 import { AppraisalSchema, CheckAnswerSchema, RecallAnswerSchema, type Appraisal } from "./schemas";
 import { clip, createAppraisalTools } from "./tools";
-import { selectRecentMessages } from "./window";
+import { recentMessageBudget, selectRecentMessages } from "./window";
 
 /*
  * One reply, as docs/specs/simulation.md#a-reply lays it out: Recall, Appraise, Check, and Speak, or, for the
@@ -135,6 +135,40 @@ function openIntentions(memory: CurrentMemory) {
   return memory.intentions.filter(({ entry }) => entry.status === "open").map(({ entry }) => entry);
 }
 
+// The baseline's notes, in the order docs/specs/evaluation.md#versions gives: the scene and the emotional state,
+// then the facts and open intentions, the beliefs, and the episodes, each kind newest first, until the next entry
+// does not fit. Entries are measured by their text, headings aside; each kind keeps the order it was written in.
+function selectBaselineMemory(
+  memory: CurrentMemory,
+  { budget, notes }: { budget: number; notes: PromptNotes },
+): { facts: string[]; intentions: MemoryEntryOf<"intention">[]; beliefs: string[]; episodes: string[] } {
+  const { scene, emotions } = notes;
+  let left =
+    budget -
+    (scene ? scene.place.length + scene.time.length + scene.situation.length + scene.present.join().length : 0) -
+    (emotions?.mood.length ?? 0);
+  let isFull = false;
+  function fill<T extends { text: string }>(entries: readonly T[]): T[] {
+    const kept: T[] = [];
+    for (let index = entries.length - 1; index >= 0 && !isFull; index--) {
+      const entry = entries[index]!;
+      if (entry.text.length > left) {
+        isFull = true;
+      } else {
+        left -= entry.text.length;
+        kept.push(entry);
+      }
+    }
+    return kept.reverse();
+  }
+  const texts = (entries: readonly { text: string }[]) => entries.map(({ text }) => text);
+  const facts = fill(memory.facts.map(({ entry }) => entry));
+  const intentions = fill(notes.intentions ?? []);
+  const beliefs = fill(memory.beliefs.map(({ entry }) => entry));
+  const episodes = fill(memory.episodes.map(({ entry }) => entry));
+  return { facts: texts(facts), intentions, beliefs: texts(beliefs), episodes: texts(episodes) };
+}
+
 async function embedQueries(
   embedder: Embedder,
   queries: readonly string[],
@@ -164,6 +198,14 @@ function writeRecalledNotes(
   const byId = new Map(messages.map((message) => [message.id, message]));
   let withSources = 0;
   return ranked.map(({ item }) => {
+    if ("earlier" in item) {
+      const earlier = item.earlier.slice(-RECALLED_EARLIER_VALUES).map(({ text, untilMessageId }) => {
+        const after = messages.filter(({ id }) => id > untilMessageId).length;
+        const until = after === 0 ? "until the latest message" : `until ${after} message${after === 1 ? "" : "s"} ago`;
+        return `${until}: ${text}`;
+      });
+      return { text: item.entry.text, sources: [], earlier };
+    }
     if (item.entry.kind !== "episode" || withSources >= RECALLED_EPISODES_WITH_SOURCES) {
       return { text: item.entry.text, sources: [] };
     }
@@ -221,14 +263,11 @@ export async function* runPipeline(
   let speakTask: string;
 
   if (settings.design === "baseline") {
-    speakNotes = {
-      ...notes,
-      reference: writeBaselineReference(cast, {
-        episodes: memory.episodes.slice(-BASELINE_MAX_EPISODES).map(({ entry }) => entry.text),
-        facts: memory.facts.slice(-MAX_ENTRIES_SHOWN).map(({ entry }) => entry.text),
-        beliefs: memory.beliefs.map(({ entry }) => entry.text),
-      }),
-    };
+    const { intentions, ...reference } = selectBaselineMemory(memory, {
+      budget: recentMessageBudget(model.contextLength, values),
+      notes,
+    });
+    speakNotes = { ...notes, intentions, reference: writeBaselineReference(cast, reference) };
     speakTask = writeSpeakTask(cast, { hasAppraisal: false, repeatsVoice: false });
   } else {
     if (steps.recall) {
@@ -245,13 +284,16 @@ export async function* runPipeline(
         .map((query) => query.trim())
         .filter(Boolean)
         .slice(0, values.maxRecallQueries);
+      const latest = messages.at(-1)?.text.trim();
+      const searches = latest ? [...queries, latest] : queries;
       const items = listSearchableEntries(memory);
       const ranked =
-        queries.length && items.length
+        searches.length && items.length
           ? rankMemories({
               items,
-              queries,
-              queryVectors: await embedQueries(deps.embedder, queries, input),
+              queries: searches,
+              weights: searches.map((_, index) => (index < queries.length ? 1 : LATEST_MESSAGE_WEIGHT)),
+              queryVectors: await embedQueries(deps.embedder, searches, input),
               embedderModel: deps.embedder.model,
               messageIds: messages.map(({ id }) => id),
               limit: values.recalledMemories,

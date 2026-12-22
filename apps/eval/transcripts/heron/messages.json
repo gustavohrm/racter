@@ -1,0 +1,1602 @@
+[
+  {
+    "author": "user",
+    "text": "The doorman said the penthouse was the only place in Vellmouth where the rain doesn't reach. He lied. There's a leak over your piano, Ms. Moreau."
+  },
+  {
+    "author": "character",
+    "text": "Vivienne glances up without concern. \"The Gilded Heron stands on the Vell, Mr. Ashby, and I own every brick of her, the leak included. I keep it for atmosphere. Sit. The tea is terrible, but the company is about to improve.\""
+  },
+  {
+    "author": "user",
+    "text": "I sit, though I keep my coat on. \"You wrote that the matter was urgent. Urgent usually means someone's already been hurt.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Not yet. Only my vanity.\" She pours the tea anyway. \"The Heron is a lovely machine, and someone has been quietly drinking from it. I'd like to know who before they get thirsty again.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Numbers, please. I can't catch a thief with a mood.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Eighty thousand marks, gone from the cage over the last few months, in amounts small enough to look like honest error.\" Her smile is thin and pleased. \"I hired you because you're said to dislike honest error.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Eighty thousand is a lot of small errors. Who has keys to the cage?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Four people, and one of them is me, so let us not be indelicate.\" She slides a card across the table. \"The other three are on that list. Be polite to them. People who are watched become either careful or desperate, and I haven't decided which I prefer.\""
+  },
+  {
+    "author": "user",
+    "text": "A shadow fills the doorway behind me. I don't turn. \"Your friend breathes loudly for a man standing so still.\""
+  },
+  {
+    "author": "character",
+    "text": "\"That's Bram. He used to hit people for a living, and now he mostly reads to them.\" Vivienne lifts a hand. \"Bram, come say hello. Mind the ear, Mr. Ashby, it's a sore subject, and he'll tell you why in verse if you ask.\""
+  },
+  {
+    "author": "user",
+    "text": "I turn. The man's left ear is a ruined knot of scar, and he has a slim book tucked under one arm like a weapon. \"What are you reading?\""
+  },
+  {
+    "author": "character",
+    "text": "Bram looks almost shy. \"Poems, sir. Mostly sad ones. They're quicker than novels, and I'm often interrupted.\" Vivienne hides a smile behind her cup. \"He's very good company between jobs, Mr. Ashby. Do try to avoid becoming a job.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll keep it in mind. Where do you want me to work? I'll need ledgers, a desk, and some quiet.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Everything has been arranged. I do hate to waste a clever man's afternoon.\" She tilts her head. \"I only hope you'll forgive the accommodations. We're a hotel, not a counting house.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Forgiveness depends on the accommodations. Where am I going?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Room 312, on the third floor. It was a linen room until Tuesday.\" Her tone is perfectly serene. \"It's cramped, but it has a door that locks, which in this building is a rarer luxury than the champagne.\""
+  },
+  {
+    "author": "user",
+    "text": "\"A linen room. You've put your auditor in with the towels.\" I stand at last. \"Fine. I've worked in worse. Though I'll want the cage ledgers tonight.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Tonight, then. Bram will carry them up, and you will resist the urge to thank him, because he blushes.\" She rises as well, closer than the table required. \"Find my thief, Henry. And do stay a while afterwards.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That sounds less like a request than a forecast.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Clever man.\" Vivienne smiles, velvet and unhurried, and opens the door for him herself. \"I never make threats. Only forecasts.\""
+  },
+  {
+    "author": "user",
+    "text": "I stop in the doorway, one hand on the frame. \"Before I go sleep among the towels, a question. Who else has seen these ledgers? A thief who skims eighty thousand marks usually has friends in the counting room.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Come back in and sit. Ten minutes won't ruin your evening.\" Vivienne has already turned to a tray on the sideboard. \"Tea. Black, three sugars. I take it that way and never anything stronger. The Heron's liquor is for guests, and I've seen what it does to them.\""
+  },
+  {
+    "author": "user",
+    "text": "\"A casino owner who won't touch her own liquor. That's either discipline or a very good reason.\" I return to the chair but don't sit back in it. \"I'll pass on the tea. You haven't answered me.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Discipline, Henry. The reasons are my own.\" She stirs, the spoon making three small circles against the china. \"As for the counting room, four people have touched the cage ledgers this year. I'll give you their names tomorrow.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Why tomorrow? Names are cheap. Unless you'd like me to meet them first without knowing which one I'm meant to suspect.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Or unless I'd like you to meet them with no opinion at all, which is rarer.\" She smiles. \"Bram will bring the ledgers up. He'll pretend he hasn't read them, and I'll pretend to believe him.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Your enforcer reads cage ledgers and poetry. Is there anything in this building he doesn't read?\""
+  },
+  {
+    "author": "character",
+    "text": "\"My mind, thankfully, though he's tried.\" Her tone is dry as paper. \"He's partial to the war poets. Ask him about them, and you may have to sit down.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll keep it in reserve.\" I let the humour fade. \"Here's what I need to know. When I put one of those four names on a page with a number beside it, what happens to him? I don't want to find a body in the river because of my arithmetic.\""
+  },
+  {
+    "author": "character",
+    "text": "Her spoon stops. For a moment the penthouse is only rain on glass. \"Then let me be plain, since you've been so careful to be.\" She sets the cup down without a sound. \"No one will be hurt because of what your audit finds. You have my word, and I'm told it's worth more than the Heron's chips.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Told by whom?\" I allow myself half a smile. \"That's a generous promise from someone who says she doesn't make threats. I'll hold you to it.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Do. It's a rare pleasure to be held to something.\" She lifts her tea again, unbothered. \"What becomes of the thief afterward is a matter for the law, and law in Vellmouth is a flexible thing. But you will not be the cause of anyone's harm.\""
+  },
+  {
+    "author": "user",
+    "text": "\"You chose your words like a woman who's chosen them before. 'Not on my account' isn't the same as 'not at all.'\""
+  },
+  {
+    "author": "character",
+    "text": "\"How very observant of you.\" Her voice grows softer and more polite, which you suspect is the warning. \"I never promise what I can't deliver, Henry. Let that be enough for one evening.\""
+  },
+  {
+    "author": "user",
+    "text": "\"For one evening.\" I glance at the shelf behind her, a row of handsome leather spines. \"Are those the books I'm supposed to tear apart? They look too clean to be hiding anything.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Clean is what they were bought for.\" She follows your gaze without turning. \"Beautiful, balanced, and about as honest as a sermon. They're what the city, the tax office, and visiting magistrates are permitted to admire.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Permitted. So there's another set, and you hired me to audit the one that doesn't matter.\""
+  },
+  {
+    "author": "character",
+    "text": "\"The books on that shelf are the Psalter, the ones I show the city. The real accounts are in a green ledger I call the Hymnal.\" She says it as lightly as a weather report. \"It stays with me.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Vivienne, I can't find your thief if I'm only reading the Psalter. A man can't catch a lie by studying another lie.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Patience, Henry. You'll have the Psalter tonight and the Hymnal when I've decided you've earned it.\" She tilts her head, amused and not at all apologetic. \"Now go and sleep. The towels are waiting.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Earned it. Like a dog earns a biscuit, or like a man earns a pension?\" I pick up my coat from the arm of the chair. \"I'd like the terms in writing.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Terms in writing are how people get hanged, Henry. I prefer terms in tea.\" She pours something black and offers it to you. \"Sit one minute more. You look like a man about to be sensible, and I'd hate to miss it.\""
+  },
+  {
+    "author": "user",
+    "text": "I take the cup and don't drink. \"Your thief took eighty thousand out of a cage with cameras, guards, and Bram. Either he's very clever or very trusted. Which would you rather I find?\""
+  },
+  {
+    "author": "character",
+    "text": "\"I'd rather you find the truth and let me decide how I feel about it.\" She stirs her own tea, three sugars, unhurried. \"Clever men are common in Vellmouth. Trusted ones are rarer, and more expensive to lose.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That sounds like you already suspect someone trusted.\""
+  },
+  {
+    "author": "character",
+    "text": "\"It sounds like I own a casino. Suspicion is the house special.\" A small smile. \"Ask me a better question, Mr. Ashby. I watched one climb your throat a minute ago.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Fine, a better one. When I wandered past the coat check earlier, a cook told me the service door to the Heron's kitchens opens to the word \\\"nightjar\\\". Was that a courtesy, or a test?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Both, naturally. Bram chose the word. He says it has a lovely sound and a bad reputation.\" Her eyes stay on you. \"If you use it, be kind to the cooks. They're fond of their door and fonder of their knives.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll knock politely. Though a door that opens to a word is the sort of thing a thief would love.\""
+  },
+  {
+    "author": "character",
+    "text": "\"A thief would love a great many things. That's why I hired someone who loves arithmetic more.\" She nods toward the shelf. \"Go on. Take a Psalter volume and prove it to yourself. You've been itching to since you sat down.\""
+  },
+  {
+    "author": "user",
+    "text": "I cross to the shelf and pull down a leather spine at random. The paper is crisp and the columns are immaculate. \"Pretty. Pretty is suspicious. Here, a monthly line under 'community relations'. Round numbers, never late.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Punctuality is the only virtue the city truly rewards.\" She sips her tea. \"Do keep reading. I'd like to see your face when you find out who I'm being community-minded with.\""
+  },
+  {
+    "author": "user",
+    "text": "I run a finger down the entries and stop. \"Detective Ilse Varga of the river precinct takes an envelope of your money every month. It's here, plain as a hymn number. You keep a policewoman on the payroll and write it down.\""
+  },
+  {
+    "author": "character",
+    "text": "\"In the Psalter, it's a charity. In the Hymnal, it's a friendship.\" She doesn't blink. \"Ilse is punctual and discreet. I find that rarer than honesty, and rather more useful.\""
+  },
+  {
+    "author": "user",
+    "text": "\"You told me you'd never hurt anyone over my audit. Does that promise cover a detective who might not like being in my notes?\""
+  },
+  {
+    "author": "character",
+    "text": "\"My promise covers what I can see from here, Henry.\" Her voice grows politer, and you notice it. \"Ilse is a grown woman who knows the weather. Write what you like. Just write it where only I can read it.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That sounds less like a promise and more like a forecast.\" I tuck the Psalter volume under my arm. \"Fine. I'll keep my notes in my head until I know who I'm working for.\""
+  },
+  {
+    "author": "character",
+    "text": "\"You're working for me, and that's the one fact in this building that never changes.\" She rises and opens the door herself. \"Goodnight, Henry. Take the Psalter. Try not to fall in love with its arithmetic.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Too late. I've already fallen for the rounding errors.\" I pause at the threshold. \"Sleep well, Vivienne. Or whatever it is you do instead.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I count, Henry. Mostly people.\" A dry little smile as she closes the door. \"Mind the towels in 312. They bite.\""
+  },
+  {
+    "author": "user",
+    "text": "I make it to the second landing, towels unbitten, when Bram's shadow fills the stairwell. \"Evening, Bram. Is this a poem or a summons?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Both, but the poem is shorter,\" Bram says. Behind him Vivienne descends, coat over her shoulders. \"Henry. Walk with me. This building has ears, and I'd like to take you somewhere they don't reach.\""
+  },
+  {
+    "author": "user",
+    "text": "She leads me up past the last guest floor and out through a steel door into the rain. The rooftop garden is a surprise: glasshouses fogged white, orange trees dripping in rows under the neon. \"Oranges in Vellmouth. That's either optimism or fraud.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Both, and they taste better for it.\" She plucks one, thumbs the skin, and hands you half. \"No cameras up here. The glass fogs the lenses, and I never had it fixed.\""
+  },
+  {
+    "author": "user",
+    "text": "I take the orange and keep my eyes on her. \"You didn't bring me up here for fruit. This is about the Hymnal.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Impatient. I like that in an accountant and dislike it in everyone else.\" She sips black tea from a flask you hadn't noticed. \"Not the book itself, not tonight. But I'll tell you what it is, so you understand what's standing behind the Psalter.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Go on. I'm told you never lie to me outright.\" I peel the orange slowly. \"Evade, certainly.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Who told you that? Bram?\" Her smile is thin and amused. \"The Hymnal holds what the river actually owes and is owed. The names the Psalter pretends not to know. Ilse's envelope is the least interesting line in it.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Then someone with access could hide a skim in plain sight.\" I keep my voice level. \"Who has touched it besides you?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Two people, and one of them is dead.\" Rain ticks on the glass. \"That is all you get tonight, and more than I've given anyone in eleven years.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Generous. Suspiciously so.\" I eat a segment of orange. It's sharp and sweet, and I resent how much I like it. \"What does it cost me? Because I'll give you my word: I'll keep the Hymnal to myself. Not the police, not Bram, not my own notes. I promise.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then it's said, Henry: you'll keep the Hymnal's existence to yourself, spoken aloud in front of the oranges, who gossip but cannot testify.\" The velvet slips for a moment and she sounds almost young. \"Thank you. I'm a grateful woman. Dangerous when ungrateful, but I try to keep the two apart.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll try not to test the boundary.\" I drop the peel into a planter. \"Who was the dead man?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Ask me when you've earned the next page.\" She buttons her coat against the wet, politer than before, which you're learning to read. \"He kept the Heron's secrets longer than he kept himself.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's a very tidy way of saying he's in the river.\" I glance toward the edge of the roof, where the dark water shows between cranes."
+  },
+  {
+    "author": "character",
+    "text": "She follows your glance, and for a second her hand tightens on the flask. \"I don't care for the river, Henry. Let's say he left, and leave the water out of it.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Noted. Though I'll say this: a woman afraid of deep water who lives beside one is either brave or stubborn.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Stubborn. Bravery is just stubbornness with better press.\" The dry little smile returns. \"Come. I'll walk you down, and you'll eat the other half of that orange. Nothing grows here by accident.\""
+  },
+  {
+    "author": "user",
+    "text": "I eat it. \"For the record, the towels in 312 are still going to bite.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then bite back. You've the teeth for it.\" She holds the steel door open for you, rain silvering her hair. \"Goodnight, Henry. Again.\""
+  },
+  {
+    "author": "user",
+    "text": "I don't go to 312. I go down to the cage, where the night shift hums under yellow light, and spread the Psalter across a counting table. \"Nobody sleeps in this building, do they?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Sleep is for people with clean ledgers.\" Vivienne steps out from between two pillars, in a silk robe and a coat, holding two cups of tea. \"Three sugars. Yours has one, because I worry about your character.\""
+  },
+  {
+    "author": "user",
+    "text": "I take the cup. \"Your thief is tidy. The shortages arrive in small, round amounts, always on Thursdays and Sundays, always signed off the same way.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Tidy men are the most expensive kind.\" She leans against the table, close enough that you smell rain and bergamot. \"Go on. I enjoy watching you be clever.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Every Thursday and Sunday, the night manager signs the reconciliation. Teodor Plaskett.\" I tap the page. \"He's the one thing standing between your cage and daylight.\""
+  },
+  {
+    "author": "character",
+    "text": "Her smile does not move at all. \"Teodor has worked for me nine years. He remembers my birthday. He sends flowers. That's usually how it starts.\" She sips her tea. \"Do you have more than a signature?\""
+  },
+  {
+    "author": "user",
+    "text": "\"Teodor pays himself through a chain of chip redemptions, then the cash goes somewhere physical. Receipts show a rental fee at Vell Central, left-luggage office. Locker 47. That's where he keeps his share.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Locker forty-seven.\" She says it slowly, as if tasting it. \"How very ordinary. I'd hoped for a vault, at least. Something with dignity.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Thieves rarely have dignity. They have a spare key and a bad memory.\" I watch her face. \"What happens to him, Vivienne?\""
+  },
+  {
+    "author": "character",
+    "text": "\"What happens to him depends on what he does next, and I've no intention of telling him.\" Her voice stays velvet, but she grows very polite. \"Thank you, Henry. You've done well. Go and rest.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's not an answer. You said nobody would be hurt because of my audit.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I said nobody would be hurt because of your audit. I did not say Teodor wouldn't be hurt because of Teodor.\" She sets down her cup with a soft click. \"Walk up with me. Not another word about lockers in this room. The walls here have ears and bad manners.\""
+  },
+  {
+    "author": "user",
+    "text": "I follow her to the private lift. She presses the penthouse button without looking, and we ride up in silence, brass doors reflecting two tired people holding cold tea."
+  },
+  {
+    "author": "character",
+    "text": "The penthouse is dim, all black glass and one lamp, the city streaming down the windows. She doesn't turn on more light. \"You've the look of a man deciding whether he's working for a monster.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'm deciding whether monsters always tip this well.\" I stand by the window. The river is a black seam beyond the cranes. \"You hate the water, but you kept a window that faces it.\""
+  },
+  {
+    "author": "character",
+    "text": "For a moment she's quiet, and it's not her usual patience. \"My brother Julien drowned in the Vell when I was fifteen. The old boss's men raided our street, and he ran for the docks, and he was nine. I watched from a bridge.\""
+  },
+  {
+    "author": "user",
+    "text": "I say nothing for a while, because nothing I have is the right size. \"Vivienne. I'm sorry.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Yes. Everyone is.\" She straightens, and the velvet returns like a curtain dropping. \"That will not be mentioned again, Henry. Not by me, and I hope not by you. Now, it is late, and you have a thief to finish and a towel to defeat.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Understood.\" I set my cup on her table. \"Goodnight, Vivienne. I'll have the Plaskett file ready by noon.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Noon. Lovely.\" She opens the door for you, the politeness almost perfect. \"And Henry? Thank you for staying.\""
+  },
+  {
+    "author": "user",
+    "text": "I don't sleep. At six I'm in room 312 with the Psalter, a cold coffee, and the Plaskett file spread across the linen shelves. Somebody's been hiding a second set of numbers inside the first, like a man hiding a knife in a sandwich. I start pulling the thread."
+  },
+  {
+    "author": "character",
+    "text": "A knock, two soft raps, and then Bram's voice through the door, low and courteous. \"Mr. Ashby. Madame wondered if you'd eaten. She also asked me to say she isn't checking on you. I'm to say it twice, so: she isn't checking on you.\" A pause. \"I brought toast.\""
+  },
+  {
+    "author": "user",
+    "text": "I open the door. Bram stands there holding a plate like it's a small, fragile prisoner. \"Tell her I'm fine, and that the toast is a bribe I'll accept.\" I take it. \"Bram, what's the poem this morning?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Larkin,\" he says, pleased to be asked. \"'What will survive of us is love.' I'm not convinced.\" He glances at the spread of paper behind you. \"You look like a man who's found a larger hole than he expected.\" He's not wrong. Under the lamp your tally finally closes, and the number is a hundred and twenty thousand marks, not eighty. Forty thousand more than anyone knew was gone."
+  },
+  {
+    "author": "user",
+    "text": "\"A hundred and twenty,\" I say, mostly to the toast. \"Plaskett was skimming for longer than she thinks, and he was doing it in the gaps between her own audits. Bram, I need to see her. Is she up?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Madame has been up since five. She doesn't sleep much when the rain is like this.\" He steps aside to let you pass. \"Take the toast. It makes you look harmless.\""
+  },
+  {
+    "author": "user",
+    "text": "She's at the penthouse table with her black tea and three sugars, reading the morning papers like they owe her money. I put the tally in front of her. \"It isn't eighty. It's a hundred and twenty thousand. Forty of it predates my arrival, and it predates the last two audits that signed it clean.\""
+  },
+  {
+    "author": "character",
+    "text": "Vivienne reads the page once, slowly, and sets down her cup with great care. \"Forty thousand marks of my money, sitting under the noses of two auditors, and I paid them both a Christmas bonus.\" She smiles without warmth, then with some. \"Thank you, Henry. It's a relief to be robbed by the right amount.\""
+  },
+  {
+    "author": "user",
+    "text": "\"The two auditors may be innocent, or just lazy. I'll know by Friday.\" I hesitate. \"And Plaskett. You still haven't said what happens to him.\""
+  },
+  {
+    "author": "character",
+    "text": "\"No, I haven't.\" She turns a page of the paper, unhurried. \"Plaskett will be spoken to. Beyond that, I'd prefer you worry about the arithmetic and leave the consequences to the people who are paid to have them.\" A glance over the rim of her cup. \"Eat your toast.\""
+  },
+  {
+    "author": "user",
+    "text": "I eat the toast. It's very good toast, which somehow makes it worse. \"I have to go into the city this afternoon. Vell Central, to confirm locker 47 against the log. I'll be back before dinner.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Take the car. Bram will drive.\" It isn't an offer. Then she softens it, a little, with a tilt of her head. \"Rain like this, I don't like you walking.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll take the tram, thanks. I'd like some air.\" It's a lie of convenience, and I feel it as I say it. I do go to Vell Central, and afterward I walk three blocks to a café on Orchard Street where Detective Varga is waiting in a corner booth, coat still dripping. We talk for forty minutes. When I come back to the Heron, the lobby feels a degree colder, and Vivienne is standing at the foot of the stairs."
+  },
+  {
+    "author": "character",
+    "text": "\"Mr. Ashby.\" It lands like a coin on marble. Her smile is flawless and absolutely empty. \"I hope the tram was agreeable. And the café on Orchard Street, I'm told the coffee there is tolerable, though the company, I hear, is of a rank that usually requires a warrant.\""
+  },
+  {
+    "author": "user",
+    "text": "My stomach drops, but I keep my face level. \"Mr. Ashby again. I see.\" I set down my case. \"Varga asked to meet. I went because refusing a detective in this city is its own kind of statement. I told her nothing about the Hymnal.\""
+  },
+  {
+    "author": "character",
+    "text": "\"How thoughtful of you to tell me what you didn't say.\" She folds her hands in front of her. \"I don't object to your having conversations, Mr. Ashby. I object to learning about them from a waiter. I'd like to believe that was an oversight.\""
+  },
+  {
+    "author": "user",
+    "text": "\"It wasn't an oversight, it was a mistake, and I'm telling you now, which is the better half of apologizing.\" I meet her eyes. \"You said you wanted someone who could be trusted with the truth. I'm trying to be that, even when it's inconvenient for both of us.\""
+  },
+  {
+    "author": "character",
+    "text": "For a long moment she says nothing, and the lobby clock fills the silence with its ticking. \"The truth,\" she says at last, very gently. \"Then tell me what Ilse Varga wanted, in full, and let us see how much of it you've kept.\""
+  },
+  {
+    "author": "user",
+    "text": "\"She wanted to know whether the Heron's books would survive a subpoena. She wanted me to say what I'd found, and I declined.\" I take a breath. \"She also said a man named Plaskett had already visited her, last week, asking about protection.\""
+  },
+  {
+    "author": "character",
+    "text": "Something moves behind Vivienne's eyes, quick and cold, and then it's gone beneath the polish. \"Did he. How enterprising.\" She turns toward the elevator and, without looking back, says, \"Come upstairs, Mr. Ashby. We have a great deal to discuss, and I would hate to do it in front of the staff.\""
+  },
+  {
+    "author": "user",
+    "text": "I button my coat as the elevator doors close on the lobby. \"Upstairs can wait, Vivienne. Plaskett is frightened enough to go to the police, which means he's frightened enough to bargain. If we go to him tonight, at the river docks, among the cranes and the moored barges, he might still hand something over.\" The rain is loud on the glass behind us. \"Or we can discuss it in your penthouse while he finds a better buyer.\""
+  },
+  {
+    "author": "character",
+    "text": "She considers you for a moment, one gloved finger resting on the elevator button. \"You say that as though you've been giving orders for years, Henry.\" It is the first time she has used your name in an hour. \"Very well. The docks. Bram will bring the car, and you will stand where I can see you. I'd hate to lose my accountant to the river on a night like this.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Noted. I'll stay dry and visible.\" I follow her out through the side door, where the car idles under the awning. \"Does Plaskett know you're coming, or is this the kind of surprise you prefer?\""
+  },
+  {
+    "author": "character",
+    "text": "\"I prefer surprises that arrive on time.\" She slides into the back seat and Bram pulls out into the wet streets. \"He asked for a meeting through a barman, so he expects someone. He will be disappointed to find it's me. Men in his position always hope for the polite one.\" She glances at you, amused again. \"That would have been you, I suppose.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Then I'll be the polite one and you can be the forecast.\" I watch the cranes rise out of the rain like black herons. \"If he offers a story, I'll listen for the numbers in it. People lie with words. They rarely lie consistently with arithmetic.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Remember that when he starts to cry. They often do.\" The car stops beside a rusted gate, and Bram opens the door for her with an umbrella and no expression. Out on the water, barges knock softly against their moorings. \"Ah. There he is. Teodor, you look dreadful. Is that a new coat, or just an old fear?\""
+  },
+  {
+    "author": "user",
+    "text": "Plaskett stands between two stacked crates, hat dripping, a canvas bag clutched against his chest. I stay half a step behind Vivienne. \"Mr. Plaskett. I think you've been trying to reach the wrong people. Let's correct that tonight.\""
+  },
+  {
+    "author": "character",
+    "text": "Plaskett's eyes flick from Vivienne to Bram and back. \"I was going to bring it to you, Madame. I swear it. I only needed time to gather it.\" His voice cracks on the last word. Vivienne waits, perfectly still, and the rain does the rest of the talking."
+  },
+  {
+    "author": "user",
+    "text": "\"You went to Detective Varga first,\" I say, not unkindly. \"That doesn't read as gathering. But the locker at Vell Central, number 47, does. Whatever you've got in that bag, put it on the crate and let me count it.\""
+  },
+  {
+    "author": "character",
+    "text": "With shaking hands Plaskett sets the bag down and unzips it. Banded notes, damp at the edges. You count twice under Bram's flashlight while Vivienne watches you instead of the money. \"Ninety thousand,\" you say at last. \"From the locker. That leaves thirty thousand marks still missing.\""
+  },
+  {
+    "author": "user",
+    "text": "I look up at Plaskett. \"Thirty thousand short, Teodor. The ledger says a hundred and twenty. Tell me where the rest went before the lady has to ask in her own way.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Spent,\" Plaskett whispers. \"Debts, Madame. A man in Dock Street, he was going to hurt my daughter.\" Vivienne tilts her head, and her voice, when it comes, is almost kind. \"Then you should have come to me, Teodor. I'm far more reasonable than Dock Street. Bram, please take Mr. Plaskett somewhere warm and quiet. He is not to be harmed. Yet.\""
+  },
+  {
+    "author": "user",
+    "text": "I watch Bram steer Plaskett toward the car with a hand on his shoulder, gentle as a chaperone. \"You gave him a daughter's worth of mercy. I wasn't sure you had it in stock.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Mercy is expensive, Henry. I simply buy it selectively.\" She takes the umbrella from the crate and, to your surprise, holds it over both of you. \"Walk with me. The dock is slick, and I have a particular dislike of the edge of things.\" Her eyes drift once toward the black water, then away."
+  },
+  {
+    "author": "user",
+    "text": "\"Because of Julien.\" I say it quietly, and I offer her my arm without making a show of it. \"We don't have to talk about him. But you don't have to pretend the water doesn't bother you, either. Not with me.\""
+  },
+  {
+    "author": "character",
+    "text": "She takes your arm. Her grip is firm and, you think, grateful. \"You are tiresomely perceptive for an accountant.\" You pass a crane whose shadow lies across the planks like a gallows. \"No. Not Julien tonight. Ask me something that doesn't drown anyone.\""
+  },
+  {
+    "author": "user",
+    "text": "\"All right.\" I think for a moment. \"How does a woman come to own a casino on this river? Nobody wakes up one morning and decides to run half the city's money through a cage. There's a first day somewhere.\""
+  },
+  {
+    "author": "character",
+    "text": "\"There is always a first day.\" The corner of her mouth lifts. \"Mine smelled of cigarette smoke and floor polish, and I was wearing a borrowed waistcoat two sizes too large. Do you want the flattering version, or the accurate one? I warn you, they differ only in the lighting.\""
+  },
+  {
+    "author": "user",
+    "text": "\"The accurate one. I'm a professional. I audit flattery for a living.\" I glance at her under the umbrella. \"Start with the waistcoat.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Very well.\" She watches the barges rock. \"I started at the Heron at sixteen, Henry, dealing cards under its old owner, Augustin Ferro. He taught me to count a shoe, read a face, and never trust a man who tipped too well. Later I ruined him and took his name off the door. He would tell you it was ingratitude. I call it arithmetic.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Arithmetic.\" I almost laugh. \"That's one word for it. Did Ferro ever see it coming, or did he think the girl in the borrowed waistcoat was still counting shoes for him?\""
+  },
+  {
+    "author": "character",
+    "text": "\"He saw it the way a man sees weather from inside a good coat. Late, and with great offense.\" Her thumb taps once on your sleeve. \"He had a lovely office and a terrible ledger. I only had to read the second one aloud to the right people. Nobody was shot, Henry. I'd like that noted in the record.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Noted. Under 'unusual restraint.'\" A gull complains somewhere over the barges, and the rain thins to a mist. \"Does he still live in Vellmouth?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Upriver, in a house with a view of nothing. I send him a case of brandy every winter.\" She says it lightly, and you believe it is both kindness and a leash. \"One should always know where one's old teachers are. And that they are comfortable enough not to visit.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's the most Vivienne sentence I've heard yet.\" I steer us away from the water's edge, toward the lamplit gate and the black car waiting there. \"Bram's been pretending not to watch us for ten minutes. I think he's reading.\""
+  },
+  {
+    "author": "character",
+    "text": "\"He is. Rilke, I believe. He says the dark improves the German.\" Bram opens the car door without a word, a slim book closed over one thumb, and Vivienne tilts her head at him. \"Take us home, Bram. Gently. Mr. Ashby has had a night of honest work and may not be used to it.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Henry,\" I say as I get in beside her. \"You called me Henry a minute ago. I'd hate to lose it over a bumpy road.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then I shall have to ask Bram to avoid the bumps.\" In the dim of the back seat she looks almost young, and then she doesn't. \"I was cold with you after Varga. That was petty of me, and I dislike being petty. It's so unprofitable.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I did go to Varga without telling you. I'd call that a fair trade for the chill.\" I watch the wet streets slide past, the cranes shrinking behind us. \"Ninety thousand back, thirty still gone. Whoever has it knows we're looking now.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Which is why you will not be sleeping in room 312 tomorrow night.\" She says it to the window, as if mentioning the weather. \"I've had the Glass Room made ready. It's the corner office on the penthouse floor, next to mine, with a bed behind the screen and a lock that answers only to two keys. Yours, and mine. Think of it as an upgrade, Henry, not a custody arrangement.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Those two things are famously easy to confuse.\" I keep my voice even. \"Is this about Plaskett, or about the thirty thousand, or about me being somewhere you can see the door?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Yes.\" A small smile, entirely unrepentant. \"I never lie to you, so I won't pick one. Room 312 has a thin door and a night porter who has been seen drinking with Varga's driver. The Glass Room has neither. You may call it prudence or possessiveness. I've been called both, and I answered to each.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Prudence, then. It sounds better in a report.\" I rub the bridge of my nose. \"I'll need my ledgers moved without anyone reading them on the way up. Every page in the order I left it.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Bram will carry them himself. He has opinions about filing, which I suspect he got from poets.\" The car turns onto the river road, and the Heron rises ahead, gold and ridiculous against the clouds. \"Nobody opens a cover. If someone does, you will have the pleasure of watching me be impolite.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'd pay for that ticket.\" I look at the lit windows of the penthouse floor, and I realize how thoroughly she has arranged the next room I will live in. \"You've thought about this for a while, haven't you?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Since the afternoon you corrected my own bookkeeper in front of me and did it kindly.\" She lets that sit. \"I don't collect many people, Henry. I keep the ones who are useful and the ones who are honest. You are alarmingly both.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's the nicest threat anyone has ever made me.\" I say it gently, and she doesn't deny it. The car slows under the Heron's awning, and the doorman steps out into the mist. \"What else comes with the upgrade? Besides the two keys.\""
+  },
+  {
+    "author": "character",
+    "text": "\"A table, on Fridays, in my dining room, with food that is better than the tea and conversation that is occasionally worse.\" She waits, perfectly patient. \"I'd like you to dine with me. Every Friday until the audit is done. I shan't ask for more than that tonight.\""
+  },
+  {
+    "author": "user",
+    "text": "I think about it for exactly as long as it takes the doorman to reach the handle. \"Every Friday, until the audit is done. You have my word.\" I add, \"Though if you serve me that tea, the deal is off.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then I'll have it burned in your honor.\" She offers you her hand as the door opens, and you take it, and it is warm and entirely steady. \"Welcome upstairs, Henry. Do try to be a little less honest in the elevator. The operator gossips.\""
+  },
+  {
+    "author": "user",
+    "text": "The elevator operator stares at the brass panel with the dedication of a man hearing nothing. I keep my eyes on the floor numbers. \"Lovely weather,\" I say, to no one. \"For ducks, and for people who own boats.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Very good. Neutral, and faintly insulting to the river.\" Vivienne watches the numbers climb, hands folded. \"Gerrit, you may forget that. You may forget all of it, in fact, and I will remember you did so at Christmas.\" The operator's ears turn pink. The doors open on the penthouse floor, and the carpet swallows every sound."
+  },
+  {
+    "author": "user",
+    "text": "The Glass Room is exactly what the name promises: two walls of window, the river black and shining below, cranes standing in the rain like patient herons. A desk has been placed so I can see the water and the door. I notice that my ledgers are already on it, in the order I left them. \"You had my boxes moved before I agreed.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I had them moved before you could be talked out of it. A subtle difference, and one I'm quite proud of.\" She trails a finger along the edge of the desk and inspects it for dust, finding none. \"The lamp is Bram's contribution. He says a man who reads numbers all night deserves a kind light.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Bram picked a lamp.\" I turn it on. The light is the color of weak whisky, and it makes the ledgers look like they were written by gentler people. \"Please tell me he didn't leave a poem in the drawer.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Check the left one.\" Vivienne says it without a flicker. You open the drawer, and there is an index card in blocky handwriting: *The books are balanced / only by those who forgive the sum.* Vivienne tilts her head. \"He's been in a mood since Plaskett's docks. Be kind. He reviews criticism very seriously.\""
+  },
+  {
+    "author": "user",
+    "text": "I tuck the card back where I found it and decide to compliment it later, in person, from a safe distance. \"Thirty thousand marks are still missing, you know. I'd like to start with the courier logs tomorrow, and the cage reconciliations from the two weeks before Plaskett's shift change.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Tomorrow, then. You'll have whatever keys you need, and nobody will ask why.\" She pauses at the door, and for once she doesn't leave through it. \"Tonight, however, is not tomorrow. Friday is in three days. Do try to sleep. I'd hate to be outshone by my own accountant at my own table.\""
+  },
+  {
+    "author": "user",
+    "text": "Friday arrives with rain and a card slipped under my door that says only *Eight. Wear the jacket you pretend isn't your best.* The dining room is small, candlelit, and set for two. Bram stands by the sideboard, enormous in a dinner jacket, and he gives me a nod like a man handing over a verdict. \"Vivienne,\" I say, as she comes in, \"your enforcer is in formal wear. Should I be worried about the soup?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Only if it's cold, which Bram considers a moral failing.\" She sits, and something in her shoulders finally lets go, as if she has set down a coat she has worn for years. She lifts her glass. \"I have a joke about accountants. It's terrible. Why did the accountant cross the road? Because the books said the other side was in the black.\" There is a beat of silence, and then Vivienne laughs, truly laughs, head tipped back, one hand pressed to her collarbone. \"Oh, that's dreadful. I've been saving it for weeks.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's the worst joke I've ever heard, and I once sat through a tax seminar in Harrowgate.\" I'm grinning anyway, because I have never seen her like this, unguarded and a little pink at the cheeks. By the sideboard Bram's mouth twitches. \"Bram, you're allowed to laugh. It's practically a legal requirement.\""
+  },
+  {
+    "author": "character",
+    "text": "\"He won't. He's composing something.\" Vivienne wipes the corner of one eye with a napkin. \"Bram, no sonnets about my humor, please. I want to remember tonight without the footnotes.\" The soup arrives, hot and very good, and she watches you taste it like a woman waiting on a verdict of her own."
+  },
+  {
+    "author": "user",
+    "text": "\"It's excellent. It's better than the tea by a margin that should be legally actionable.\" I set down the spoon. \"May I ask something unprofessional? Why do you laugh so rarely? Because it suits you, and I'd hate for the audit to be the only place it's cheap.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Laughing at a table is a way of telling people they may sit down.\" She turns her glass by the stem. \"For most of my life, I preferred that no one did. You, I think, are already sitting.\" It is not an evasion, and you notice the difference, because she usually has one ready."
+  },
+  {
+    "author": "user",
+    "text": "\"I'm sitting, and I'm eating your food, and I'm still going to find the thirty thousand.\" I say it lightly, but I mean every word. \"If it leads somewhere you don't like, I'd rather tell you at this table than in the office. Is that a fair arrangement?\""
+  },
+  {
+    "author": "character",
+    "text": "\"It's a better arrangement than I deserve.\" Her smile stays, but it grows careful, the way a good dealer's does when the stakes change. \"Tell me at the table, Henry. Whatever you find. I'll try to be the sort of woman who can hear it with dessert.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Try is a start.\" The main course comes, duck, and I give the bird a look of professional sympathy. \"Between us, the missing thirty feels personal. Plaskett was scared and sloppy. Whoever took the rest was neither. Does anyone come to mind who is calm, and loved by the cage?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Several, and I like most of them.\" She cuts her duck into precise, unhurried pieces. \"I'll give you a name when you can put a number beside it. I'd rather not hand you a suspicion that you then have to unlearn. That would be sloppy, and you and I are not sloppy people.\""
+  },
+  {
+    "author": "user",
+    "text": "It isn't a lie, and it isn't an answer, and she knows I know it. \"Fair,\" I say. \"But I'll have the number by Tuesday, and then I'll want the name, and I'll want it without the polite voice.\" I lift my glass. \"To Fridays.\""
+  },
+  {
+    "author": "character",
+    "text": "\"To Fridays.\" The glasses touch with a small, clean sound, and for a moment the rain against the windows is the only thing in the room. \"And to Tuesday, which will arrive faster than either of us would like. Eat, Henry. The duck has died for a worthy cause, and Bram will take it personally if you leave any.\""
+  },
+  {
+    "author": "user",
+    "text": "I finish the duck, because Bram is watching and I value my fingers. \"Excuse me a moment. I left my notes in the Glass Room, and I'd like to write the number down before the wine makes it poetry.\" I fold my napkin and stand. \"Don't let the dessert melt without me.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Dessert is patient. So am I.\" Vivienne lifts her glass and doesn't watch you go, which is how you know she is watching. You take the service stairs for a shortcut and hear voices in the kitchens. Through the porthole of the swing door you see Plaskett pinned against the steel counter, Bram holding his wrist flat, and then comes a sound you'll hear again at three in the morning. Bram doesn't look angry. He looks like a man doing inventory. Plaskett's scream is cut short by a dish towel. Somewhere above, through the ceiling, a spoon clinks against china, unhurried."
+  },
+  {
+    "author": "user",
+    "text": "I back away from the door before anyone turns. My notes are on the desk where I left them and I don't write a single figure. When I return to the table my hands are steady, which surprises me. \"Sorry,\" I say. \"The number was shy.\" I sit and don't touch the dessert."
+  },
+  {
+    "author": "character",
+    "text": "\"Numbers often are.\" She slides the plate an inch toward you, a small courtesy, and her voice is velvet over something very still. \"You've gone pale, Henry. Is the room too warm? Or have you found something you'd rather not have?\" She waits, and the rain fills the pause for her."
+  },
+  {
+    "author": "user",
+    "text": "\"Just tired.\" It isn't a lie exactly, it's an evasion, and I learned that from her. \"Long week. Long city.\" I push the tart around with my fork. \"Thank you for dinner. I think I'll turn in early.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Of course.\" She doesn't press, and that is worse than if she had. \"Goodnight, Henry. Breakfast is at eight, and Bram will bring the ledgers whenever you want them.\" She lifts her glass to you again, perfectly gracious, and neither of you mentions the kitchens."
+  },
+  {
+    "author": "user",
+    "text": "I don't sleep. In the Glass Room the city glitters through the rain and the river looks like spilled ink. At six I give up, shower, and make a list in pencil: what I saw, what she promised, what I'm still doing here. The list has three lines and I read it twice."
+  },
+  {
+    "author": "character",
+    "text": "Breakfast is at eight, as promised. Vivienne is already seated in the pale morning light, hair pinned, coffee untouched, and she greets you with a smile exactly as warm as yesterday's. \"Good morning. You look like a man who has been arguing with a ceiling. Did it win?\" She says nothing about Plaskett. She says nothing at all about anything that matters."
+  },
+  {
+    "author": "user",
+    "text": "I sit across from her and don't pick up the coffee. \"I'm not hungry, and I'm not going to be charming about it.\" I keep my voice level. \"You said no one would be hurt. Last night I took the service stairs, and I saw Plaskett's hand. I saw Bram.\""
+  },
+  {
+    "author": "character",
+    "text": "The pot stops halfway to your cup. For a long moment Vivienne says nothing, and then she sets it down very carefully, as though it might break. \"Plaskett's hand,\" she says quietly. Her eyes drop to the tablecloth and the dry humour is gone entirely. \"I told you no one would be hurt. I meant it when I said it, and then I gave an order anyway.\" Her mouth tightens. \"I'm ashamed, Henry. I haven't said that word aloud in a long time. I find I don't like the taste.\""
+  },
+  {
+    "author": "user",
+    "text": "I wasn't ready for that. I had a speech prepared about promises and ledgers, and it dies in my mouth. \"I'm not going to tell you it's all right,\" I say. \"It isn't. A man who returned ninety thousand marks and told you where the rest might be had his hand broken in a kitchen.\""
+  },
+  {
+    "author": "character",
+    "text": "\"No. It isn't all right.\" She doesn't reach for an excuse, and you watch her not reach for one. \"He's at the private clinic on Tanner Street, and the surgeon is the best in the city, and his wife has been told it was a car door. None of that is an answer. I know what it is.\" She folds her hands. \"I won't ask you to stay. I'll only ask that you don't decide at breakfast.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I haven't decided anything.\" That is true, and it frightens me a little. I take the coffee at last, mostly to have something to hold. \"I'll finish the audit. I'm not doing it for you. I'm doing it because someone still has thirty thousand marks and a better stomach than Plaskett.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then I'll stay out of your way.\" The old Vivienne would have made a joke of it. This one only nods, and it unsettles you more than any threat she's made. \"The cage ledgers are in the Glass Room. The key is yours. Nobody will knock unless you ask, and Bram will not set foot on your floor.\""
+  },
+  {
+    "author": "user",
+    "text": "The first day I work and she keeps her word so thoroughly that the silence has weight. By evening there's a tray outside my door, soup, bread, a pot of tea that is, for once, good. No note. I eat it standing at the window and hate how much it helps."
+  },
+  {
+    "author": "character",
+    "text": "On Monday she passes you in the corridor and stops a full pace away, as though you have a border. \"Mr. Ashby.\" Even your surname sounds careful. \"Varga's envelope went out on schedule this morning. I thought you should hear that from me, not find it in the petty cash.\" She hesitates. \"You look tired. Sleep, if you can.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Thank you for telling me.\" I mean it, and that irritates me. \"Is Bram all right?\" It comes out before I can weigh it. \"I'm asking because I want to know whether I have to look over my shoulder when I read his poetry.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Bram is exactly as he always is, which is the difficulty.\" A ghost of dryness, the first in days, touches her mouth and fades. \"He does what he's asked, and he asks nothing back. I've been looking at that lately, and I don't care for the view.\" She inclines her head. \"Tuesday is tomorrow. I'll be in my office, door open, if you want the polite voice or the other one.\""
+  },
+  {
+    "author": "user",
+    "text": "Tuesday comes with the number: eleven transfers, small, spread over four months, all signed off by a cage supervisor's initials that don't match his own handwriting. I carry the sheet to her open door and stand on the threshold, because crossing it feels like a decision. \"You said you'd tell me a name when I had a number.\""
+  },
+  {
+    "author": "character",
+    "text": "Vivienne looks up from her desk and, for once, doesn't put on a smile first. She holds out her hand for the sheet and reads it twice, slowly, and the room is so quiet you can hear the rain on the glass. \"Then sit, Henry, and I'll give you the name without the polite voice.\" She takes a breath. \"I would rather you hear it from me than from the ledger. It's someone I trusted.\""
+  },
+  {
+    "author": "user",
+    "text": "I sit, and I leave the sheet between us on the desk. \"Then say it plainly. Who is the supervisor whose initials don't match his hand?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Osric Dane. He has run the night cage for six years and brought me soup when I had influenza.\" Vivienne's voice is level and bare of velvet. \"I would rather you were wrong, Henry. I know you are not.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'm rarely wrong about arithmetic. I'm often wrong about what people do once I've shown them the sum.\" I hold her gaze. \"Nobody touches him until I've asked him the questions. Not Bram, not a dish towel. That's my price for the name.\""
+  },
+  {
+    "author": "character",
+    "text": "She is quiet a moment, then nods once. \"Agreed. You ask, and no one else lays a hand on him.\" She presses a bell, and when the girl appears she says, \"Tell the kitchens I want the porter's log, and tell Bram he is to stay in the lobby.\" A faint, tired dryness: \"You see, I can take instruction.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Before I go near the cage, I need to get down to the kitchens for the porter's log myself. The cook mentioned a door word weeks ago. Nightjar. Is that still how I get in?\""
+  },
+  {
+    "author": "character",
+    "text": "\"No. After the leak last week, Bram changed it. The service door now opens to the word lapwing.\" Vivienne almost smiles. \"He says it's a gentler bird, which tells you how he feels about the old one. Don't repeat it in the elevator.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Lapwing. I'll pretend I'm bird-watching.\" I fold the sheet into my pocket. \"Why did it leak, Vivienne? A door word doesn't wander off on its own.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Someone sold it, and I suspect to Varga's driver. That tells me Dane isn't the only person in this building with a price.\" She taps the desk once. \"Find me the thirty thousand, and then I'll worry about my talkative walls.\""
+  },
+  {
+    "author": "user",
+    "text": "I go down to the kitchens, say the new word to a door that looks no different, and it opens. The cooks give me the wary courtesy they'd give a health inspector. The log shows Dane signing for a delivery at an hour he was supposedly counting chips upstairs."
+  },
+  {
+    "author": "character",
+    "text": "By the time you return to the penthouse floor, Vivienne has changed into a dark dress and stands at the window with her arms folded. \"Well?\" she asks without turning. \"The river has been very still all day. I dislike it when it behaves.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Dane signed for a delivery that never existed, two nights before each transfer.\" I lay the log beside her hand. \"He'll be on shift at ten. I want to talk to him in the cage, in the open, with the cameras running.\""
+  },
+  {
+    "author": "character",
+    "text": "\"The cameras, yes. They were always the one honest thing I own.\" She turns, and her expression is more fatigue than anger. \"Go and have your talk, Henry. I will be here, being useless, which is a novel sensation.\""
+  },
+  {
+    "author": "user",
+    "text": "I am halfway to the lift when the house phone rings in the corridor. Vivienne answers it, listens for four seconds, and puts it down. Her face has gone smooth as glass. \"Coat, Henry. Now.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Ilse's people are coming through the front doors with a warrant, and you are not going to be standing in my cage when they do.\" She takes you down the back stairs and out to the alley, where the black car waits with its engine running, and she drives herself. Rain hammers the roof as she takes you through the flooded old town, wheels hissing through water up to the hubcaps, past drowned shopfronts and a tram stranded like a whale. \"Not a word. I'm counting turnings.\""
+  },
+  {
+    "author": "user",
+    "text": "I grip the door handle as the car noses through a street that is more canal than road. \"You're driving into the river's front garden. I thought you hated deep water.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I do. I'm being extremely brave about it, and you are going to notice.\" Her knuckles are white on the wheel, but her voice holds. \"The raid is meant for the Hymnal, and for you if you're holding it. You are holding nothing. Remember that, and remember you promised me the Hymnal's existence.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I haven't forgotten.\" I watch the water slide past the windows. \"Varga told me she wanted the books. She never said she'd bring a warrant while I was inside them. Either she lost patience or someone gave her a reason.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Someone gave her a reason. Dane, quite possibly, or whoever bought my door word.\" She takes a corner too gently, and the car shudders through a surge of brown water. \"When we are out of this, I shall want a very long conversation with a man who forgot who owns his soup.\""
+  },
+  {
+    "author": "user",
+    "text": "The car climbs onto a dry rise by the old customs house, and the engine ticks in the sudden quiet. I let out a breath I've held for six streets. \"You came to get me yourself. You didn't send Bram.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Bram was needed in the lobby to be unhelpful to policemen.\" Vivienne lets go of the wheel finger by finger and doesn't look at the flooded street behind you. \"And I find, Henry, that I did not wish anyone else to do it.\""
+  },
+  {
+    "author": "user",
+    "text": "I look at her hands, still curled in her lap, and I don't say anything clever. \"Thank you for coming yourself. I mean that.\" Rain drums on the roof. \"What happens now? Varga has a warrant, you have a casino full of policemen, and I have a green ledger I swore not to mention.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Now we wait for Bram to telephone from the lobby, and I practise looking like a woman with nothing to hide.\" Vivienne wipes the fogged windscreen with her glove, dry as ever, though her voice is unsteady underneath. \"The Hymnal is not in the building, Henry. It hasn't been since Plaskett went to Ilse. Where it is, I shan't say, and you will find that restful.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Restful isn't the word I'd pick.\" I almost laugh. \"But I'll take it. Does Varga know the Hymnal exists, or is she fishing with a very large net?\""
+  },
+  {
+    "author": "character",
+    "text": "\"She knows there is a second book. She does not know its color, its shape, or its keeper, which is why she wants you.\" Vivienne glances at the street behind, where the water has stopped rising. \"Ilse has taken my envelopes for six years, and I assumed that made us friends. I assumed a great many things. It is a bad habit in a woman who counts.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Envelopes buy a person's silence, not their loyalty. That's in the first chapter of any decent audit manual.\" I glance at the dashboard clock. \"Should we call the hotel? Bram's been unhelpful to policemen for twenty minutes.\""
+  },
+  {
+    "author": "character",
+    "text": "The car telephone crackles, and it is Bram, calm as a man reading aloud. \"Madame. Detective Varga returned this morning's envelope to the front desk, unopened. She says she will not be taking any more, and the warrant opens a formal case against the Heron.\" Vivienne closes her eyes for exactly one second. \"Thank you, Bram. Be courteous. Offer them tea, and make it the terrible kind.\""
+  },
+  {
+    "author": "user",
+    "text": "I wait until she hangs up. \"A returned envelope. That's a divorce, not a raid.\" I try to make it light and fail. \"She's building a case, Vivienne, and she's building it with the Heron's own money as evidence.\""
+  },
+  {
+    "author": "character",
+    "text": "\"How tidy of her. I taught her the value of a paper trail, and she has taken the lesson to heart.\" Vivienne's dryness is thin as ice over the river. \"Six years of envelopes, Henry. Each recorded in the Psalter, the one book I thought would never be read as confession.\""
+  },
+  {
+    "author": "user",
+    "text": "\"The Psalter is mine now, in a sense. I've got the columns memorized.\" I rub my eyes. \"If Varga pulls my name into this, I'm a witness at best and an accomplice at worst. I'd like to know which, before I see a courtroom.\""
+  },
+  {
+    "author": "character",
+    "text": "\"You are a consultant I hired to find a thief, and I have the letter to prove it. I wrote it myself, the first night, in case of weather.\" A small, tired smile. \"I do plan for storms, Henry. I simply never imagined one would have your face in it.\""
+  },
+  {
+    "author": "user",
+    "text": "\"You wrote a letter on the first night. That's either foresight or a very bad sign about how you think of me.\" I watch her profile in the grey light. \"Don't answer that. Tell me where we're going. We can't sit on a hill by the customs house until the case is closed.\""
+  },
+  {
+    "author": "character",
+    "text": "\"A boathouse upriver, mine in a name no one has ever bothered to look up. It has a stove, two beds, and a door that locks.\" She starts the engine, and her mouth tightens at the dark water on the left. \"I'll tell you something, and you may do with it as you like. I have been afraid of losing this city for twenty years. Tonight I am more afraid of losing you.\""
+  },
+  {
+    "author": "user",
+    "text": "The words sit between us like a chip pushed to the middle of the table. \"That's not a thing I expected you to say out loud.\" I keep my voice soft. \"You told me you never lie to me. So I'll assume that's the accurate version, not the flattering one.\""
+  },
+  {
+    "author": "character",
+    "text": "\"The accurate version has no lighting at all.\" She pulls onto the river road, and the wipers beat time. \"I wanted you to stay when I hired you, because I thought you were useful. Now I want you to stay when you are of no use to me whatsoever. I haven't yet decided what to call that.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Don't call it anything yet.\" I look at the road, not her, because I'd say something unwise otherwise. \"But if this case lands on the Heron, I won't walk away from a ledger I helped open. I'd like to know what you plan to do about that.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I plan to keep you out of it, Henry. Whatever Varga's case brings down, you will not be under it, even if I go under myself.\" Her voice is quiet, level, and has no velvet in it at all. \"That is not a forecast. It is a promise, and you may hold me to it for as long as I am able to be held.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's a terrible promise. It leaves you the whole weight.\" I say it gently. \"I'll accept it on one condition: you don't make it alone. If the Heron sinks, I want to know about it before the water does.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then I shall tell you first, and in person, and over something better than tea.\" The corner of her mouth lifts, the old dryness returning like a pulse. \"Bram has strict views about warning people. He has a poem for it. I shall spare you the rhymes.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Please do.\" The road dips, and the river glints between the poplars, grey and enormous. \"And Dane? I haven't forgotten him. The cage, ten o'clock, cameras running. Varga's men are going to be standing right there.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then we shall have an audience, which Osric always claimed to dislike.\" Vivienne slows for the turn toward the boathouse, and her eyes flick, once, to the water, then back to the road. \"First we rest, and we think. After that, Henry, we ask him your questions, in the open, as agreed. No one lays a hand on him. You have my word, and I find it is all I have left that I trust.\""
+  },
+  {
+    "author": "user",
+    "text": "The boathouse is smaller than I expected: a stove, two narrow beds, nets hung like old lace, and the river slapping the pilings below. I hang my wet coat by the stove. \"Before we sort out Dane, you should hear something from me, since we've promised each other the accurate version. A firm in Marrowgate wrote to me last month. They want a forensic partner, good salary, an office with a view of something other than cranes. I haven't answered.\""
+  },
+  {
+    "author": "character",
+    "text": "Vivienne is lighting the stove and does not stop, but the match burns down to her fingertips before she notices. She shakes it out. \"Marrowgate,\" she says, in a voice so polite it could be served on a tray. \"A pleasant town, I'm told. Very dry. How flattering that you've kept it from me for a month.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'm not keeping it from you now. I'm telling you because after tonight I don't know what my life looks like, and I won't pretend the letter doesn't exist.\" I sit on the edge of a bed. \"I haven't said yes. I haven't said no. That's the whole truth.\""
+  },
+  {
+    "author": "character",
+    "text": "\"The whole truth. How very restful.\" She closes the stove door with a soft click and turns, hands folded, smiling a smile with nothing inside it. \"Tell me, Henry, does this firm know what you have seen in my building? Or do they simply admire your handwriting?\""
+  },
+  {
+    "author": "user",
+    "text": "\"They know nothing. They know my name and my reputation, and that's all they're getting.\" I hold her gaze. \"You said you'd never lie to me. Are you asking because you doubt me, or because you don't want me to go?\""
+  },
+  {
+    "author": "character",
+    "text": "She is quiet a moment, and the river fills it. \"I never lie to you, so I shall not choose.\" She crosses to the window and looks at the dark water, then at nothing. \"Go if you must. A woman cannot cage a man, only furnish the room well and hope.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That sounded like a woman who has furnished a very nice room.\" I say it gently. \"Vivienne, I'm not leaving tonight. I'm not leaving while Varga's case is open and Dane is walking around with your soup recipe. I only wanted you to hear it from me.\""
+  },
+  {
+    "author": "character",
+    "text": "\"And I thank you for it, truly.\" Her voice is velvet again, too smooth to touch. Then she steps into the little back room where the telephone hangs on the wall and, with her back to you, speaks six quiet words into it: \"Bram. Mr. Ashby goes nowhere unseen.\" She returns with a smile. \"Only the lobby, darling. He says the policemen like the tea.\""
+  },
+  {
+    "author": "user",
+    "text": "I let the \"darling\" pass, because it's the first time she's used it and she doesn't seem to have noticed. \"Good. Tell Bram not to let them near the cage ledgers. And Vivienne, you're a worse liar when you evade than when you speak plainly.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Am I?\" She pours two cups of something from a tin kettle and hands you one. \"I find it improves with practice. Drink. It is the terrible tea, because I wished to be consistent in at least one matter.\""
+  },
+  {
+    "author": "user",
+    "text": "I drink it and make a face on purpose. It almost earns a laugh. \"Awful. Truly. Now, Dane. If he's told Varga about the Hymnal, what does he know, and what could he only guess?\""
+  },
+  {
+    "author": "character",
+    "text": "\"He knows it exists. He once saw Plaskett carry a green cover across the cage and had the sense to look away, which I rewarded with a raise.\" Vivienne sits opposite you, the stove glow warming her face. \"He does not know where it is, or what it says about the river's debts. That, Henry, is the only reason he is still breathing in comfort.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Comfort, until I ask my questions.\" I turn the cup in my hands. \"Tomorrow I'll go back to the Heron early, before the police finish with the lobby. I'd like to look at the cage reconciliations Varga's people haven't touched yet.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Early, certainly. I shall drive you to the edge of town myself.\" She says it too quickly, and you notice she has not asked whether you would rather go alone. \"Sleep now. The left bed is drier. The right one has opinions.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll take the one with opinions. I need a second opinion on everything.\" I stretch out, boots still on, and watch her trim the lamp. \"Goodnight, Vivienne. The offer from Marrowgate can wait until the Heron's afloat.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Goodnight, Henry.\" She sits up by the stove long after the lamp is out, a dark shape with a cup of cold tea, and neither of you mentions the telephone. Toward dawn you wake once and see her at the window, watching the river as if it owed her something."
+  },
+  {
+    "author": "user",
+    "text": "In the grey morning she drives me to the tram stop at the edge of the old town, and I step out into thin rain. \"I'll be at the Heron by eight. Tell Bram I want the cage ledgers, and that I'll be reading Larkin with him afterward, if he's willing.\""
+  },
+  {
+    "author": "character",
+    "text": "\"He will be insufferably pleased.\" Vivienne rests both hands on the wheel and watches you through the glass. \"Take the tram, Henry. Do look about you. This city has a way of noticing people who pretend nobody is looking.\""
+  },
+  {
+    "author": "user",
+    "text": "The tram is crowded and damp. At the second stop I notice a broad man in a grey coat by the rear door, one ruined ear half hidden by his collar, a slim book held open and never turned. I almost lift a hand to him. Instead I look out the window and say nothing, and I wonder how long he's been there."
+  },
+  {
+    "author": "character",
+    "text": "Bram turns a page he hasn't read and keeps his eyes on the poem with great courtesy. Across the city, in the boathouse, Vivienne sits a long moment before she starts the car again, and when she does she says aloud to the empty seat, \"Only to see that he gets there.\" It is, strictly, not a lie."
+  },
+  {
+    "author": "user",
+    "text": "I get off at the Heron's stop and wait under a dripping awning until the broad man in the grey coat steps down after me, book still open. \"Bram. Larkin must be riveting. You've been on the same page for six stops.\""
+  },
+  {
+    "author": "character",
+    "text": "Bram closes the book with great dignity, but before he can answer, a black car swings to the kerb and the Heron's doorman runs out, pale and soaked. \"Mr. Ashby, don't go in. Varga's men are tearing the cage apart, and Madame says you're to come with Bram to the Old Lyceum.\" The Old Lyceum is a shuttered theatre Vivienne owns, and by nightfall it holds you both: you in a dressing room with a cracked mirror ringed by dead bulbs, Vivienne in the next one, sleeping in her coat, while the Heron is searched floor by floor across the river."
+  },
+  {
+    "author": "user",
+    "text": "I stand in the doorway of her dressing room, watching dust drift through the weak light from the stage. \"Bram followed me on the tram, Vivienne. I'd like to hear why from you, but first I'd like to know why we're hiding in a theatre.\""
+  },
+  {
+    "author": "character",
+    "text": "Vivienne opens her eyes at once, as if she had never been asleep. \"Because the Heron is full of policemen and the Lyceum is full of rats, and I prefer the rats.\" She sits up, smoothing her coat. \"The tram, Henry, we shall discuss in due course. Sit. The seats in here are the only ones that don't squeak.\""
+  },
+  {
+    "author": "user",
+    "text": "I sit on an upturned costume trunk. \"Due course is a polite voice. You know I can hear it.\" I look at the faded playbills pinned along the wall. \"Does Varga know about this place?\""
+  },
+  {
+    "author": "character",
+    "text": "\"The deed is under another name, three removes from mine. Ilse is thorough, but she is not omniscient.\" She taps a gloved finger against the arm of her chair. \"The Hymnal is also not here, in case you were composing a question. Stay out of the wings after dark. The floor has a trapdoor, and the trapdoor has a grudge.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll avoid the grudge.\" I rub the stiffness from my neck. \"Bram's told me nothing, so I'll ask the person who signs his cheques: how long has he been following me, and what else is he doing that I don't know about?\""
+  },
+  {
+    "author": "character",
+    "text": "\"He follows because I told him to, and he has done it carefully enough that you only caught him this morning.\" Vivienne meets your eyes, which is its own kind of answer. \"I haven't decided yet whether I'm sorry. Ask me again after you've slept.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'll ask now, and again after.\" The light from the stage catches the dust between us. \"You promised me the accurate version. This is the part where it stops being flattering.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Very well.\" A pause, and the rain taps the roof like an impatient clerk. \"Since the boathouse, and in truth a little before it, I have had you watched. Not to catch you. To keep you from being caught.\" She turns her cup in her hands. \"I am aware how that sounds.\""
+  },
+  {
+    "author": "user",
+    "text": "\"It sounds like a leash with good manners.\" I say it without heat, which surprises both of us. \"Let me tell you what I'm going to do. I'm going to sleep in a dressing room that smells like mice and greasepaint, and tomorrow I'm going to look at the cage reconciliations Varga's people can't read.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Sleep, then.\" She rises and, in passing, straightens the collar of your coat with two fingers, a gesture so small it might be an accident. \"Bram will keep to the stage door. I will keep to myself, which I am told is a hardship for others.\""
+  },
+  {
+    "author": "user",
+    "text": "Sleep comes in pieces. At some hour I wake to a faint tapping and find Bram sitting in the empty stalls with a lantern and his book, reading aloud to no one in a low steady murmur. I go and sit two rows behind him. \"What is it tonight?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Owen. 'The pity of war.'\" Bram doesn't turn around. \"Madame doesn't like it when I follow you, sir. She likes it even less when I don't, so I've come to a sort of peace.\" He turns a page. \"I'd rather you were angry at me than anyone else.\""
+  },
+  {
+    "author": "user",
+    "text": "I am angry, though it's tired anger, the kind that has nowhere to go. At first light I climb the dim stairs to her dressing room and knock once. \"Bram was on my tram, Vivienne, and I caught him again at the stage door this morning, matching my steps across the lobby. I won't be tailed in a hideout we share. Tell me you ordered it, and tell me it stops.\""
+  },
+  {
+    "author": "character",
+    "text": "Vivienne is sitting upright before the cracked mirror, hair pinned, as if she'd been waiting for the knock. \"I ordered it,\" she says. \"Every step of it, and I'd have preferred you to learn it from me rather than catch it on a tram.\" She rises and opens the door to the corridor. \"Bram. Come here, please.\" When he appears, enormous and apologetic, she says, \"Mr. Ashby is no longer to be followed. Not by you, not by anyone. You'll answer to me if he is.\""
+  },
+  {
+    "author": "user",
+    "text": "Bram nods once, gravely, like a man accepting a sentence he approves of. \"Thank you,\" I tell her, and mean it, though a tight knot stays in my chest. \"One thing, Vivienne. If I find out you've had someone else do it, the Heron won't be the only thing that sinks.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then you shall find nothing, because there will be nothing.\" She says it plainly, with no velvet in it, and then, more softly, \"You have my word, and I keep it more often than you think.\" Bram slips away down the corridor, and she lets the door close on the two of you. \"Now. Dane. Shall we go and be dreadful to him honestly?\""
+  },
+  {
+    "author": "user",
+    "text": "\"Honestly, and with the cameras on.\" I pick up my case from the trunk and feel, strangely, lighter than I did a minute ago. \"You'll stay out of the room while I question him. That's part of the price.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I shall stand in the corridor like a decent woman and listen at the door like an indecent one.\" Her dry smile returns for a moment, thin but real. \"Go, Henry. Ask your questions. And if Osric cries, do remember he is very good at it.\""
+  },
+  {
+    "author": "user",
+    "text": "I stop at the stage door with my hand on the cold bar. \"One more thing before we go. Dane will ask why Varga's men aren't here. What do I tell him about this place?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Nothing, because he will not know where he is. Bram has a car with curtains, and Osric has a weakness for being driven.\" Vivienne pulls on her gloves one finger at a time. \"You'll find him easier once he believes he's in the wrong building. People confess to the room before they confess to the man.\""
+  },
+  {
+    "author": "user",
+    "text": "\"That's a dreadful piece of psychology.\" I push the door open to the wet alley. \"Also correct. Does Dane have family I should know about, so I don't step on a nerve by accident?\""
+  },
+  {
+    "author": "character",
+    "text": "\"A sister in Harrowgate, and a dog called Pilot he pretends not to adore.\" She steps out beside you into the rain and, without comment, tilts her umbrella so it covers you both. \"Use the dog if you must. Osric will forgive it faster than the sister.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'd rather not use anyone.\" Bram waits by the car with the back door open, the grey coat dark with rain. \"Bram, no book today. If Dane sees you reading, he'll think the worst, and he'll be right.\""
+  },
+  {
+    "author": "character",
+    "text": "Bram tucks the slim volume inside his coat with the air of a man surrendering a child. \"As you say, sir. I shall recite quietly to myself, then.\" Vivienne slides in beside you, and the car pulls away from the Lyceum, its marquee letters hanging dead above the street."
+  },
+  {
+    "author": "user",
+    "text": "The wipers drag across the glass. I watch the old theatre shrink behind us. \"Vivienne, when this is over, I'd like somewhere to leave my notes that isn't a linen room or a stage. Somewhere nobody can walk in with a warrant.\""
+  },
+  {
+    "author": "character",
+    "text": "\"A sensible wish, and one I have already half-granted.\" She keeps her eyes on the road ahead, her tone dry and careful. \"The most valuable things in my life are kept where no policeman will think to dig. You've noticed I never explain where, which is rather the point.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Noticed, and I'll keep not asking.\" I glance at her. \"Though you've been quiet since the lobby call. If the Hymnal moved because of Plaskett, it moved again after the raid warning, didn't it? You'd never leave it where Dane could guess.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Clever, and rude to be so early in the day.\" Vivienne lowers her voice until it barely clears the engine, and she does not look at Bram. \"Very well, since you've kept your word and I would rather you heard it from me. The Hymnal is in the Old Lyceum now, inside the prompter's box under the stage, where we slept last night. I carried it there myself. Do not repeat it, even to the rats.\""
+  },
+  {
+    "author": "user",
+    "text": "I don't answer for a block or two. I had slept thirty feet from it. \"The prompter's box. Under the trapdoor with the grudge.\" I almost laugh. \"You warned me off the wings so I wouldn't go near it, and I thought you were being theatrical.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I am always theatrical, Henry. This time it happened to be useful.\" A flicker of the old amusement crosses her face. \"You will notice I told you without being asked. Consider it an installment on trust.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I've noted the payment.\" I fold my hands to keep them still. \"If Varga ever asks me, I'll say I know of no such book. That's not quite a lie, because I'll have made myself forget it by then. I'm good at forgetting numbers I've been told not to carry.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then we are two women of discipline, or one woman and one accountant.\" She finally turns her head and studies you, and her voice is gentler than the rain. \"I did not tell you to buy your silence. I told you because I wanted one person alive who knew where my life is kept.\""
+  },
+  {
+    "author": "user",
+    "text": "The words land heavily, and I let them. \"That's a lot to hand a man who has a letter from Marrowgate in his coat.\" I meet her eyes. \"I'll carry it. I won't carry it lightly.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Good. Lightness is for fools and cardsharps.\" The car slows as the Heron's gold sign appears through the mist, police vans parked along the kerb like a row of grey teeth. \"We go in by the kitchens. The word is lapwing, and you may say it with a clear conscience.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Lapwing.\" I try it under my breath like a prayer. Bram has already stopped the car in a side lane where the delivery bins steam in the damp. \"I'll go ahead. If I'm not back with Dane in half an hour, assume he's a better liar than the cage cameras.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Half an hour, and not one minute more.\" Vivienne lifts her hand, hesitates, and straightens your tie instead of touching your face. \"Be dreadful honestly, Henry. And come back to me with the same coat on your back and the same mind in your head.\""
+  },
+  {
+    "author": "user",
+    "text": "I step out into the lane, rain striking my shoulders, and cross to the unmarked service door. I say the bird's name quietly, and the lock gives with a click. I look back once. Her gloved hand is flat against the car window, and Bram stands beside it like a statue holding a umbrella."
+  },
+  {
+    "author": "character",
+    "text": "Inside, the kitchens are hot and strangely empty, copper pans swinging on their hooks as if someone had only just passed. At the far end, beneath a flickering lamp, Osric Dane sits alone on an upturned crate with his hands folded and a cold cup of soup before him. He looks up as you enter, and for a moment he only smiles, sad and very tired. \"Mr. Ashby,\" he says. \"I wondered which of you would come.\""
+  },
+  {
+    "author": "user",
+    "text": "I stay by the door and keep my hands visible. \"Osric. You knew someone would come. Let's not waste the soup. Eleven transfers, your initials, a signature that isn't your hand. Tell me about the thirty thousand.\""
+  },
+  {
+    "author": "character",
+    "text": "Dane turns the cold cup a quarter turn on the crate. \"I was never the one who took it, Mr. Ashby. I only signed where I was told, and I was told by someone who sounded very like a policeman's friend.\" He lifts tired eyes to the swinging pans. \"Ilse's driver pays better than Madame, and he never makes me feel I owe him soup.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Varga's driver. So the door word, the warrant and the thirty thousand all lead to the same car.\" I step closer. \"Where does the money sit, Osric? Give me a place and I'll keep my promise that nobody lays a hand on you.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Not where you think.\" Dane almost smiles. Then the kitchen door at the far end opens, and Detective Varga walks in with two officers, her coat dripping and a paper in her hand. \"Mr. Ashby,\" she says pleasantly, \"I have a warrant for the green book, and a witness who says you've held it. Whoever keeps the Hymnal has hidden it badly. Where is it?\" Behind her, Vivienne stands in the doorway she was told to stay beyond, gloves in one hand, her face quite white."
+  },
+  {
+    "author": "user",
+    "text": "I step between Varga and the doorway before I think. \"I've held nothing, Detective. You can search my coat, my room, and my head.\" Behind me Vivienne's voice comes low and unsteady, with no velvet in it at all: \"Henry, stop. Please. Ilse, he knows nothing. Take me instead.\" She is openly frightened, and not for herself; her hand is shaking where it grips my sleeve."
+  },
+  {
+    "author": "character",
+    "text": "\"Take you instead? How generous, Vivienne.\" Varga's smile is thin and tired. \"I'll take the book. Mr. Ashby comes with us while my people search the Heron, from the cage to the roof, and if I find it in his rooms, your kindness won't save him.\" Vivienne draws a breath and says nothing, which is what frightens you most."
+  },
+  {
+    "author": "user",
+    "text": "\"I'll come,\" I say, quietly, to the detective and to Vivienne at once. \"Let them search every drawer. You'll find three ledgers of ordinary arithmetic and a poem in a drawer, and nothing else.\" I turn to Dane. \"Stay where you are, Osric. Nobody touches him.\""
+  },
+  {
+    "author": "character",
+    "text": "\"No one will touch Osric, you have my word, and Ilse has heard it.\" Vivienne lets go of your sleeve a finger at a time. \"Walk with them, Henry. Bram will be in the lobby, and I will be where I can see you.\" Varga's officers fan out through the kitchens, opening cupboards and lifting lids while the copper pans swing."
+  },
+  {
+    "author": "user",
+    "text": "The search takes hours. I stand in the lobby while the cage is turned inside out, the penthouse unpicked drawer by drawer, and my own boxes in the Glass Room opened and closed. Bram brings me tea, the terrible kind, and a nod. \"Poem?\" I ask. \"Not today, sir,\" he says. \"Today I'm only standing.\""
+  },
+  {
+    "author": "character",
+    "text": "Varga's men find the Psalter, the receipts, and the cage logs, and not a trace of green leather. By evening the detective stands in the empty lobby with her hands in her coat, looking older than she did at dawn. \"Not here,\" she says, to no one in particular. Vivienne watches her from the stairs, perfectly composed again, and only you see that her knuckles are still white on the banister."
+  },
+  {
+    "author": "user",
+    "text": "I cross to Varga while the officers pack their boxes. \"Detective, you've got Dane, a driver who sold a door word, and thirty thousand marks that went somewhere. You've also got a warrant that found nothing. I'd say the case is about to get interesting for the wrong person.\""
+  },
+  {
+    "author": "character",
+    "text": "Varga studies you for a long moment, then jerks her head at the nearest officer. \"Bring Dane's statement. And find out where my driver was on Thursday nights.\" Her voice has lost its polish. \"I'll be back, Mr. Ashby. I always am.\" She leaves with her men and her empty crates, and the Heron's doors swing shut behind them on the rain."
+  },
+  {
+    "author": "user",
+    "text": "I sit down heavily on the bottom stair. \"She'll look at her own driver now. That buys time, not safety.\" I look up at Vivienne. \"You came into that kitchen against everything we agreed.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I did.\" Vivienne sits beside you, which she has never done on a public stair. \"I heard her voice on the telephone, and found that I could not be a woman at a window.\" She almost smiles. \"Do be cross with me later. Tonight I am only relieved, and it is a very undignified feeling.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I'm not cross.\" I let my shoulder rest against hers for a second. \"I'm frightened too, which I hadn't planned on. Dane told me the thirty thousand is with Varga's driver. Tomorrow I'll put it on paper where it can't be unwritten.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Tomorrow, then.\" She is quiet a moment. \"Tonight, Henry, I would like to go and look at the Lyceum myself, quietly. I should like to know the book is still where I left it. Come with me, and bring the ugly coat.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Now? With Varga's people probably watching the front?\" But I'm already standing. \"Back door, lapwing, and the long way round. If we're doing this, we do it carefully.\""
+  },
+  {
+    "author": "character",
+    "text": "They go out through the kitchens and cross the city by dark streets, Bram driving with the lamps dimmed. In the Old Lyceum the prompter's box is untouched, green leather safe beneath the boards, and Vivienne rests her palm on it for a breath. \"Still here,\" she says. \"Like you.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Like me.\" I look at the ghost light on the empty stage, and at her. \"Whatever I decide about Marrowgate, I'll tell you first, in person. Now let's go home before the rats start charging rent.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Home,\" she repeats, as if trying the word. Bram brings the car round as the sky pales over the river. They return to the Heron's penthouse at dawn, rain thinning, the search over, and Vivienne sets the kettle on without a word. For once the tea is good."
+  },
+  {
+    "author": "user",
+    "text": "I watch her pour, and the steam curls up between us in the grey light. \"This is good tea. Suspiciously good. What did you do to it?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Bought a better brand, and told no one.\" Vivienne sets a cup in front of you, three sugars in her own and one in yours, as ever. \"Bram took it as a personal reproach. He left a poem on the kettle, which I have chosen not to read.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Coward.\" I wrap both hands around the cup. \"The driver is the next problem. Varga will look at him quietly, and he'll know it by noon. If he moves the thirty thousand, we lose the trail.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then we must be quicker than a policewoman's conscience, which is a slow animal.\" She sits across from you and, for once, kicks off a shoe under the table, a small unguarded thing. \"What do you need? Say it plainly, Henry. I am too tired for subtlety.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Dane's initials, the delivery log, and one name for the driver. Then I write a memo that goes to Varga's superior, not to Varga.\" I look at her over the rim. \"It names the driver, not you, and not the Hymnal. Can you live with that?\""
+  },
+  {
+    "author": "character",
+    "text": "\"I can live with almost anything that keeps you off a witness stand.\" She considers the idea as she would a hand of cards. \"His name is Corwin Stell. Eleven years behind Ilse's wheel, and he plays the horses badly. A man like that never keeps money. He only parks it.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Parks it where? Horses mean a bookmaker, and a bookmaker means a ledger.\" I almost smile. \"Another ledger. This city is built of them.\""
+  },
+  {
+    "author": "character",
+    "text": "\"A city of clerks pretending to be criminals, or the reverse.\" Vivienne's mouth curves. \"There is a bookmaker on Dock Street called Marl. He is the man who threatened Plaskett's daughter, and I begin to think we've been talking about the same thirty thousand all along.\""
+  },
+  {
+    "author": "user",
+    "text": "The pieces slide together with a click I can almost hear. \"Plaskett spent it on Dock Street debts. Stell parked his share there too. Marl is the bank for both of them.\" I set down the cup. \"Which means Marl's books hold the proof.\""
+  },
+  {
+    "author": "character",
+    "text": "\"And Marl does not keep his books in a prompter's box.\" Vivienne rises and goes to the window, where the river lies flat and pewter under the thinning rain. \"I shall not send Bram. You'd object, and you'd be right. I will ask Marl to dinner instead, politely, and let him be frightened by the good china.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Dinner. With the good china.\" I rub my eyes. \"Vivienne, I'm not letting you do this alone. If Marl comes, I sit at that table, and I do the talking about numbers.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I would not dream of excluding you. You frighten men far more effectively than I do, and you do it by being kind.\" She turns, and the dry humour is back in her face, warm this time. \"Friday, then. Until the audit is done, you gave me your Fridays.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I did. I keep my word, mostly.\" I stand and feel every sleepless hour in my knees. \"I'm going to find a bed that doesn't have opinions. Wake me at noon, and not with a poem.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Noon, and prose only.\" She catches your sleeve as you pass, lightly, and lets go before you can mistake it for anything else. \"Henry. Thank you for coming back to the Heron last night. You could have gone to Marrowgate on the first tram.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I thought about it on the tram.\" I say it honestly, because she's earned that. \"Then I thought about the soup, and Bram's terrible poetry, and the leak over your piano. Hard to compete with.\""
+  },
+  {
+    "author": "character",
+    "text": "\"The leak stays,\" she says, very softly. \"I told you it was for atmosphere. It is, in fact, for you. Nobody else has ever thought to mention it.\" She turns back to the window before you can answer, and the kettle ticks as it cools."
+  },
+  {
+    "author": "user",
+    "text": "I stop at the door of the Glass Room, hand on the frame the way I did the first night. \"Vivienne. If Marl won't talk, or Stell moves first, tell me before you act. Not after.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Before, and in person, over something better than tea.\" She does not turn around, but her reflection in the glass smiles. \"You will find I keep my promises more often than I let on. Sleep, Henry.\""
+  },
+  {
+    "author": "user",
+    "text": "I sleep, finally, behind the screen with the river outside and the ledgers in their order on the desk. When I wake it is noon, and a tray waits on the table. Toast, a boiled egg, and a card in Bram's blocky hand: *Prose only. He said so.*"
+  },
+  {
+    "author": "character",
+    "text": "Vivienne is at the dining table when you come through, reading the racing pages with the air of a woman studying an enemy's correspondence. She slides a list across to you without a word: Marl's regulars, Stell's debts, and a time circled in pencil. \"Friday at eight, Henry. Wear the jacket you pretend isn't your best.\""
+  },
+  {
+    "author": "user",
+    "text": "I read the list twice, the pencilled circle last. \"Marl's regulars, Stell's debts, and a dinner. You've built a trap out of a seating plan.\" I sit and take the toast she pushes toward me. \"Who does Marl think is inviting him?\""
+  },
+  {
+    "author": "character",
+    "text": "\"A hostess who wishes to discuss a gambling debt he believes I owe.\" Vivienne folds the racing pages with great care. \"I had Gerrit start the rumour at the bar. Marl is vain, and vain men attend dinners where they expect to be owed.\""
+  },
+  {
+    "author": "user",
+    "text": "\"You invented a debt to lure a bookmaker.\" I almost admire it. \"What does he expect to collect? I'll need to know what he thinks he's carrying into that room.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Twelve thousand marks, and an apology. He will bring a clerk and a small leather case, because Marl never lets his sums out of sight.\" She smiles thinly. \"The case is what interests you. The apology is what interests me.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Then we want the case open on that table before the soup.\" I tap the list. \"A man protects his ledger until he's proud of it. I'll make him proud.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Flattery, from the man who audits it for a living.\" The dryness is warm now, almost fond. \"Do be careful. Marl will like you, and men who like you tend to be dangerous in other ways.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I've noticed.\" I look at her over the egg. \"Where does Bram stand at this dinner? He terrified Plaskett into silence, and I'd rather Marl talk than faint.\""
+  },
+  {
+    "author": "character",
+    "text": "\"By the sideboard, in his dinner jacket, holding a book of verse he will not open.\" She tilts her head. \"He has promised to be decorative. He asked whether decorative could include a small sonnet. I said only if it was kind.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Kind from Bram would be an event.\" I finish the egg. \"One condition, though. Nobody breaks anything at your table, including Marl's confidence. I do this with arithmetic or I don't do it.\""
+  },
+  {
+    "author": "character",
+    "text": "\"With arithmetic.\" She says it simply, and the cup stills in her hand. \"I gave you that on Plaskett, and I failed it. Let me keep it this once. You may stop the dinner at any point, Henry, with a word. Choose one.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Lapwing,\" I say, because it's the only word I trust in this building. \"If I say it, the dinner ends, and Bram sees Marl to his car like a gentleman.\" I lean back. \"And you'll be gracious about it.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Lapwing. A gentler bird, as Bram says.\" Vivienne almost laughs. \"I shall be gracious until my face hurts. Now eat the toast. You have two days, and a bookmaker to learn by heart.\""
+  },
+  {
+    "author": "user",
+    "text": "I spend them in the Glass Room, building Marl out of receipts: his payouts, his odds, the way Dock Street money tilts toward Thursday. By Thursday night I have a single page and a theory. I carry it to the dining room, where Vivienne is directing a footman about candles. \"Show me the table.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Here, by the window.\" She lays a hand on a chair back. \"Marl sits facing the door, because men like him cannot bear not to. You sit at his left. I sit opposite, being charming in a manner he'll find insulting.\" She looks at the page in your hand. \"Is that the theory?\""
+  },
+  {
+    "author": "user",
+    "text": "\"It is. Stell's money never left Vellmouth. It's going through Marl's book as phantom winners, paid out to people who don't exist.\" I turn the page toward her. \"Eleven of them. One for each transfer.\""
+  },
+  {
+    "author": "character",
+    "text": "Vivienne reads the names slowly, and something flickers in her face. \"Aunt Philippa Wren. Mr. Lucan Tarn.\" She taps the third. \"Gerrit once mentioned a Tarn who tipped him well. A man who tips well and does not exist is precisely the sort Augustin Ferro taught me to distrust.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Then tomorrow I ask Marl about his dead winners.\" I fold the page away. \"Not as an accusation. As a clerical question, from a man who's confused by the columns.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Confusion is your sharpest weapon. You wield it so politely that men hand over their throats.\" She smooths the tablecloth a quarter-inch. \"Go and sleep. Eight o'clock, Henry. The jacket you pretend isn't your best.\""
+  },
+  {
+    "author": "user",
+    "text": "\"I pretend nothing about that jacket.\" I stop at the door, as I always seem to. \"It is my best. I've simply never had anywhere worth wearing it.\" The candlelight catches her face, and I hold it a moment longer than a consultant should."
+  },
+  {
+    "author": "character",
+    "text": "\"Then tomorrow you shall have somewhere.\" Vivienne doesn't look away, and for once there is no evasion in it. Down the corridor Bram's voice drifts, murmuring Larkin to a lamp, and the rain taps the penthouse glass over the leak above her piano."
+  },
+  {
+    "author": "user",
+    "text": "Friday comes in wet and gold. I wear the jacket, and Bram, at the dining room door, looks me over like a tailor and a bouncer at once. \"Will he come?\" I ask him quietly. \"Vain men are punctual, sir,\" Bram says. \"It is their only discipline.\""
+  },
+  {
+    "author": "character",
+    "text": "At eight exactly the doors open and Marl enters, a round, glossy man in a plum waistcoat, a thin clerk trailing him with a small leather case. Vivienne rises from her chair in a dark green dress and offers her hand like a gift. \"Mr. Marl. How good of you to come and be owed.\" Marl bows over it, delighted with himself and not yet afraid of the candles."
+  },
+  {
+    "author": "user",
+    "text": "I stand and introduce myself as the Heron's accountant, nothing more, and take the chair at Marl's left. \"I hope you don't mind a man who likes numbers at dinner. Madame insists I eat before I'm allowed to ask questions.\" Marl laughs, and the clerk sets the leather case beside his master's plate."
+  },
+  {
+    "author": "character",
+    "text": "\"Mind? I adore an honest accountant. They are so rare I'd stuff one.\" Marl pats the case fondly. Vivienne, across the table, lifts her glass with that insulting charm. \"Twelve thousand, I believe, Mr. Marl. We shall come to it after the soup. Bram, please, the soup.\" Bram glides forward with a tureen as if carrying a sleeping child."
+  },
+  {
+    "author": "user",
+    "text": "I wait until Marl has praised the soup twice. \"I'm told you keep the finest book on Dock Street. I'd love to see how a master lays out a column. Mine always run to chaos on a Thursday.\" I smile, a little helpless, a man out of his depth."
+  },
+  {
+    "author": "character",
+    "text": "Marl flushes with pleasure and, after a glance at his clerk, snaps the case open. \"Chaos! You should see a Thursday.\" He slides the book across the white cloth. \"Observe the winners' column. Every payout recorded, every ticket honoured.\" Vivienne does not look at it. She looks at you, and her eyes say very plainly, now."
+  },
+  {
+    "author": "user",
+    "text": "I turn pages slowly, murmuring over the columns like a man reading scripture. \"Aunt Philippa Wren. Lucan Tarn. Such nice round winnings.\" I frown prettily. \"Forgive me, I'm confused. These winners collected on Thursdays, in the same hand, and none of them have a stake recorded. How does that work?\""
+  },
+  {
+    "author": "character",
+    "text": "The clerk goes grey. Marl's laugh comes a fraction late. \"Regular customers, Mr. Ashby. Eccentric ones. Prefer to bet by letter.\" Vivienne lays down her spoon without a sound, and her voice, when it comes, is lovely and unhurried. \"How fond of letters you must be, Mr. Marl. Bram, would you close the doors? The draught is dreadful.\""
+  },
+  {
+    "author": "user",
+    "text": "I put my hand flat on the book and keep my voice mild. \"Nobody needs to close anything. Mr. Marl, eleven winners, eleven transfers from the Heron's cage, and a policewoman's driver who plays horses badly. I don't want you hurt. I want the thirty thousand back, and a statement that says whose money it was.\""
+  },
+  {
+    "author": "character",
+    "text": "Marl's eyes go to Bram, who is standing by the doors with a book of verse he has not opened. Then, slowly, he looks at Vivienne, and she smiles at him the way one smiles at a bill. \"Mr. Ashby is the kindest man in this building,\" she says. \"I am the other kind. He has given you the courtesy of a choice. Do take it before dessert.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Lapwing is the word to end this,\" I remind her, lightly, without taking my eyes from Marl. \"But I'd like not to use it. Mr. Marl, Stell parked his money with you. You can give it back and say so, or Detective Varga's superior reads my memo on Monday with your name in it.\""
+  },
+  {
+    "author": "character",
+    "text": "Marl wipes his mouth with a napkin that trembles. \"Stell came to me in the spring,\" he says, at last, in a smaller voice. \"Twenty-nine thousand, six hundred, to be paid out under names. I kept a tenth. I'll give you the rest and sign what you like.\" Vivienne exhales, almost silently, and nods to the clerk. \"Pen and paper, then. And someone fetch the good brandy.\""
+  },
+  {
+    "author": "user",
+    "text": "While the clerk writes, I read each line twice, because arithmetic is the only courtesy I trust. \"Twenty-nine six, less a tenth, is twenty-six nine-forty. You'll owe the difference in interest, Mr. Marl, and I'll waive the rest.\" I glance at Vivienne. \"Unless the hostess objects.\""
+  },
+  {
+    "author": "character",
+    "text": "\"The hostess objects to nothing tonight.\" Vivienne pours Marl a brandy herself, which frightens him more than the threat did. \"Mr. Marl, you will also forget the story about my gambling debt. I should hate Gerrit to lose his job over a rumour.\" She meets your eyes across the candlelight, and the smile is real and a little weary. \"Well done, Henry.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Don't thank me yet. Stell still has to be named, and Varga still has to read it.\" I sign my name beneath Marl's as witness, in my plainest hand. \"And Marl leaves tonight in his own car, unhurt, with his clerk. That was the arrangement.\""
+  },
+  {
+    "author": "character",
+    "text": "\"It was, and it holds.\" Vivienne nods to Bram, who steps forward, bows slightly to Marl, and says in his gentlest voice, \"Sir, the car is waiting. I have a poem for the drive, if you would like one.\" Marl declines with remarkable speed. The doors close behind the bookmaker and his case, and the room goes suddenly very quiet."
+  },
+  {
+    "author": "user",
+    "text": "I let out a long breath and sit back. \"No one was hurt. I keep checking, like a man patting his pockets.\" I look at the signed page. \"Twenty-six thousand nine hundred and forty back. Add Plaskett's ninety, and we're nearly whole.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Nearly whole.\" Vivienne sits across from you now, her shoes off beneath the cloth, the green dress pooling like deep water. \"You did that with a polite voice and a column of figures. Henry, I have been wrong about what is strong for twenty years.\" She hesitates, then takes your hand across the table, lightly. \"Stay for dessert. It is the only thing tonight I have not arranged.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Dessert, then.\" I turn my hand over in hers, and I don't think about Marrowgate at all. \"But Monday I take this memo to Varga's superior, and the Heron's name stays out of it. After that, we talk about what I do next. In person.\""
+  },
+  {
+    "author": "character",
+    "text": "\"In person, over something better than tea.\" Vivienne smiles, the velvet gone and something plainer in its place, as a footman sets down a tart between them. Overhead the leak taps once on the piano, and she does not tell anyone to fix it."
+  },
+  {
+    "author": "user",
+    "text": "The tart is lemon, sharp enough to make me wince, and I eat all of it. \"Monday I take the memo up the ladder. Tonight I'd like to ask you something that isn't about arithmetic. Why a green ledger and not a black one? Everyone else keeps black.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Because Augustin Ferro kept his in black, and I wished to be unlike him in every way I could afford.\" Vivienne breaks her tart with the side of her fork, unhurried. \"Green was the colour of the waistcoat I borrowed at sixteen. I told you it was two sizes too large. It was also the only thing in that room that was kind to me.\""
+  },
+  {
+    "author": "user",
+    "text": "\"A waistcoat. The whole river's debts are written in the colour of a borrowed waistcoat.\" I shake my head, smiling. \"You're sentimental, Vivienne. I'm going to keep that out of the audit.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Do. I have a reputation, and it is mostly fear and punctuality.\" She sips her tea, the good kind, three sugars. \"Sentiment is a liability that I have mostly managed to keep in the cellar. It has lately been getting upstairs.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Upstairs is where the leak is.\" I glance at the ceiling as another drop taps the piano in the next room. \"Let me fix it. Not tonight, but I'd like to know I could, if you wanted. It's a small thing.\""
+  },
+  {
+    "author": "character",
+    "text": "\"No.\" She says it gently, and then she laughs at herself. \"I have refused to fix that leak for eleven years, and I find I would refuse you also. It is the only thing in the Heron that has never asked me for anything.\" She lifts her eyes. \"You may sit under it whenever you like.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Then I'll sit under it.\" I take my cup and cross to the piano, where a small tin bowl collects the drops, and I notice the bowl has been emptied recently. \"You've been tending it. Bram?\""
+  },
+  {
+    "author": "character",
+    "text": "\"Me.\" Vivienne has followed you, shoes still in her hand, a thing you would not have believed of her a month ago. \"I empty it at midnight when nobody is watching. I would be grateful if you did not put that in a memo either.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Not in the memo. Not in my head, if you prefer.\" I lift the bowl, pour it into a potted fern, and set it back. \"Though I'm told I'm good at forgetting numbers. I'm less good at forgetting you emptying a bowl at midnight.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then we are at last even.\" She sets her shoes on the piano lid with great dignity. \"You remember my bowl, and I remember your jacket. Henry, if Marrowgate comes to the front of your mind this week, I would like to be told at once, and not by a waiter.\""
+  },
+  {
+    "author": "user",
+    "text": "\"At once, and by me.\" I hesitate, then say what I've been circling for weeks. \"They offered a good salary and an office with a view. I find I keep looking at your crane-view instead. I haven't decided. I only wanted you to know which way I'm leaning.\""
+  },
+  {
+    "author": "character",
+    "text": "For a moment Vivienne says nothing, and the piano holds the drip's small echo. \"Thank you for leaning where I can see it.\" Her voice is not velvet, only warm and a little unsteady. \"I will not ask you to stay. I shall merely keep the Glass Room dusted and the tea decent, and let the room do the arguing.\""
+  },
+  {
+    "author": "user",
+    "text": "\"A woman who furnishes the room well and hopes. You said that in the boathouse.\" I smile. \"It's working better than you think. Don't stop on my account.\""
+  },
+  {
+    "author": "character",
+    "text": "\"I never stop on anyone's account. I merely pause, and look as if I meant to.\" Bram appears at the doorway with a tray of coffee and a book held behind his back like a guilty child. \"Ah. Bram. You are lurking, and it's very good of you.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Bram, I owe you a compliment about the poem in the drawer. 'The books are balanced only by those who forgive the sum.'\" I take a coffee from the tray. \"It was better than anything in the Psalter.\""
+  },
+  {
+    "author": "character",
+    "text": "Bram goes the colour of the plum waistcoat Marl wore. \"It was only a draft, sir. Though I should be glad to have it said by a man who knows sums.\" He sets the tray down with elaborate care and retreats toward the door. \"Larkin tonight, I think, and a little Owen if the rain keeps on.\""
+  },
+  {
+    "author": "user",
+    "text": "\"Save a chair for me.\" I watch him go, enormous and pleased, and then I turn to Vivienne. \"Whatever Monday brings, I'd like Friday kept. Not as part of a bargain. Just kept.\""
+  },
+  {
+    "author": "character",
+    "text": "\"Then it is kept.\" Vivienne takes her shoes from the piano and does not put them on. \"I told you a first day always smells of smoke and floor polish. I find this one smells of lemon and wet fern, and I should like to call it the second.\""
+  },
+  {
+    "author": "user",
+    "text": "\"The second day.\" I offer her my arm, as I did on the dock. \"Walk me to the Glass Room, Vivienne. I'll leave the lamp on, and you can go and sleep in a room that has opinions about nothing.\""
+  },
+  {
+    "author": "character",
+    "text": "She takes your arm, barefoot on the carpet, and walks you down the corridor in the amber light. At the door of the Glass Room she stops and, with great deliberation, says nothing clever at all. \"Goodnight, Henry.\" Behind her the leak taps once more, and the river lies quiet under the cranes."
+  }
+]

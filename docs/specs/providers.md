@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -57,11 +57,13 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
   - A story is changed one at a time across tabs, as [Architecture](../architecture.md#storage) records, so a switch also waits for another tab's reply, and fails as `simulation.story-missing` if the story was deleted meanwhile.
   - A failed reply whose message says to pick another model (`invalid-request`, `unavailable`, and `invalid-output`) has a "Pick another model" button, which opens the details with the picker.
 - Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The picker does not filter on them: every listed model can play.
-- Every request uses the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
+- Apart from [reasoning](#replies), requests use the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
 
 ## Replies
 
 - A reply streams in as the model writes it, after the steps that come before it, as [Simulation](simulation.md#a-reply) describes.
+- Every request in the reply pipeline asks for the least reasoning the model allows. Racter turns reasoning off where it can and otherwise asks for the lowest effort the provider lists. Models that offer no choice keep their default. Appraise already decides what the character does and Check reviews that decision. Leaving reasoning at the default can make the player pay for hundreds of extra tokens on each step, even for a one-sentence reply. Racter never shows or saves the model's reasoning.
+- The [evaluation judge](evaluation.md#judging) keeps the model's default reasoning because it weighs two answers without the pipeline's review steps.
 - While a reply is on its way, the send button becomes a stop button. Stopping keeps the text received so far as the character's message.
 - A failed reply never loses the user's message: it stays in the story, and the error offers to try again.
 - Interface text says plainly that the provider bills the user.
@@ -92,5 +94,5 @@ The provider contract, designed with the first story feature as [Architecture](.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
 - A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.
 - Every failure is a `ProviderError` naming the provider, and no error ever contains the key or the request's messages, in its message, stack, or cause. The cause is built, not kept: it holds only the HTTP status, the provider's own error code with any key removed and cut to 300 characters, and a fixed message naming the status. The error the SDK threw, and the text the provider sent back, which can quote the request, are never kept.
-- `generateObject` returns only an answer its schema accepts. An answer that does not parse or fit is asked for once more, with the failure named, as [Simulation](simulation.md#structured-answers) records, and a second such answer fails as `invalid-output`.
+- `generateObject` returns only an answer its schema accepts. An answer that does not parse or fit is asked for once more, with the failure named, as [Simulation](simulation.md#structured-answers) records, and a second such answer fails as `invalid-output`. That error's cause names the second failure and the field it is about, such as `messages: Expected at most 20 items`, so the evaluation can say why a draft failed. The app still shows only the message in the table above.
 - `generateObject` offers the request's tools only to a model that supports tools, runs each call's input through the tool's schema before running it, and stops offering them after the request's limit of calls.

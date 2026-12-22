@@ -26,7 +26,21 @@ export const BELIEF_REVISION_INTERVAL = 5;
 export const MAX_RECALL_QUERIES = 4;
 
 /** How many of the best matches reach Appraise. */
-export const RECALLED_MEMORIES = 6;
+export const RECALLED_MEMORIES = 10;
+
+/*
+ * What one reflection may add at most, of each kind. A revision of a known fact or intention is not counted:
+ * it adds no entry. Reflect keeps the first of each kind up to its limit and drops the rest.
+ */
+
+/** At most this many episodes per reflection. */
+export const MAX_NEW_EPISODES = 3;
+
+/** At most this many new facts per reflection. */
+export const MAX_NEW_FACTS = 3;
+
+/** At most this many new intentions per reflection. */
+export const MAX_NEW_INTENTIONS = 2;
 
 /** How many times Check sends an appraisal back at most. */
 export const MAX_APPRAISAL_REVISIONS = 1;
@@ -46,6 +60,9 @@ export interface SimulationValues {
   beliefRevisionInterval: number;
   maxRecallQueries: number;
   recalledMemories: number;
+  maxNewEpisodes: number;
+  maxNewFacts: number;
+  maxNewIntentions: number;
   maxAppraisalRevisions: number;
 }
 
@@ -59,6 +76,9 @@ export const STARTING_VALUES: Readonly<SimulationValues> = Object.freeze({
   beliefRevisionInterval: BELIEF_REVISION_INTERVAL,
   maxRecallQueries: MAX_RECALL_QUERIES,
   recalledMemories: RECALLED_MEMORIES,
+  maxNewEpisodes: MAX_NEW_EPISODES,
+  maxNewFacts: MAX_NEW_FACTS,
+  maxNewIntentions: MAX_NEW_INTENTIONS,
   maxAppraisalRevisions: MAX_APPRAISAL_REVISIONS,
 });
 
@@ -73,11 +93,20 @@ export const SUMMARY_TRIGGER_SHARE = 0.8;
 /** A summary rewrite retires the oldest messages until those left fill at most this share of the budget. */
 export const SUMMARY_KEEP_SHARE = 0.5;
 
+/**
+ * After a summary rewrite fails, the summary is asked for again only this many replies later, so a model that
+ * cannot write one costs a failed request every few replies rather than on every one.
+ */
+export const SUMMARY_RETRY_REPLIES = 5;
+
 /** How many of the best recalled episodes bring the messages they came from, when those left the recent ones. */
 export const RECALLED_EPISODES_WITH_SOURCES = 2;
 
 /** At most this many characters of each source message travel with a recalled episode. */
 export const RECALLED_SOURCE_CHARACTERS = 600;
+
+/** A recalled fact brings at most this many of its earlier values, the latest ones. */
+export const RECALLED_EARLIER_VALUES = 3;
 
 /** At most this many tool calls during one appraisal. */
 export const MAX_APPRAISAL_TOOL_CALLS = 3;
@@ -93,6 +122,3 @@ export const TOOL_MESSAGE_CHARACTERS = 500;
 
 /** Check and Reflect see at most this many facts, and Reflect this many open intentions: the latest written. */
 export const MAX_ENTRIES_SHOWN = 40;
-
-/** The baseline's notes hold at most this many episodes, the most recent ones. */
-export const BASELINE_MAX_EPISODES = 12;

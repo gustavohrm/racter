@@ -5,19 +5,20 @@ import { parseArgs } from "node:util";
 import { ProviderError } from "@racter/app/ai/types";
 import { createTransformersEmbedder } from "@racter/app/memory/transformers";
 
-import { Model, RunName, parseConfig, loadCorpus } from "./data.ts";
+import { Model, RunName, loadConfig, loadCorpus } from "./data.ts";
 import { draft } from "./draft.ts";
 import { checked, EvalError, missing, readJson, safe } from "./files.ts";
 import { calibrate, Pairs, sampleRun, serializePair, type Choice, type Pair } from "./judge.ts";
 import { cleanCache } from "./memory.ts";
 import { withRetries } from "./retry.ts";
-import { findModel, run } from "./run.ts";
+import { findModel, resume, run } from "./run.ts";
 import { trackSpend, describeSpending } from "./spend.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const USAGE = [
-  "pnpm eval run --config FILE [--budget USD] [--yes]    Compare approved transcripts after calibration.",
-  "pnpm eval calibrate --judge VENDOR/MODEL (--pairs FILE | --run SLUG)    Score 30 blind pairs.",
+  "pnpm eval run --config FILE [--budget USD] [--yes]    Save replies and judge them if calibrated.",
+  "pnpm eval run --resume SLUG [--budget USD] [--yes]    Judge remaining pairs with a fresh judging budget.",
+  "pnpm eval calibrate --judge VENDOR/MODEL (--pairs FILE | --run SLUG)    Score 30 or more blind pairs.",
   "pnpm eval draft --plan FILE --model VENDOR/MODEL    Generate an unapproved transcript.",
   "pnpm eval clean    Delete generated memory snapshots without making paid requests.",
   "Set OPENROUTER_API_KEY for paid commands. See apps/eval/README.md for formats.",
@@ -37,13 +38,19 @@ function argumentsFor(args: string[]) {
   const value = { type: "string" } as const;
   const flag = { type: "boolean" } as const;
   if (command === "run") {
-    const { values } = parseArgs({ args: rest, options: { config: value, budget: value, yes: flag } });
+    const { values } = parseArgs({ args: rest, options: { config: value, resume: value, budget: value, yes: flag } });
+    if (values.config !== undefined && values.resume !== undefined) {
+      throw new EvalError("Choose either --config or --resume.");
+    }
     const budget = values.budget === undefined ? undefined : Number(values.budget);
     if (
       budget !== undefined &&
       (!/^\d*\.?\d+$/.test(values.budget!) || !(budget > 0 && budget <= Number.MAX_SAFE_INTEGER))
     ) {
       throw new EvalError("Use a positive decimal USD amount for --budget.");
+    }
+    if (values.resume !== undefined) {
+      return { command, slug: checked(RunName, values.resume, "run name"), budget, yes: values.yes } as const;
     }
     return { command, config: required(values.config, "config"), budget, yes: values.yes } as const;
   }
@@ -115,22 +122,26 @@ async function execute(args: string[]) {
   }
   try {
     if (input.command === "run") {
-      const raw = await readJson(input.config);
-      const config = parseConfig(
-        input.budget !== undefined && raw && typeof raw === "object" ? { ...raw, budget: input.budget } : raw,
-      );
       const embedder = createTransformersEmbedder({ modelPath: resolve(ROOT, "../../.cache/models") });
-      await run({
+      const services = {
         spend,
         root: ROOT,
-        transcripts: await loadCorpus(ROOT, config.transcripts),
         provider,
-        config,
         embedder,
         print,
-        now: () => new Date(),
         confirm: async () => input.yes === true || (await question("Continue? [y/N] ")) === "y",
-      });
+      };
+      if (input.slug !== undefined) {
+        await resume({ ...services, slug: input.slug, budget: input.budget });
+      } else {
+        const settings = await loadConfig(resolve(input.config), input.budget);
+        await run({
+          ...services,
+          ...settings,
+          transcripts: await loadCorpus(ROOT, settings.config.transcripts),
+          now: () => new Date(),
+        });
+      }
       return;
     }
     await spend.start();

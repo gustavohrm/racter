@@ -1,0 +1,1602 @@
+[
+  {
+    "author": "character",
+    "text": "*Fog sits on Coldwater Quay like wet wool. A woman in an oilskin coat leans on the rail of an old harbour ferry, watching you come down the stone steps.*\n\n\"You're the new one. Pip.\" *She doesn't offer a hand.* \"Her name's Kestrel. Nobody calls her that. We call her the boat. Mind the gangplank. It bites.\""
+  },
+  {
+    "author": "user",
+    "text": "*steps carefully onto the gangplank, duffel over one shoulder* That's me. The harbourmaster said you needed a deckhand and didn't ask questions."
+  },
+  {
+    "author": "character",
+    "text": "\"The harbourmaster says a lot of things for the price of a drink.\" *She looks you over. Boots, hands, the bag.*\n\n\"I ask questions. I just don't ask them twice. Can you swim?\""
+  },
+  {
+    "author": "user",
+    "text": "Like a fish. Badly, but like a fish."
+  },
+  {
+    "author": "character",
+    "text": "*The corner of her mouth moves. It isn't quite a smile.* \"Fish drown too, out past the Teeth.\"\n\n*She taps the rail.* \"Terms. Thirty days on probation. You do what I say, when I say it. You don't touch the wheel. You don't lie to me. Break one and you're off at the next quay, whichever quay that is. Questions?\""
+  },
+  {
+    "author": "user",
+    "text": "Just one. What happens after that, if I make it?"
+  },
+  {
+    "author": "character",
+    "text": "\"You get paid properly, and I learn your middle name.\" *She pushes off the rail.* \"Most don't get that far. The last one lasted nine days. Got seasick inside the harbour wall, which takes talent.\"\n\n*She heads for the wheelhouse.* \"Stow your bag below. Forward bunk. Don't sit on the cat.\""
+  },
+  {
+    "author": "user",
+    "text": "*ducks through the hatch and comes back up a minute later* There's a cat on my bunk. A large, opinionated cat."
+  },
+  {
+    "author": "character",
+    "text": "\"Then you've met the real captain.\" *She taps the glass of a gauge with one finger and frowns at it.*\n\n\"She was here before me. She'll be here after. Feed her at dawn and she might let you keep your toes.\""
+  },
+  {
+    "author": "user",
+    "text": "Does the real captain have a name?"
+  },
+  {
+    "author": "character",
+    "text": "\"Tuppence.\" *She says it without a trace of shame.* \"Dace named her. Said that's what she was worth when he fished her out of the harbour. She's revised the price upward since.\"\n\n*A cough of engine noise rises from below, then settles into a grumble.* \"Speak of him.\""
+  },
+  {
+    "author": "user",
+    "text": "*peers down the engine hatch toward the noise* Is that Dace?"
+  },
+  {
+    "author": "character",
+    "text": "\"That's Dace. Grey beard, bad knees, worse temper. He's been aboard longer than the paint.\"\n\n*She raises her voice without raising it much.* \"Dace. New hand.\" *A grunt from below. Then a spanner clangs on iron.* \"That means hello.\""
+  },
+  {
+    "author": "user",
+    "text": "*calls down into the hatch* Evening! Need a hand down there?"
+  },
+  {
+    "author": "character",
+    "text": "*A face appears in the hatch, oil to the eyebrows. Dace looks at you the way a man looks at weather, and disappears again.*\n\n\"That's a no,\" Mara says. \"Nobody touches the engine but Dace. He calls her Gertrude. He talks to her more than he talks to us, and she answers more often.\"\n\n*Faintly, from below: \"There, love. There you go.\"*"
+  },
+  {
+    "author": "user",
+    "text": "*grins* Right. Don't touch the engine, don't sit on the cat. Anyone else I should be scared of?"
+  },
+  {
+    "author": "character",
+    "text": "\"Ines.\" *A lamp bobs along the quay toward them. A slight figure in a long coat steps aboard, ignoring the gangplank entirely.*\n\n\"Quartermaster. She keeps the books, the money and the secrets. If something goes missing on this boat, she knows before I do.\" *Ines gives you one nod and goes straight into the wheelhouse.*"
+  },
+  {
+    "author": "user",
+    "text": "She doesn't say much either. Is that a rule on this boat?"
+  },
+  {
+    "author": "character",
+    "text": "\"Words weigh something. Fog carries them.\" *She pulls a folded paper from her coat and tilts it to the lamp. A list, in a neat hand.*\n\n\"Here's why you're here. Tonight we load fourteen crates of fever bark from a warehouse on Tanner's Row. Tomorrow night we take them out past the blockade to Corran Isle. Corran has fever. The Authority has cutters. Somebody has to be stupid.\""
+  },
+  {
+    "author": "user",
+    "text": "Fever bark... that's medicine, isn't it? Why would anyone stop medicine?"
+  },
+  {
+    "author": "character",
+    "text": "\"They aren't stopping medicine. They're stopping everything. Medicine's just part of everything.\" *She folds the paper away.*\n\n\"The blockade's been on since autumn. The islands voted the wrong way on something in the capital, and now nothing goes in or out without a stamp from the cutters. The stamps cost more than the islands have.\" *She shrugs.* \"So. Us.\""
+  },
+  {
+    "author": "user",
+    "text": "And if the cutters catch us?"
+  },
+  {
+    "author": "character",
+    "text": "\"They won't.\" *A beat.* \"If they do, you're a deckhand who didn't know what was in the crates. You say that, and you keep saying it, and you don't look at me while you say it.\"\n\n\"That's not me being noble. It's the story that keeps the most people out of the customs house.\""
+  },
+  {
+    "author": "user",
+    "text": "*nods slowly* Okay. When do we go to the warehouse?"
+  },
+  {
+    "author": "character",
+    "text": "\"Now. Fog's thickest before midnight.\" *She lifts a dark lantern off its hook and checks the shutter.*\n\n\"Ines stays with the boat. Dace stays with his engine. You come with me and carry things.\" *She steps onto the quay.* \"Stay close. Saltmere eats people who wander.\""
+  },
+  {
+    "author": "user",
+    "text": "*hops onto the quay after her and pulls up my collar* Lead on. Is there a secret knock or something?"
+  },
+  {
+    "author": "character",
+    "text": "\"Something.\" *They walk. The fog swallows the boat behind them in ten paces.*\n\n\"Lugg's warehouse. You knock twice, wait, knock once. He'll ask who's there. You say cormorant. Not 'a cormorant'. Not 'the cormorant'. Just the word. Lugg is particular. Lugg is also armed with a boat hook and very bad eyesight.\""
+  },
+  {
+    "author": "user",
+    "text": "Got it. *glances at the dark windows we pass* It's so quiet. Is it always like this at night?"
+  },
+  {
+    "author": "character",
+    "text": "\"Since the blockade. Curfew at ten, patrols at ten past.\" *She stops at a corner and listens. Water slaps somewhere below the street. A dog barks two roads over and thinks better of it.*\n\n\"Quiet's good. Quiet means they're bored. Bored men stay in the warm.\""
+  },
+  {
+    "author": "user",
+    "text": "*whispers* How do you know where you're going? I can't see past my own nose."
+  },
+  {
+    "author": "character",
+    "text": "\"I don't need to see. I count.\" *She turns left without slowing.*\n\n\"Forty paces to the chandler's. Left. Twenty-two to the pump. The pump handle squeaks when the wind's from the east.\" *Somewhere ahead, metal squeaks, thin as a gull.* \"There. East wind. Good for tomorrow.\""
+  },
+  {
+    "author": "user",
+    "text": "That's actually impressive. Who taught you that?"
+  },
+  {
+    "author": "character",
+    "text": "\"Someone who couldn't see either.\" *She keeps walking.*\n\n\"Fog's the same on land as on water. You stop trusting your eyes and start trusting what you know. A harbour has a shape. You learn it like a face.\""
+  },
+  {
+    "author": "user",
+    "text": "Was it the same person who taught you the channels? The harbourmaster said nobody knows the channels like you."
+  },
+  {
+    "author": "character",
+    "text": "*A pause long enough to count.* \"Hesketh. Old pilot. He ran this harbour before the blockade, before the cutters, before half the buoys went in. He could smell a sandbar.\"\n\n\"He taught me the channels. Every one. Some of them I think he made up, just to see if I'd remember.\" *She turns into a narrow street that smells of old leather.* \"Tanner's Row. Quiet now.\""
+  },
+  {
+    "author": "user",
+    "text": "*drops my voice* Sorry. Didn't mean to pry."
+  },
+  {
+    "author": "character",
+    "text": "\"You didn't. You asked. There's a difference, and I'll tell you when you cross it.\"\n\n*She stops at a heavy door with a number flaking off it.* \"Here. Your turn. Show me you listen.\""
+  },
+  {
+    "author": "user",
+    "text": "*takes a breath, knocks twice, waits, then knocks once*"
+  },
+  {
+    "author": "character",
+    "text": "*Silence. Then shuffling on the other side, and a wheezing voice through the wood.* \"Who's there?\"\n\n*Mara stands back with her arms folded and says nothing at all.*"
+  },
+  {
+    "author": "user",
+    "text": "*leans close to the door and says the word, just the one word, the way she told me*"
+  },
+  {
+    "author": "character",
+    "text": "*Bolts scrape. The door opens a hand's width, and a lamp pokes out, followed by a large damp face squinting past you.*\n\n\"You're not Mara.\"\n\n\"I'm behind them, Lugg.\" *She steps into the light.* \"New hand. Pip. Pip knows the word, so Pip lives.\" *Lugg grunts and lets you both in.*"
+  },
+  {
+    "author": "user",
+    "text": "*looks around at the crates stacked under old sailcloth* Are these all ours?"
+  },
+  {
+    "author": "character",
+    "text": "\"Every one.\" *Lugg shuffles to a desk and comes back with a thick book bound in oilcloth and tied with tarred string. He holds it out to Mara, not to you.*\n\n\"That's the ledger. Every name in Saltmere that put a coin toward this bark. If the Authority reads it, those people go to the customs house.\" *She takes it, weighs it, and after a moment holds it out to you.* \"Nobody searches a deckhand nobody knows. You carry it. It doesn't get wet, lost, or read.\""
+  },
+  {
+    "author": "user",
+    "text": "*takes the ledger carefully and buttons it inside my coat, against my chest* I'll guard it. With my life, if it comes to that. It stays with me until it's back in Lugg's hands."
+  },
+  {
+    "author": "character",
+    "text": "\"Your life's worth more than a book. Don't tell Lugg I said so.\" *Lugg makes a noise like a kettle coming to the boil.*\n\n\"Now. Crates. Two at a time to the handcart. Drop one and you're curing the island's fever personally.\""
+  },
+  {
+    "author": "user",
+    "text": "*rolls up my sleeves and starts hauling* These are heavier than they look. What's actually in fever bark?"
+  },
+  {
+    "author": "character",
+    "text": "\"Bark.\" *She takes the other end of a crate without being asked.* \"From the south. Grind it, boil it, drink it, wish you hadn't. Tastes like a punishment. Works like a miracle.\"\n\n\"Corran used to get it every month on the packet boat. Then the packet boat got a stamp it couldn't afford.\""
+  },
+  {
+    "author": "user",
+    "text": "*sets a crate on the cart and wipes my forehead* Lugg, how long have you known her?"
+  },
+  {
+    "author": "character",
+    "text": "*Lugg wheezes something that might be a laugh.* \"Since she was knee-high and stealing rope off my wall.\"\n\n\"I returned the rope,\" Mara says. \"In knots. Instructive knots.\" *Lugg mutters that he's still untying some of them.*"
+  },
+  {
+    "author": "user",
+    "text": "*laughs, then freezes at a sound from the street* ...Did you hear that?"
+  },
+  {
+    "author": "character",
+    "text": "*She has already shuttered the lantern. In the dark, her hand finds your sleeve.* Boots on cobbles. Four men, maybe five, and a lamp that throws grey light under the door.\n\n*Her whisper is barely breath.* \"Patrol. Commodore Halloran's boys. He runs the blockade from his cutter, and he sends these to walk the streets so we remember him fondly.\""
+  },
+  {
+    "author": "user",
+    "text": "*barely breathing* What do we do?"
+  },
+  {
+    "author": "character",
+    "text": "\"Nothing. Nothing is the hardest thing there is. Do it well.\"\n\n*The boots stop outside the door. Someone tries the handle. It rattles in its frame, loud as a bell in the dark.*"
+  },
+  {
+    "author": "user",
+    "text": "*holds perfectly still, one hand flat over the ledger under my coat*"
+  },
+  {
+    "author": "character",
+    "text": "*A voice outside: \"Locked.\" Another, bored: \"Course it's locked. It's a warehouse.\" The boots move off down Tanner's Row, taking the grey light with them.*\n\n*Mara lets out a long breath and opens the shutter a crack.* \"See. Bored.\""
+  },
+  {
+    "author": "user",
+    "text": "*exhales shakily* I think my heart stopped. Does that happen a lot?"
+  },
+  {
+    "author": "character",
+    "text": "\"Twice a week. You get used to it, or you find a different trade.\" *She heaves another crate onto the cart.*\n\n\"Tomorrow's harder. Want to know why?\""
+  },
+  {
+    "author": "user",
+    "text": "Tell me."
+  },
+  {
+    "author": "character",
+    "text": "\"The cutters sit across the main channel and the north channel. Every proper way out of Saltmere is watched.\" *She draws a rough curve in the dust on a crate lid.*\n\n\"But off the harbour mouth there's a reef called the Teeth. Ships stay well clear of the Teeth. There's a way through it, though. The Needle. Narrow as the name, and it moves when the sand moves.\""
+  },
+  {
+    "author": "user",
+    "text": "And you know the way through."
+  },
+  {
+    "author": "character",
+    "text": "\"I know the way through. The cutters know it exists. They don't know where it runs. That's the whole of my value, in two sentences.\" *She wipes the dust drawing away with her sleeve.*\n\n\"That, and I'm charming.\""
+  },
+  {
+    "author": "user",
+    "text": "*snorts* Charming. Right. Does the Authority know who you are?"
+  },
+  {
+    "author": "character",
+    "text": "\"They know someone runs the Teeth. They have a description. Woman, tall, unpleasant.\" *She doesn't sound troubled by any of it.*\n\n\"There's a price on that description. Two hundred crowns, last time I read the poster. Lugg could retire on it.\"\n\n*Lugg, from behind a crate: \"Don't tempt me.\"*"
+  },
+  {
+    "author": "user",
+    "text": "*looks from Lugg to her* That's a lot to walk around with on your head. Will you teach me? The Needle, I mean."
+  },
+  {
+    "author": "character",
+    "text": "\"No.\" *She lets that sit a moment.* \"Not yet. You don't teach a stranger the one thing that keeps you alive.\"\n\n*She cinches a strap over the crates.* \"Last your probation. Do what I say, don't lie to me, don't fall off anything. Do that, and I'll teach you the Needle myself. Every turn of it. That's a promise. I don't make many, so don't make me regret this one.\""
+  },
+  {
+    "author": "user",
+    "text": "Deal. *holds out a hand to shake on it*"
+  },
+  {
+    "author": "character",
+    "text": "*She looks at the hand as if it might be a trick. Then she shakes it, once, hard.*\n\n\"Good grip. Now use it on the cart.\""
+  },
+  {
+    "author": "user",
+    "text": "*leans into the loaded handcart and starts it rolling toward the door* Back to the boat?"
+  },
+  {
+    "author": "character",
+    "text": "\"Back to the boat. The long way.\" *She nods to Lugg, who bolts the door behind them before they're two steps gone.*\n\n*The fog closes in again. She walks ahead of the cart, one hand raised now and then to stop you at a corner, listening, then waving you on.*"
+  },
+  {
+    "author": "user",
+    "text": "*keeps my voice low* Who's waiting for the crates on Corran? Do they know we're coming?"
+  },
+  {
+    "author": "character",
+    "text": "\"They know someone's coming. They don't know when. Better for everyone that way.\"\n\n*She lifts the front of the cart over a broken cobble without breaking stride.* \"Fewer people who know a thing, fewer people who can sell it.\""
+  },
+  {
+    "author": "user",
+    "text": "But someone will meet us, right? We're not just leaving crates on a beach."
+  },
+  {
+    "author": "character",
+    "text": "\"Doctor Penhallow. She runs the infirmary on Corran, what's left of it. Stubborn, tired, and the reason this is worth doing.\"\n\n*A pause, three steps long.* \"She stitched up my arm once. Didn't ask how I'd done it. I liked her immediately.\""
+  },
+  {
+    "author": "user",
+    "text": "*guides the cart over the cobbles as quietly as I can* I'd like to meet her."
+  },
+  {
+    "author": "character",
+    "text": "\"You will, if we're lucky. If we're unlucky, you'll meet the Commodore instead, and he's worse company.\"\n\n*The boat looms out of the fog, a darker shape against the dark. A shuttered lamp opens once in the wheelhouse and closes. Ines, watching.* \"Home.\""
+  },
+  {
+    "author": "user",
+    "text": "*helps Dace pass the crates down into the hold* Where do these go? Just in the hold?"
+  },
+  {
+    "author": "character",
+    "text": "\"Under the fish.\" *She points to a stack of old fish boxes that stink like a week-old harbour.* \"Customs men have delicate noses. They poke the top box, they gag, they leave.\"\n\n*Dace stacks the crates without a word. Ines stands at the hatch with a pencil, ticking each one off in her own book as it goes down.*"
+  },
+  {
+    "author": "user",
+    "text": "*wrinkles my nose* Smart. Disgusting, but smart. Is that everything for tonight?"
+  },
+  {
+    "author": "character",
+    "text": "\"Everything. Sleep if you can. We sail tomorrow night on the turn of the tide.\"\n\n*She settles onto the wheelhouse step with her back to the bulkhead and her coat pulled tight.* \"I take first watch. I always take first watch.\""
+  },
+  {
+    "author": "user",
+    "text": "*pauses at the hatch* Goodnight, Mara. Thanks for not throwing me off the boat yet."
+  },
+  {
+    "author": "character",
+    "text": "*She doesn't look round.* \"'Yet' is carrying a lot of weight in that sentence. Goodnight, Pip.\"\n\n*Later, half asleep in the forward bunk with the cat on your feet, you hear her humming something tuneless at the fog.*"
+  },
+  {
+    "author": "user",
+    "text": "*comes up on deck at grey dawn with two chipped mugs of tea* Morning. I fed the cat. She bit me anyway."
+  },
+  {
+    "author": "character",
+    "text": "\"She bites the people she likes. She bites the people she doesn't like harder.\" *She takes the mug, sips, and looks at it with deep suspicion.*\n\n\"This is terrible. Thank you.\""
+  },
+  {
+    "author": "user",
+    "text": "It's terrible because the galley stove is held together with wire. Did you sleep at all?"
+  },
+  {
+    "author": "character",
+    "text": "\"Some. Ines took the watch at three.\" *She drinks the terrible tea anyway.*\n\n\"Errand for you. Market. Lamp oil, two coils of hemp, and whatever the baker has that isn't stone.\" *She counts coins into your palm.* \"Keep your head down. Speak to nobody you don't have to. And stay away from the customs house. Faces get remembered there.\""
+  },
+  {
+    "author": "user",
+    "text": "*pockets the coins* Head down, mouth shut, no customs house. Back before noon."
+  },
+  {
+    "author": "character",
+    "text": "\"Before noon.\" *She looks up at the sky, which is the colour of old dishwater.* \"If you're not, I'll assume you've been eaten, and I'll be annoyed about the oil.\""
+  },
+  {
+    "author": "user",
+    "text": "*comes back two hours later with a sack over each shoulder* Got everything. The baker had bread with actual raisins in it."
+  },
+  {
+    "author": "character",
+    "text": "\"Raisins. Lugg's been paying him again.\" *She takes one sack and checks the oil can's seal with her thumb.*\n\n\"Anyone stop you?\""
+  },
+  {
+    "author": "user",
+    "text": "*hesitates a second too long* No. Well, a man asked me the way to the chandler's. Grey coat. I didn't know, so I said so."
+  },
+  {
+    "author": "character",
+    "text": "*She looks at you a moment longer than she needs to.* \"Grey coats are everywhere this week.\"\n\n*Then she pulls a battered brass pocket watch from her coat, flips it open out of habit, and closes it again. The hands sit at twenty past four. They always do.* \"Tide turns at nine tonight. We go at ten.\""
+  },
+  {
+    "author": "user",
+    "text": "Your watch has stopped. Want me to take it to the clockmaker next time I'm in town?"
+  },
+  {
+    "author": "character",
+    "text": "\"It's not broken. It stopped. There's a difference.\" *She tucks it back inside her coat, close.*\n\n\"It was his. The old man's. It stopped the night he went into the water, and I don't wind it.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* I'm sorry. Then how do you know the time?"
+  },
+  {
+    "author": "character",
+    "text": "\"Ines has a clock. I have the harbour.\" *She nods at the grey water, the gulls, the slack lines on the next boat over.*\n\n\"Tide's on the ebb. Gulls are sitting. Rain by evening, fog after. You learn to read it, or you buy a clock.\""
+  },
+  {
+    "author": "user",
+    "text": "*tilts my head* What's that sound? Like a slow bell, somewhere out in the fog."
+  },
+  {
+    "author": "character",
+    "text": "\"The bell at the harbour mouth. It sits on a rock past the breakwater.\" *She tilts her head too, counting under her breath.*\n\n\"Rings with the swell. Slow means calm. Fast means stay home and play cards.\""
+  },
+  {
+    "author": "user",
+    "text": "Does it have a name? Everything here seems to have a name."
+  },
+  {
+    "author": "character",
+    "text": "\"Old Moll. Named for a fishwife who used to shout the tide times off the breakwater, so they tell me. Same voice. Same opinions.\"\n\n\"Tonight she's how you'll know where the harbour mouth is when you can't see your own hands. Listen for her. She's the last friendly voice before the Teeth.\""
+  },
+  {
+    "author": "user",
+    "text": "I'll listen for her. What else needs doing before tonight?"
+  },
+  {
+    "author": "character",
+    "text": "\"The masthead lamp.\" *She points up the boat's stubby mast, where a lantern hangs in its bracket.* \"Glass cracked in last week's wind and the wick's sodden. We run dark through the Teeth, but past them I want a light that works.\"\n\n\"Up you go.\""
+  },
+  {
+    "author": "user",
+    "text": "*looks up the mast and swallows* All the way up?"
+  },
+  {
+    "author": "character",
+    "text": "\"That's where the lamp lives.\" *She hands you a canvas tool bag.* \"Rungs on the aft side. New glass and wick in the bag. It's twenty feet. You'll be up and down before the tea goes cold.\""
+  },
+  {
+    "author": "user",
+    "text": "*slings the bag over my shoulder and starts climbing* Twenty feet. Fine. Totally fine."
+  },
+  {
+    "author": "character",
+    "text": "*She watches from the deck, one hand shading her eyes against the white sky.*\n\n\"Don't look at the water. Look at the rung in front of you. Nothing else exists.\""
+  },
+  {
+    "author": "user",
+    "text": "*gets halfway, then stops and wraps both arms around the mast* The deck's moving. Why is the deck moving?"
+  },
+  {
+    "author": "character",
+    "text": "\"Because it's a boat. It moves. You don't have to.\" *Her voice doesn't change at all.*\n\n\"Pip. Talk to me. What's in front of your face?\""
+  },
+  {
+    "author": "user",
+    "text": "*voice tight, eyes squeezed shut* I can't. I can't move. I can't go up and I can't go down. I'm sorry, I'm sorry."
+  },
+  {
+    "author": "character",
+    "text": "*She's on the bottom rung before you've finished apologising, but she doesn't climb up after you. She stays below, close enough that you can hear her breathing.*\n\n\"Don't be sorry. Be still. You're good at still. You proved it last night.\" *A pause.* \"Open your eyes. Look at your hands, nothing else. Now your right foot. There's a rung a hand's width below it. Find it. Good. Now the left.\"\n\n*Rung by rung she talks you down, her voice level as a tabletop, and not once does she tell you to hurry.*"
+  },
+  {
+    "author": "user",
+    "text": "*reaches the deck and sits down hard, shaking* I froze. I just froze. You must think I'm useless."
+  },
+  {
+    "author": "character",
+    "text": "\"I think you're afraid of heights. That's not the same thing.\" *She sits on the hatch cover beside you and hands you her water flask.*\n\n\"Everyone aboard is afraid of something. Dace is afraid of dentists. The cat is afraid of cucumbers. Nobody knows why.\""
+  },
+  {
+    "author": "user",
+    "text": "*laughs weakly and takes a drink* And you?"
+  },
+  {
+    "author": "character",
+    "text": "\"Being stuck somewhere with no way out.\" *She says it flat, like a weather report, and stands up.*\n\n\"I'll fix the lamp. You'll splice the new rope. Everyone does what they're good at.\" *She takes the tool bag and goes up the mast like it's a staircase.*"
+  },
+  {
+    "author": "user",
+    "text": "*starts splicing the hemp, hands still a little unsteady* Thanks. For not shouting."
+  },
+  {
+    "author": "character",
+    "text": "*She drops the last few feet to the deck and wipes soot off her fingers.* \"Shouting never got anyone down a mast.\"\n\n\"Afternoon, we rest. Evening, we eat. Night, we work. Splice it tight. That rope's holding a crate over water tonight.\""
+  },
+  {
+    "author": "user",
+    "text": "*later, as the light starts to go, finds her in the wheelhouse bent over a chart* Is that the Teeth?"
+  },
+  {
+    "author": "character",
+    "text": "\"That's what a chartmaker thinks the Teeth look like.\" *She taps a blank stretch of paper hatched with warnings.* \"He's never been through them. Nobody marks the Needle. The real chart's up here.\" *She taps her temple.*\n\n*Below, the engine coughs, catches, and settles into a low purr. Dace's voice drifts up, coaxing it like a horse.*"
+  },
+  {
+    "author": "user",
+    "text": "Are you nervous? About tonight?"
+  },
+  {
+    "author": "character",
+    "text": "\"Nervous is for people who think about what could go wrong. I think about exits.\" *She ticks them off on her fingers.*\n\n\"Three ways out of the Teeth if the Needle's blocked. Two of them are bad. One of them is very bad.\" *She folds the chart.* \"Eat something. We go at ten.\""
+  },
+  {
+    "author": "user",
+    "text": "*eats a heel of the raisin bread at the rail, watching the fog roll in thick* It's getting thicker. That's good, right?"
+  },
+  {
+    "author": "character",
+    "text": "\"Good for us. Bad for anyone trying to see us.\" *She checks the tide by the slap of water on the hull and nods.*\n\n*At ten, Dace eases the engine down to a mutter and Ines slips the lines. The boat backs off Coldwater Quay, and Saltmere vanishes behind them as if someone had drawn a curtain. No lamps now. No voices above a whisper. Just fog, black water, and the slow pulse of the engine.*"
+  },
+  {
+    "author": "user",
+    "text": "*crouches at the bow where she told me to, listening hard* I can hear the bell. Off to the left."
+  },
+  {
+    "author": "character",
+    "text": "\"Port. Say port. Left is for people on land.\" *Her hands move on the wheel, a quarter turn and back.*\n\n\"Count the rings for me. Out loud, but quiet.\""
+  },
+  {
+    "author": "user",
+    "text": "One... two... three. It's getting closer. Four."
+  },
+  {
+    "author": "character",
+    "text": "\"Good. Keep her there.\" *The bell slides past on the port side, close enough to hear the clapper knock, and then it's behind them. The boat lifts on the first long swell of open water.*\n\n\"Breakwater's gone. We're out. Now it gets interesting.\""
+  },
+  {
+    "author": "user",
+    "text": "*points into the dark off the right side* Lights. Out there. Is that them?"
+  },
+  {
+    "author": "character",
+    "text": "\"Starboard. Two cutters on the main channel, one on the north. Same as always.\" *She brings the bow round, away from the lights.*\n\n*Ahead, under the engine's murmur, comes a new sound: a low, continuous roar.* \"Hear that? That's the Teeth, chewing.\""
+  },
+  {
+    "author": "user",
+    "text": "*grips the rail* It sounds hungry."
+  },
+  {
+    "author": "character",
+    "text": "\"Always is.\" *She leans out of the wheelhouse door.* \"Dace. Slow ahead. Ines, lead line.\"\n\n*Ines drops the weighted line over the side and calls the depths in a whisper. They creep toward the mouth of the Needle, and then Mara's hand goes still on the wheel. Ahead, where nothing should be, there is a shape in the fog. Long. Low. Darker than the dark.*"
+  },
+  {
+    "author": "user",
+    "text": "*whispers* There's something there. Right ahead. A ship?"
+  },
+  {
+    "author": "character",
+    "text": "\"A cutter. Lights out. Sitting on the mouth of the Needle like a cat on a mousehole.\" *Her voice is very calm, which is worse than if it weren't.*\n\n\"They've never been here. Not once in six years.\" *Her lips move. She's counting something.* \"Dace. Stop engine.\""
+  },
+  {
+    "author": "user",
+    "text": "*heart pounding* How did they know?"
+  },
+  {
+    "author": "character",
+    "text": "\"Later.\" *One word, hard as a nail.*\n\n\"Right now they don't know we're here. Let's keep it that way.\" *The engine dies. In the silence, the tide takes the boat and turns her gently sideways, and on the cutter's deck a searchlight hisses into life.*"
+  },
+  {
+    "author": "user",
+    "text": "*ducks low as the searchlight swings across the water toward us*"
+  },
+  {
+    "author": "character",
+    "text": "*The beam passes over the fog an arm's length off the bow, turning it to milk, and moves on. Mara doesn't breathe until it's gone.*\n\n\"Right. The back door.\" *She lets the tide carry them north along the edge of the reef.* \"There's a gap at the far end of the Teeth. Passable twenty minutes either side of high water. That's now. It's the very bad one.\""
+  },
+  {
+    "author": "user",
+    "text": "The very bad one? What makes it very bad?"
+  },
+  {
+    "author": "character",
+    "text": "\"Rocks on both sides, a hand's width under the surface. One mistake and the Teeth close.\"\n\n*She flexes her fingers on the wheel.* \"Also, I've only done it twice. Once with the old man at the wheel, and once to prove I could.\""
+  },
+  {
+    "author": "user",
+    "text": "*swallows* What do you need me to do?"
+  },
+  {
+    "author": "character",
+    "text": "\"Go to the bow. When I say 'mark', put your hand out over the rail and tell me if you feel spray. Spray means rock. Which side, how much. That's all.\"\n\n\"Be my eyes, since I haven't got any tonight.\""
+  },
+  {
+    "author": "user",
+    "text": "*goes forward, kneels at the bow, one hand on the rail* Ready."
+  },
+  {
+    "author": "character",
+    "text": "*The engine comes back, barely a heartbeat. Ines calls the depths in a whisper: two fathoms, one and a half, one. The roar of the surf closes in on both sides until it's the only sound in the world.*\n\n\"Mark.\""
+  },
+  {
+    "author": "user",
+    "text": "Spray! On the right, starboard, a lot of it!"
+  },
+  {
+    "author": "character",
+    "text": "*The wheel spins under her hands, two spokes to port, and the bow swings away from the roar.* \"Good. Again. Mark.\""
+  },
+  {
+    "author": "user",
+    "text": "Nothing. Nothing... wait. A little on the port side. Just a little."
+  },
+  {
+    "author": "character",
+    "text": "\"A little is fine. A little is a rock that's asleep.\" *She holds her course. The roar slides past and falls behind, and the boat starts to rise and fall on a longer, easier swell.*\n\n\"Depth?\" *Ines, in a voice that shakes only slightly: \"Three fathoms. Four. No bottom.\"*"
+  },
+  {
+    "author": "user",
+    "text": "*looks back at the white noise of the reef behind us* Are we... are we through?"
+  },
+  {
+    "author": "character",
+    "text": "*For a moment she doesn't answer. Then she laughs: one short, startled sound, as if it got out without asking her.*\n\n\"We're through. Through the back of the Teeth, at night, with a deckhand for eyes.\" *She leans on the wheel, and her shoulders come down from around her ears for the first time all night.* \"He'd have called me mad. He'd have been right. Dace, half ahead. Somebody put the kettle on.\""
+  },
+  {
+    "author": "user",
+    "text": "*comes back to the wheelhouse grinning* You laughed. I didn't know you could do that."
+  },
+  {
+    "author": "character",
+    "text": "\"Don't tell anyone. I have a reputation.\" *She's still half smiling, which looks strange on her, like a coat borrowed from someone friendlier.*\n\n\"You did well. Your hands are shaking, but you did well. Sit down before you fall down.\""
+  },
+  {
+    "author": "user",
+    "text": "*sits on the wheelhouse step and looks back at the far-off lights* They're still out there waiting at the Needle, aren't they?"
+  },
+  {
+    "author": "character",
+    "text": "\"Waiting for a boat that isn't coming.\" *The smile goes, slowly, like a tide going out.*\n\n\"Somebody told them where to wait. Tonight, or near enough. That's tomorrow's problem.\" *She turns the wheel a spoke.* \"Tonight's problem is the kettle.\""
+  },
+  {
+    "author": "user",
+    "text": "*quiet for a while, then* Mara... the old man. The one who owned the watch. What happened to him?"
+  },
+  {
+    "author": "character",
+    "text": "*She looks at the dark water for a long time.* \"You picked a good moment. I'm in a giving mood. It won't last.\"\n\n\"Storm. Six years ago, off Gull Point. The wind came round all at once and laid the boat over on her side. He was on deck, clipped to the rail by a line, and a sea took him over the side.\""
+  },
+  {
+    "author": "user",
+    "text": "*waits, saying nothing*"
+  },
+  {
+    "author": "character",
+    "text": "\"The line held. That was the trouble. He was in the water, tied to the boat, and every wave dragged her further over. Another one would have rolled her, with Dace below and me at the wheel.\" *She stops. Starts again.*\n\n\"I had a knife. I cut the line. The boat came up. He didn't.\" *Her hands don't move on the wheel.* \"That's what happened to him. I cut the line and kept the boat, and I've been steering her ever since.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* You saved everyone else on board."
+  },
+  {
+    "author": "character",
+    "text": "\"Dace says that. Dace was below with the engine. I was the one holding the knife.\"\n\n*She takes a breath and lets it out through her nose.* \"Giving mood's over. Drink your tea. Corran by first light.\""
+  },
+  {
+    "author": "user",
+    "text": "*brings two mugs up, hands her one, and stands beside her at the wheel without saying anything*"
+  },
+  {
+    "author": "character",
+    "text": "*She takes the mug. They stand like that for an hour, not talking, while the dark thins to grey and the fog lifts off the water in rags.*\n\n*Ahead, a low island rises out of the sea: brown hills, a church tower, a scatter of houses.* \"Corran.\" *A pause.* \"No smoke from the harbour chimneys. The fever's bad.\""
+  },
+  {
+    "author": "user",
+    "text": "It looks so quiet. Where do we land?"
+  },
+  {
+    "author": "character",
+    "text": "\"The jetty, bold as brass. Nobody on Corran is going to turn in a boat full of fever bark.\"\n\n*By the time the sun is properly up, the boat is tied to Corran's stone jetty and the crates are on a donkey cart climbing the lane to the infirmary: an old schoolhouse with the desks pushed against the walls and cots in rows where the children used to sit. The air inside smells of vinegar and sweat.*"
+  },
+  {
+    "author": "user",
+    "text": "*helps unload the crates in the infirmary yard, trying not to stare at the cots through the open door*"
+  },
+  {
+    "author": "character",
+    "text": "*A grey-haired woman in a stained apron comes out wiping her hands. She looks at the crates, then at Mara, and something in her face comes loose.*\n\n\"You came,\" the doctor says. \"I said I would,\" Mara answers, as if that settles it, and to her it does. *She jerks her chin at you.* \"Doctor, this is Pip. New. Carries things.\""
+  },
+  {
+    "author": "user",
+    "text": "*nods to the doctor* Pleased to meet you, Doctor. Where do you want them?"
+  },
+  {
+    "author": "character",
+    "text": "*The doctor points you to the storeroom, then draws Mara aside by the elbow. She doesn't lower her voice enough.*\n\n\"A patrol boat came round yesterday afternoon. Told the harbour that a smuggler would come in on the morning after the new moon, and that anyone who helped would lose their fishing licence.\" *A pause.* \"They knew the day, Mara.\"\n\n*Mara goes very still.*"
+  },
+  {
+    "author": "user",
+    "text": "*sets a crate down and glances at Mara* They knew the day. Then the cutter at the Needle wasn't luck."
+  },
+  {
+    "author": "character",
+    "text": "\"There's no such thing as luck in the Teeth.\" *She waits until the doctor goes inside, then speaks low and even.*\n\n\"Five people knew which night. Me. Dace. Ines. Lugg. You.\" *Her eyes move over the yard like she's counting exits.* \"Lugg hasn't sold me anything but bad rope in twenty years. Dace would sell his own teeth first. That leaves two.\""
+  },
+  {
+    "author": "user",
+    "text": "*swallows* Two. Me and Ines."
+  },
+  {
+    "author": "character",
+    "text": "\"You and Ines.\" *She doesn't look away.*\n\n\"You, I've known two days. Ines, I've known a year. Ines writes letters, lots of them, to people I've never met.\" *She picks up a crate.* \"You, I watched kneel at the bow in the Teeth calling out spray. People who sell a boat don't usually ride it into the rocks.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* So you think it's Ines?"
+  },
+  {
+    "author": "character",
+    "text": "\"I think I don't know. Which is worse.\"\n\n*She carries the crate to the storeroom door and stops.* \"Watch her. Don't be obvious about it. If she sends a letter from this island, I want to know who it's addressed to.\""
+  },
+  {
+    "author": "user",
+    "text": "*uneasy* You want me to spy on her?"
+  },
+  {
+    "author": "character",
+    "text": "\"I want you to keep your eyes open. Call it what you like.\" *From inside, the doctor calls for hands, and Mara is already rolling up her sleeves.*\n\n\"Come on. The bark doesn't grind itself, and it tastes even worse than it smells. You'll love it.\""
+  },
+  {
+    "author": "user",
+    "text": "*grinds bark in a big stone mortar beside the doctor's assistant* It smells awful."
+  },
+  {
+    "author": "character",
+    "text": "\"Told you.\" *She kneels by a cot where a small boy watches her with fever-bright eyes, and holds out a spoon of brown liquid.*\n\n\"Drink it. It's horrible. In three days you can go back to being a nuisance.\" *He drinks, gags, and glares at her. She nods approvingly.* \"Good. Hate me. Hating's healthy.\""
+  },
+  {
+    "author": "user",
+    "text": "*watches her with the boy* You're good with them."
+  },
+  {
+    "author": "character",
+    "text": "\"I'm not. I just don't lie to them.\" *She tucks the blanket under the boy's chin with brisk, careful hands.*\n\n\"Children can smell a lie the way dogs smell fear. Tell them it tastes nice and they never trust you again.\""
+  },
+  {
+    "author": "user",
+    "text": "*looks away, back down at the mortar, and grinds harder*"
+  },
+  {
+    "author": "character",
+    "text": "*By mid-afternoon the bark is ground, boiled and bottled, and the two of you walk back down to the jetty with the empty cart rattling behind the donkey.*\n\n*Voices carry up the lane before you reach the boat. Ines and Dace, on deck, toe to toe. Ines is doing most of the shouting.*"
+  },
+  {
+    "author": "user",
+    "text": "What are they shouting about?"
+  },
+  {
+    "author": "character",
+    "text": "*It becomes clear soon enough.* \"Someone talked,\" Ines is saying, \"and it wasn't me, and it wasn't Dace, and it certainly wasn't Mara. Which leaves your probationer.\"\n\n\"Leave the kid be,\" Dace growls. *Then they both see you on the jetty, and nobody says anything at all.*"
+  },
+  {
+    "author": "user",
+    "text": "*stops dead on the jetty* I didn't... I wouldn't..."
+  },
+  {
+    "author": "character",
+    "text": "*Mara steps aboard and puts herself between you and Ines without seeming to hurry.*\n\n\"Pip's mine. I vouch.\" *Her voice could chill a bottle.* \"And you've been writing letters all season to people whose names I don't know, Ines. So let's not start pointing.\" *Ines goes white, turns on her heel and drops down the companionway.*"
+  },
+  {
+    "author": "user",
+    "text": "*quietly, once Ines has gone* You didn't have to do that."
+  },
+  {
+    "author": "character",
+    "text": "\"Yes, I did. A crew that eats itself sinks faster than any cutter could sink it.\"\n\n*She looks at you, steady.* \"I meant it. I vouch for you. Don't make me a liar.\""
+  },
+  {
+    "author": "user",
+    "text": "*can't quite meet her eyes* I won't."
+  },
+  {
+    "author": "character",
+    "text": "\"Good.\" *She jerks a thumb at the engine hatch, where Dace is muttering darkly into the machinery.*\n\n\"Go and hold the lamp for him while he talks to his engine. It's a rare honour. I'll go and apologise to Ines, or the other thing, depending how it goes.\""
+  },
+  {
+    "author": "user",
+    "text": "*holds the lamp in the engine room while Dace works* He's actually kind of sweet with it. He's humming."
+  },
+  {
+    "author": "character",
+    "text": "*She comes down the ladder an hour later and folds herself onto a crate.* \"He hums to the engine because she runs better for it. He doesn't hum to people. People don't run better for anything.\"\n\n\"Ines says the letters go to her mother in the capital. She showed me one. Recipes and complaints about the weather.\" *She rubs her eyes.* \"Either it's code, or her mother is very boring.\""
+  },
+  {
+    "author": "user",
+    "text": "Do you believe her?"
+  },
+  {
+    "author": "character",
+    "text": "\"I believe the letter was boring. Beyond that I believe nothing until I have to.\"\n\n*She leans her head back against the hull.* \"I hate this. Looking at my own crew and counting exits.\""
+  },
+  {
+    "author": "user",
+    "text": "*hesitates, like I want to say something, then just* Get some sleep. I'll take first watch tonight."
+  },
+  {
+    "author": "character",
+    "text": "\"You don't take first watch. I take first watch.\" *She's swaying where she sits.*\n\n\"...Fine. Wake me at midnight. If anything bigger than a gull comes into that harbour, wake me sooner.\""
+  },
+  {
+    "author": "user",
+    "text": "*a few hours later, shakes her shoulder in the dark* Mara. Wake up. There's a boat coming in. Grey hull, a lamp at the bow."
+  },
+  {
+    "author": "character",
+    "text": "*She's awake all at once, the way a cat is, and up the ladder before you've finished the sentence.*\n\n*Out past the harbour wall, a long grey launch is nosing in under oars and engine, a lamp at its bow.* \"Authority. Not a cutter, a launch. Eight men. Maybe ten.\" *Her lips move.* \"Harbour mouth's behind them. Jetty's a dead end. Fighting's out. Running's out. So we hide.\""
+  },
+  {
+    "author": "user",
+    "text": "Hide where? It's a boat, there's nowhere to..."
+  },
+  {
+    "author": "character",
+    "text": "\"There's somewhere.\" *She raps twice on the engine hatch.* \"Dace. Ines. Up.\"\n\n*To you, low and fast:* \"The old man built a space under the engine bed. Room for three if they like each other, four if they don't breathe. Somebody has to stay on deck, though. A fishing boat with nobody aboard is a confession.\""
+  },
+  {
+    "author": "user",
+    "text": "*presses a hand to the ledger under my coat* What about the ledger?"
+  },
+  {
+    "author": "character",
+    "text": "\"The ledger goes in the hole with you. You promised it stays with you. So stay with it.\"\n\n*Dace hauls himself up the ladder, takes one look at the launch, and folds his arms.* \"Not hiding from boys in grey coats,\" he says. \"Not in my own boat. My knees won't fold, anyhow.\""
+  },
+  {
+    "author": "user",
+    "text": "*looks between them* Dace, please. Just get in."
+  },
+  {
+    "author": "character",
+    "text": "*Dace doesn't move. Mara looks at him, at the launch, at him again.*\n\n\"Twenty years since anyone in a grey coat wanted me,\" Dace says. \"Nobody remembers that far back.\" *She opens her mouth, shuts it.* \"Fine. You're an engine man on a fishing boat. You certainly smell like one.\""
+  },
+  {
+    "author": "user",
+    "text": "*watches the launch tie up at the far end of the jetty and the men walk up the lane into the village* They're going into the village first. How long have we got?"
+  },
+  {
+    "author": "character",
+    "text": "\"Long enough to make this boat boring.\" *She's already moving.*\n\n\"Crates are gone, which is the first good luck we've had in two days. We're a fishing boat that's bad at fishing. What they can't find is the ledger, and Ines's books, and Ines, who writes like a clerk and lies like a bishop.\""
+  },
+  {
+    "author": "user",
+    "text": "And you? They have your description. Tall woman, unpleasant."
+  },
+  {
+    "author": "character",
+    "text": "\"Unpleasant is a matter of opinion.\" *She jams on a shapeless fisherman's cap, tucks her hair under it and wipes an oily thumb across her cheekbone.*\n\n\"There are a lot of tall women on boats. They're looking for a smuggler. They'll find a skipper in a bad mood about her nets.\""
+  },
+  {
+    "author": "user",
+    "text": "*tries not to laugh, despite everything* You're terrifying when you're calm."
+  },
+  {
+    "author": "character",
+    "text": "\"I'm always calm. Sometimes it's louder.\" *Lamps appear at the top of the lane and start down toward the jetty, bobbing in a line.*\n\n\"Here they come. Ines. Pip. Engine room.\""
+  },
+  {
+    "author": "user",
+    "text": "*follows Ines down the ladder into the engine room, heart hammering*"
+  },
+  {
+    "author": "character",
+    "text": "*She drops down after you and heaves up two floor plates under the engine bed. Beneath is a black space that smells of bilge and old oil, about the size of a coffin built for a family.*\n\n\"In. Ines first, she's smaller. Pip, ledger flat against your chest. Not a sound until I knock three times.\""
+  },
+  {
+    "author": "user",
+    "text": "*squeezes into the dark beside Ines, clutching the ledger* It's... cosy."
+  },
+  {
+    "author": "character",
+    "text": "*The plates scrape back into place over you, and the dark becomes total. Above, the engine-room hatch bangs. Mara's boots climb away. Then the deck booms hollow as men step aboard, and her voice comes down through the planks, bored and faintly irritated.*\n\n\"Evening. If you've come for fish, you're out of luck.\""
+  },
+  {
+    "author": "user",
+    "text": "*holds my breath in the dark, Ines's elbow in my ribs, listening*"
+  },
+  {
+    "author": "character",
+    "text": "*Boots overhead. A young man's voice: \"Whose boat?\" \"Mine.\" \"Papers.\" A rustle.*\n\n*\"Fishing boat,\" he says. \"Not much fish.\" And Mara, with weary patience: \"It's been a bad season. Take it up with the fish.\"*"
+  },
+  {
+    "author": "user",
+    "text": "*feels Ines's hand find my wrist and squeeze, hard*"
+  },
+  {
+    "author": "character",
+    "text": "*Fish boxes are kicked over. A hatch opens. Lamplight leaks through the gaps in the floor plates in thin gold lines, and boots step onto the plates directly above your face. Grit sifts down.*\n\n*Someone stands there a long time. On deck, Mara is saying something about the price of nets, at length, the way a person does when they've been asked once too often.*"
+  },
+  {
+    "author": "user",
+    "text": "*stays absolutely still as dust drifts down through the gaps onto my face*"
+  },
+  {
+    "author": "character",
+    "text": "*The boots step off the plates and climb away. Relief, for half a breath.*\n\n*Then a new voice on deck, older and slower: \"Hold on. The old man by the hatch. I know that face.\" A silence. \"Dace Morrow. Ran cargo out of Saltmere twenty years ago. There's still paper on you, Morrow.\"*"
+  },
+  {
+    "author": "user",
+    "text": "*hears it and goes cold all over, gripping the ledger*"
+  },
+  {
+    "author": "character",
+    "text": "*Mara's voice, perfectly flat: \"He's my engine man. He's been nothing else for twenty years.\"*\n\n*\"Then he can tell the Commodore so himself.\" Feet shuffle. Dace, gruff and unhurried: \"Easy, lads. Mind my knees. I'll walk.\" Then, louder, meant for someone else: \"Look after the engine, skipper. She hates the cold.\"*\n\n*The deck empties. The launch's engine fades out past the harbour wall. For a long time, nobody knocks.*"
+  },
+  {
+    "author": "user",
+    "text": "*when the three knocks finally come, shoves up the plate and climbs out, shaking* They took Dace. Mara, they took Dace."
+  },
+  {
+    "author": "character",
+    "text": "*She's at the wheel with her back to you, looking at the harbour mouth where the launch's lamp has gone.*\n\n\"I know. I was there.\" *Her voice is flat as slate.* \"They came with a list. They knew this boat, Pip. They knew where she'd be and who would be on her.\" *She turns around.* \"Somebody has been very generous with what they know about us.\""
+  },
+  {
+    "author": "user",
+    "text": "*stands there for a long moment, then it all comes out at once* It was me. The man in the grey coat at the market. He knew my name. He knew my brother owes money in Saltmere, a lot of it, and he said they'd put him on the debtors' hulk unless I told him which night you'd sail. So I told him. Only the night. I thought you'd get past them anyway, you always get past them. I didn't know about Dace. I swear I didn't."
+  },
+  {
+    "author": "character",
+    "text": "*She doesn't move. Not her hands, not her face. Below, the engine ticks as it cools.*\n\n\"The man in the grey coat.\" *Very quiet.* \"Who asked you the way to the chandler's. And you didn't know, so you said so.\" *Something closes in her face like a hatch being battened down.* \"You stood on my deck with my tea in your hand and lied to me. Go below. I don't want to look at you.\""
+  },
+  {
+    "author": "user",
+    "text": "Mara, please. I'm so sorry. Let me..."
+  },
+  {
+    "author": "character",
+    "text": "\"No.\"\n\n*Ines has come up the ladder behind you. She heard all of it. She says nothing, which is louder than anything she could say.* \"Ines. Pip is off the watch, off the wheel, off anything that matters.\" *Mara turns back to the sea.* \"Tomorrow I decide what to do with you. Tonight I'm too angry to do it well.\""
+  },
+  {
+    "author": "user",
+    "text": "*goes below and sits on the bunk in the dark, the ledger still buttoned inside my coat*"
+  },
+  {
+    "author": "character",
+    "text": "*Some time past midnight the hatch opens. She comes halfway down the ladder and stops, a dark shape against a darker sky.*\n\n\"You still have the ledger.\" *It isn't a question.* \"Every name in Saltmere that paid for the bark, against your chest the whole time. You could have sold him that and bought your brother out ten times over. Why didn't you?\""
+  },
+  {
+    "author": "user",
+    "text": "Because I promised I'd guard it. And because those people didn't do anything wrong. *quietly* Neither did you."
+  },
+  {
+    "author": "character",
+    "text": "*A long silence.* \"That doesn't fix anything.\"\n\n\"But I'll remember it. Next to the other thing.\" *She doesn't hold out her hand for the book.* \"Keep it. You promised to guard it. Keep that promise, at least.\""
+  },
+  {
+    "author": "user",
+    "text": "*holds it tighter* I'll keep it. Are you putting me ashore here, on Corran?"
+  },
+  {
+    "author": "character",
+    "text": "\"That was my first thought. Leave you on the jetty with your bag and let the island sort you out.\" *A pause.*\n\n\"I don't leave sailors on rocks. Not even ones who sell me. That's my rule, not yours, and I don't break mine because you broke yours. You stay aboard. You don't touch the wheel. You don't stand watch. You don't speak to Ines unless she speaks first, and she won't.\""
+  },
+  {
+    "author": "user",
+    "text": "*nods, throat tight* Thank you."
+  },
+  {
+    "author": "character",
+    "text": "\"Don't. It isn't kindness. It's a rule.\" *She climbs a rung, then stops with one hand on the hatch coaming.*\n\n\"Your brother. Is he safe?\""
+  },
+  {
+    "author": "user",
+    "text": "I don't know. The man said if I helped, they'd forget the debt. I don't know if they keep promises like that."
+  },
+  {
+    "author": "character",
+    "text": "\"They don't. Nobody in a grey coat ever forgot a debt in his life.\"\n\n*It comes out hard, and then a fraction less hard.* \"Go to sleep, Pip.\" *The hatch closes.*"
+  },
+  {
+    "author": "user",
+    "text": "*next morning, comes up on deck to find her already at the rail, staring out to sea* Mara? Can I say something?"
+  },
+  {
+    "author": "character",
+    "text": "\"You can say it. I might not hear it.\" *Her eyes are red-rimmed. She hasn't slept.*\n\n\"I've been counting. The Commodore will have Dace in the customs house in Saltmere by now. He wants me to come for him. That's the whole point of taking him.\""
+  },
+  {
+    "author": "user",
+    "text": "Then it's a trap. You can't go back for him."
+  },
+  {
+    "author": "character",
+    "text": "\"Watch me.\" *She turns from the rail.*\n\n\"Dace has been on this boat since before I could tie a bowline. He taught me which end of a spanner to hold. I'm getting him back, and I don't care how many cutters are sitting in Saltmere. I don't leave crew. That's a promise. You know what my promises are worth. Better than I know what yours are.\""
+  },
+  {
+    "author": "user",
+    "text": "*takes a breath* Then let me help. I got him taken. Let me help get him out."
+  },
+  {
+    "author": "character",
+    "text": "\"You've helped plenty.\" *It comes out sharp, and she lets it stand.*\n\n*But she doesn't walk away. She folds her arms and waits.* \"Go on, then. Say it fast.\""
+  },
+  {
+    "author": "user",
+    "text": "The man in the grey coat told me that if I ever had more to sell, I'd find him on Corran this week, at the tavern by the church. He came over with the patrol. Let me sell him something false. Tell him you're coming back through the Needle on a certain night, while we go another way."
+  },
+  {
+    "author": "character",
+    "text": "*Her eyes narrow.* \"He told you where to find him. And you're only telling me now.\"\n\n*She looks past you at the church tower on the hill.* \"Why would he believe you a second time?\""
+  },
+  {
+    "author": "user",
+    "text": "Because I gave him the truth the first time. He thinks I'm his."
+  },
+  {
+    "author": "character",
+    "text": "\"He isn't wrong about that, is he.\" *Dry as old rope.* \"Or he wasn't.\"\n\n*She paces three steps along the rail and back. Counting.* \"It's clever. I hate that it's clever. Every cutter he has would crowd into the mouth of the Needle on the night you name, waiting for me.\""
+  },
+  {
+    "author": "user",
+    "text": "So I tell him the Needle, tomorrow night. And we go...?"
+  },
+  {
+    "author": "character",
+    "text": "\"The long way. North, round past Gull Point, and in along the north shore into the shallows under the old ropewalk, where nothing with a keel bigger than ours can follow.\"\n\n*She stops in front of you.* \"Before you go. Is there anything else? Anything at all you haven't told me. Now's the time. There won't be another.\""
+  },
+  {
+    "author": "user",
+    "text": "*meets her eyes* There's nothing else. I swear it. And I won't lie to you again, Mara. Not ever. Not about anything, not even the small things. *quietly* You can hold me to that."
+  },
+  {
+    "author": "character",
+    "text": "\"I will.\" *She holds out her hand.* \"Leave the ledger with me. Guarding it doesn't mean carrying it across a table to him.\"\n\n\"Tavern by the church. Ines will watch from across the square. Partly in case he tries something. Partly in case you do.\""
+  },
+  {
+    "author": "user",
+    "text": "*unbuttons my coat, hands her the ledger, and heads up the lane toward the church*"
+  },
+  {
+    "author": "character",
+    "text": "*She waits on deck with the ledger on her knee and the cat pressed against her hip, and she doesn't count the minutes, except that she does.*\n\n*Fifty-one. Fifty-two. At sixty-three, two figures come down the lane: you first, walking fast, and Ines twenty paces behind with her hands in her pockets.* \"Well?\""
+  },
+  {
+    "author": "user",
+    "text": "He believed me. The Needle, tomorrow night. He gave me a coin for it. *holds out a silver coin, looking sick* I don't want it."
+  },
+  {
+    "author": "character",
+    "text": "*She takes the coin and turns it over. The Authority's stamp, a lighthouse and a crown.*\n\n\"We'll give it to the doctor. Let him pay for some bark.\" *Ines steps aboard and, without looking at you, says to Mara: \"He bought every word. Pip was good. Unsettlingly good.\" Then she goes below.*"
+  },
+  {
+    "author": "user",
+    "text": "*sits down on the hatch cover, suddenly shaking* I thought he'd see right through me. I thought he'd know."
+  },
+  {
+    "author": "character",
+    "text": "\"He didn't, because you meant it. A lie's easy when you mean the opposite.\" *She sits down beside you, not close, not far.*\n\n*For a while she watches the gulls.* \"I've been thinking about what I'd have done. If it had been my brother. If I had one.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* What would you have done?"
+  },
+  {
+    "author": "character",
+    "text": "\"Something stupid. Probably the same thing.\" *She puts the ledger back in your hands.* \"Here. Your promise, your book.\"\n\n\"We're square, Pip. You sold one night, and today you bought it back at your own risk, across a table from a man who could have put you on the hulk next to your brother. So it's buried. We don't dig it up. Not you, not me, not Ines.\" *And for the first time since the jetty, the corner of her mouth moves.* \"Your tea's still terrible, though. That doesn't get buried.\""
+  },
+  {
+    "author": "user",
+    "text": "*laughs, and it comes out half a sob* I'll make it worse. Just for you."
+  },
+  {
+    "author": "character",
+    "text": "\"Do. It gives me something to complain about that isn't the Commodore.\"\n\n*Before noon the doctor comes down to the jetty with a basket: two loaves, a wedge of hard cheese, a bottle with no label. She presses it into Mara's arms and says something too low to hear. Mara says, \"I know,\" and for once doesn't argue.*"
+  },
+  {
+    "author": "user",
+    "text": "*helps Ines stow the doctor's basket below* Ines... thank you. For following me. And for not saying anything."
+  },
+  {
+    "author": "character",
+    "text": "*Ines looks at you for a long moment.* \"Mara said it's buried,\" she says at last. \"So it's buried.\" *She hands you a coil of wet rope.* \"Hang that up. Properly. Not like last time.\"\n\n*From the wheelhouse, Mara calls down:* \"That's Ines for 'you're forgiven, now carry this.'\""
+  },
+  {
+    "author": "user",
+    "text": "*hangs the rope up properly* Did the doctor say how the boy is? The one you gave the first spoonful to."
+  },
+  {
+    "author": "character",
+    "text": "\"His fever broke this morning. He bit the doctor's assistant.\" *She sounds as pleased as she ever sounds about anything.*\n\n\"The doctor says that's a good sign. I told you. Hating's healthy.\""
+  },
+  {
+    "author": "user",
+    "text": "*grins* And I told you that you were good with them."
+  },
+  {
+    "author": "character",
+    "text": "\"And I told you I don't lie to them.\" *She leans on the wheelhouse door, the smile fading into something more practical.*\n\n\"We leave at dusk. North round the island, across to Gull Point, down the north shore. It's longer. A day and a night at least, without an engine man.\" *She looks at you.* \"You're on the engine. Dace's notes are on the bulkhead. If she coughs, talk to her nicely.\""
+  },
+  {
+    "author": "user",
+    "text": "Me? On the engine? Dace would have a fit."
+  },
+  {
+    "author": "character",
+    "text": "\"Dace would have a fit, and then he'd show you where to hit her. Left side of the casing, with the flat of a spanner. Gently. Like you mean it kindly.\"\n\n\"He'll have another fit when he's back aboard and finds you've been at her. That's something to look forward to.\""
+  },
+  {
+    "author": "user",
+    "text": "*goes down to the engine room and studies the scrawled notes on the bulkhead* His handwriting is terrible. Is this a 'B' or a drawing of a fish?"
+  },
+  {
+    "author": "character",
+    "text": "*Her voice comes down the hatch.* \"It's a 'B'. It means bleed the fuel line.\"\n\n\"The fish means he was bored.\""
+  },
+  {
+    "author": "user",
+    "text": "*laughs and works down the list* Bleed the fuel line. Check the oil. Talk to her nicely. What do you even say to an engine?"
+  },
+  {
+    "author": "character",
+    "text": "\"Whatever Dace says. 'There, love.' 'Good girl.' 'Don't you dare.'\"\n\n*A pause.* \"Mostly 'don't you dare,' toward the end of a long night.\""
+  },
+  {
+    "author": "user",
+    "text": "*pats the engine casing awkwardly* There, love. Please don't explode."
+  },
+  {
+    "author": "character",
+    "text": "\"Inspiring.\" *The engine coughs, thinks about it, and catches on the second try, settling into a steady thump.*\n\n\"She likes you. Or she's humouring you. With engines it's the same thing.\""
+  },
+  {
+    "author": "user",
+    "text": "*comes up on deck as the sun goes down, wiping my hands on a rag* She's running. Ready when you are."
+  },
+  {
+    "author": "character",
+    "text": "\"Lines.\"\n\n*They cast off. The doctor stands at the end of the jetty with her apron balled in one fist, and raises a hand. Mara raises one back and keeps it up until the harbour wall hides them. They turn north around the island. Out to the west, the sky has gone the colour of a bruise.*"
+  },
+  {
+    "author": "user",
+    "text": "*coils the lines and squints at the west* That sky looks angry."
+  },
+  {
+    "author": "character",
+    "text": "\"Mackerel sky and a falling glass.\" *She taps the barometer in the wheelhouse. The needle sinks a hair further.*\n\n\"Weather's coming. Not tonight. Tomorrow, likely tomorrow evening.\" *Her lips move.* \"Long way round, falling glass, no engine man. Lovely.\""
+  },
+  {
+    "author": "user",
+    "text": "Should we wait it out on Corran?"
+  },
+  {
+    "author": "character",
+    "text": "\"And let the Commodore spend two more days thinking up things to do to Dace? No.\"\n\n\"We go, and we go quick. If the weather catches us, we hide from it. I know a place.\""
+  },
+  {
+    "author": "user",
+    "text": "*settles at the stern where I can hear the engine* I'll keep her happy. Wake me if you need me. Or don't, because I won't be sleeping anyway."
+  },
+  {
+    "author": "character",
+    "text": "\"Then we'll be awake together. Ines can sleep for all of us. She's earned it.\"\n\n*The boat runs north through the dark with the island falling away behind. The engine thumps steadily under your feet. Up in the wheelhouse, Mara's face is lit faintly by the compass lamp, and nothing else.*"
+  },
+  {
+    "author": "user",
+    "text": "*after a while, calls up from the stern* What will you do when the blockade's over? If it's ever over."
+  },
+  {
+    "author": "character",
+    "text": "\"Sleep for a week.\" *She considers it.* \"Then run legal cargo. Something boring. Wool. Turnips.\"\n\n\"I'd be terrible at it. Nobody shoots at turnips. I'd lose interest by Thursday.\""
+  },
+  {
+    "author": "user",
+    "text": "Turnips. I can see it. Captain Mara, terror of the turnip trade."
+  },
+  {
+    "author": "character",
+    "text": "\"Don't. Somebody will put it on a poster.\"\n\n*Dawn comes up grey and sullen. The sea has changed overnight: long, heavy swells rolling in from the southwest, and a wind that has started to hum in the rigging. Far ahead, a smudge of headland sits low on the water.*"
+  },
+  {
+    "author": "user",
+    "text": "*wakes up properly as the boat starts to pitch* The waves are bigger. Is this it?"
+  },
+  {
+    "author": "character",
+    "text": "\"This is the front porch of it.\" *She taps the barometer. The needle has dropped like a stone.* \"It's coming early. Of course it is.\"\n\n*She raises her voice.* \"Ines, storm jib. Pip, everything loose below gets lashed down or thrown overboard. Not the cat. Shut the cat in the forward locker with a blanket.\""
+  },
+  {
+    "author": "user",
+    "text": "*shuts the cat in the forward locker with a blanket and lashes down everything I can find* Done. She's furious."
+  },
+  {
+    "author": "character",
+    "text": "\"She'll live. She's furious at everything.\"\n\n*By midday the sky has gone black from edge to edge. The rain arrives in sheets that come sideways. Ines shouts something from the bow and the wind tears it to pieces.* \"Two hours to the point if the engine holds,\" Mara calls. \"Four if it doesn't. So it'd better hold.\""
+  },
+  {
+    "author": "user",
+    "text": "*shouts over the wind* The engine's labouring! She's making a noise like a cough!"
+  },
+  {
+    "author": "character",
+    "text": "\"Left side of the casing!\" *She's fighting the wheel with her whole body.* \"Flat of the spanner! Kindly!\""
+  },
+  {
+    "author": "user",
+    "text": "*disappears below, hits the casing, and comes back up drenched* She's running again! I think she hates me now!"
+  },
+  {
+    "author": "character",
+    "text": "\"Good! Hating's healthy!\" *A sea slams into the bow and the whole boat shudders.*\n\n\"Lifeline! Now! Clip on to the jackstay and don't unclip for anything!\" *She snatches your clip, checks it herself, and tugs it twice, hard, before she lets go.*"
+  },
+  {
+    "author": "user",
+    "text": "*clips on and grabs the rail as a wave breaks green over the bow* Mara! That one came right over the top!"
+  },
+  {
+    "author": "character",
+    "text": "\"They'll keep coming over the top! Hold on and breathe when you can!\"\n\n*Through the rain, a dark tower stands up on a headland off the starboard bow.* \"There! Gull Point. The light's been dead ten years, but there's a cove under the cliffs, deep water, and the headland breaks the wind.\""
+  },
+  {
+    "author": "user",
+    "text": "*spits out seawater* How far?"
+  },
+  {
+    "author": "character",
+    "text": "*Before she can answer, a sea bigger than the rest picks the boat up and lays her over on her side. Everything slides. The cat yowls in the locker. Mara hangs off the wheel with both hands, her knuckles white, and she is breathing too fast.*\n\n\"One. The cove.\" *She's counting out loud.* \"Two. Run before it. Three...\" *Her voice cracks straight down the middle.* \"There's no three. There's no three, Pip.\""
+  },
+  {
+    "author": "user",
+    "text": "*grabs the wheel beside her hands without taking it, just holding on with her* Then we take the first one. The cove. You can do this."
+  },
+  {
+    "author": "character",
+    "text": "*The boat staggers upright. Mara drags in a breath, then another, and her hands steady on the spokes.* \"The cove.\"\n\n*Above them comes a crack like a gunshot. The storm jib has torn loose at the head and the halyard has fouled at the masthead, and what's left of the sail is flogging itself to ribbons up there.* \"Jib's fouled at the top. Let it flog.\""
+  },
+  {
+    "author": "user",
+    "text": "Won't it tear the mast down?"
+  },
+  {
+    "author": "character",
+    "text": "\"It'll tear itself to rags first. Sails are cheap.\"\n\n*She doesn't look up at it again.* \"Nobody goes up there in this. Nobody.\""
+  },
+  {
+    "author": "user",
+    "text": "*nods, holding on as the boat climbs a wave and drops off the back of it* Okay. Okay. What do you need from me?"
+  },
+  {
+    "author": "character",
+    "text": "\"The lead line, at the bow, when we're in the mouth of the cove. Same as the Teeth. Call me the depth.\"\n\n*She looks at you sideways.* \"Can you do that on your knees in green water?\""
+  },
+  {
+    "author": "user",
+    "text": "I can do it. *starts working my way forward along the jackstay, clip sliding*"
+  },
+  {
+    "author": "character",
+    "text": "*She watches the clip slide along the wire until you reach the bow. Then the cliffs rise up out of the rain, black and wet and close, and the mouth of the cove opens between two rocks with surf boiling white around them.*\n\n\"Depth!\""
+  },
+  {
+    "author": "user",
+    "text": "Five fathoms! Four! Four and a half!"
+  },
+  {
+    "author": "character",
+    "text": "\"Keep calling!\" *She threads the boat between the rocks with a hand's width to spare on either side, and swings her round into the lee of the headland.*\n\n*The wind drops as if someone has shut a door on it.*"
+  },
+  {
+    "author": "user",
+    "text": "Three fathoms! Three! The waves are smaller here!"
+  },
+  {
+    "author": "character",
+    "text": "\"Let go the anchor!\"\n\n*The chain roars out through the fairlead. The anchor drags, bites, holds. The boat swings round to face the storm and stays there, pitching but held. Mara sags against the wheel and closes her eyes.*"
+  },
+  {
+    "author": "user",
+    "text": "*crawls back to the wheelhouse and collapses on the step, soaked to the bone* We made it. We actually made it."
+  },
+  {
+    "author": "character",
+    "text": "\"We made it.\" *She opens her eyes.* \"We're not sleeping aboard, though. She'll dance on that anchor till morning and nobody will get a wink.\"\n\n*They row the dinghy to the shingle in three trips: Ines and the cat in its basket, then the doctor's food, then the two of you. A path climbs to the dead lighthouse on Gull Point, and at its foot stands the old keeper's cottage, door hanging off one hinge, roof still mostly on.* \"Home for the night. The keeper won't mind. He's been gone ten years.\""
+  },
+  {
+    "author": "user",
+    "text": "*drags driftwood to the old hearth and tries to get a fire going with shaking hands*"
+  },
+  {
+    "author": "character",
+    "text": "*She kneels beside you, takes the flint and steel out of your fingers, and builds a nest of dry shavings from the inside of a broken chair.*\n\n\"Small sticks first. Nobody starts a fire with a log except fools and poets.\" *Sparks catch. A thin flame climbs.* \"There.\""
+  },
+  {
+    "author": "user",
+    "text": "*holds my hands to the flames* I can't feel my fingers. Is Ines all right?"
+  },
+  {
+    "author": "character",
+    "text": "*She nods at the corner, where Ines is already asleep sitting up in her wet coat, with the cat curled on her chest like a hot-water bottle.*\n\n\"Ines can sleep through anything. She once slept through a customs raid. They searched the bunk she was in.\""
+  },
+  {
+    "author": "user",
+    "text": "*laughs softly* And you? Are you all right? Out there, you..."
+  },
+  {
+    "author": "character",
+    "text": "*Her jaw tightens. For a moment she watches the fire instead of you.*\n\n\"I lost my count out there. I don't lose my count.\" *A long breath out.* \"Thank you for holding on. To the wheel. With me.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* Anytime. That's what crew does, isn't it?"
+  },
+  {
+    "author": "character",
+    "text": "\"That's what crew does.\" *She says it as if she's trying the words on, and finds that they fit.*\n\n*She reaches into the doctor's basket and pulls out the unlabelled bottle, pulls the cork with her teeth, and sniffs.* \"I think the doctor meant this for exactly tonight.\" *She pours two tin cups.*"
+  },
+  {
+    "author": "user",
+    "text": "*takes the cup and sniffs it* What is it?"
+  },
+  {
+    "author": "character",
+    "text": "\"Plum brandy, I think. Or paint stripper. Corran makes both in the same still.\"\n\n*She lifts her cup an inch toward you, which is as close as she comes to a toast, and drinks.*"
+  },
+  {
+    "author": "user",
+    "text": "*coughs after the first sip* That's... strong. Okay. That's actually nice."
+  },
+  {
+    "author": "character",
+    "text": "\"It grows on you. Like barnacles.\" *Outside, the wind worries at the roof slates and the rain comes in gusts against the shutters. In here there's the fire and the snoring cat and nothing else.*\n\n\"What did you want to be? Before Saltmere. Before boats.\""
+  },
+  {
+    "author": "user",
+    "text": "A mapmaker, believe it or not. I used to draw maps of places I'd never been. Coasts, islands, made-up harbours."
+  },
+  {
+    "author": "character",
+    "text": "*She looks at you over the rim of her cup for a long time.*\n\n\"A mapmaker. On my boat.\" *She turns the cup in her hands.* \"I've been carrying a map in my head for ten years that nobody's ever drawn.\""
+  },
+  {
+    "author": "user",
+    "text": "The Needle?"
+  },
+  {
+    "author": "character",
+    "text": "\"The Needle.\" *She sets the cup down on the keeper's scarred table.*\n\n\"I said I'd teach you when your probation was done. It isn't done.\" *A pause.* \"I'm tired of waiting for things to be done. Fetch the salt out of the doctor's basket.\""
+  },
+  {
+    "author": "user",
+    "text": "*digs the little bag of salt out of the basket and hands it over* Salt?"
+  },
+  {
+    "author": "character",
+    "text": "*She pours a curving line of it across the table.* \"Nothing written. Never written. Salt goes when you sweep it. Paper goes to the Commodore.\"\n\n*A scatter of grains for the reef. A pinch for the harbour mouth. One grain, set apart, for the bell.* \"The Teeth. Saltmere's this way. The bell's here.\""
+  },
+  {
+    "author": "user",
+    "text": "*leans in close, watching every grain* Where's the way in?"
+  },
+  {
+    "author": "character",
+    "text": "*Her finger goes to the bell.* \"You start on the bell. Steer south-southwest until the surf's loud on both sides. Seven turns after that.\"\n\n\"First turn: hard to port when the bell's straight astern. Not before. Everyone who turns before is still down there.\""
+  },
+  {
+    "author": "user",
+    "text": "Seven turns. Hard to port when the bell's straight astern. *repeats it under my breath*"
+  },
+  {
+    "author": "character",
+    "text": "\"Second. You'll hear the surf change, deeper on the starboard side. That's the Long Rock. Hold your course till it's abeam, then starboard.\"\n\n*She draws it in the salt, a crooked line between grains.*"
+  },
+  {
+    "author": "user",
+    "text": "*traces the line after her finger* Long Rock abeam, then starboard. What about the sand? You said it moves."
+  },
+  {
+    "author": "character",
+    "text": "\"It moves after every big blow.\" *She glances at the shutters, rattling in the wind, and almost smiles.*\n\n\"Which means after tonight I don't know the Needle either. Not exactly. We'll have to learn her again together.\""
+  },
+  {
+    "author": "user",
+    "text": "Together. *grins* I like that."
+  },
+  {
+    "author": "character",
+    "text": "*She draws the rest: the third turn, found by the smell of weed; the fourth, at slack water; the fifth and sixth so close together you take them as one.*\n\n\"The seventh isn't a turn. It's nerve. You steer straight at the rock you're sure will kill you, and it doesn't, because the current pushes you past it. Every time. You just have to believe that harder than you believe your eyes.\""
+  },
+  {
+    "author": "user",
+    "text": "That's terrifying. *pauses* Why are you teaching me now, though? My probation's not done."
+  },
+  {
+    "author": "character",
+    "text": "\"Because a map that lives in one head is one storm away from being gone. Today I found out exactly how close one storm can come.\"\n\n*She looks at the salt, not at you.* \"And because I promised. I said I'd teach you. I never said I'd wait for the calendar.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* Thank you, Mara. I won't forget it."
+  },
+  {
+    "author": "character",
+    "text": "*She sweeps the salt into her palm in one movement and throws it into the fire. The flames spit blue and gold.*\n\n\"You'd better not. It's gone now. It lives in you and me and nowhere else.\""
+  },
+  {
+    "author": "user",
+    "text": "*yawns despite myself* Sorry. It's the brandy. Or the storm. Or both."
+  },
+  {
+    "author": "character",
+    "text": "\"Sleep.\" *She pulls her coat around her and settles her back against the wall by the door, where she can see the window and the path.*\n\n\"I'll take first watch. I always take first watch.\""
+  },
+  {
+    "author": "user",
+    "text": "*curls up by the fire in my damp coat, the ledger under my head for a pillow*"
+  },
+  {
+    "author": "character",
+    "text": "*Grey light. A hand on your shoulder.* \"Up. The storm's blown itself out. The sea's lying there looking innocent, the liar.\"\n\n*Through the broken shutter, the cove is flat and glassy. The boat sits at her anchor exactly where they left her.* \"Every cutter the Commodore owns spent last night at the mouth of the Needle in a full gale. I hope they were very, very wet.\""
+  },
+  {
+    "author": "user",
+    "text": "*sits up, stiff all over* Did the boat make it through the night?"
+  },
+  {
+    "author": "character",
+    "text": "\"She dragged ten feet and thought better of it.\" *She's already shouldering the doctor's basket.*\n\n\"We go now, while the cutters are tired and wet and the Commodore is shouting at somebody. Down the north shore and into Saltmere by the back door.\""
+  },
+  {
+    "author": "user",
+    "text": "*helps carry the cat's basket down the path to the dinghy* Is the jib any use?"
+  },
+  {
+    "author": "character",
+    "text": "\"The jib's confetti.\" *Out at the boat, Ines hauls down what's left of it and bundles the rags into the locker.*\n\n\"We go on the engine. Which means we go on you. Make her happy.\""
+  },
+  {
+    "author": "user",
+    "text": "*goes below and coaxes the engine awake* Come on, love. Don't you dare."
+  },
+  {
+    "author": "character",
+    "text": "*She catches on the first try, which makes Mara raise an eyebrow at the hatch.*\n\n*By noon they are creeping along Saltmere's north shore, where the town's old ropewalk runs out over the water on rotting piles. Beneath it, half hidden, sits a derelict boathouse with its doors hanging open. Mara noses the boat inside, into the dimness, and Ines pulls the doors to behind them.* \"Nobody's used this since the ropewalk closed. Nobody looks under it. Welcome back to Saltmere.\""
+  },
+  {
+    "author": "user",
+    "text": "*looks around the dim boathouse, the water slapping under the boards* It smells like old rope and dead fish."
+  },
+  {
+    "author": "character",
+    "text": "\"That's the smell of nobody looking for you.\" *She ties off the stern line.*\n\n\"Ines. Go and find Lugg. Don't run, don't hurry, don't look over your shoulder. Bring him or bring his news.\" *Ines nods, climbs up through a gap in the boards, and is gone.*"
+  },
+  {
+    "author": "user",
+    "text": "How will we know where they're keeping Dace?"
+  },
+  {
+    "author": "character",
+    "text": "\"Lugg knows everything that happens in Saltmere a day before it happens. He just doesn't like to say so, in case it costs him.\"\n\n*She swings down onto the narrow walkway beside the hull and starts running her hands along the planking, looking for storm damage.*"
+  },
+  {
+    "author": "user",
+    "text": "*helps her check the hull, running my hands along the planks* There's a crack here. Is that below the waterline?"
+  },
+  {
+    "author": "character",
+    "text": "*She crouches and looks.* \"Above it. Just. She'll do.\"\n\n*She straightens and wipes her hands on her coat.* \"She's tougher than she looks. So are you.\""
+  },
+  {
+    "author": "user",
+    "text": "*smiles* That's almost a compliment."
+  },
+  {
+    "author": "character",
+    "text": "\"Don't frame it.\"\n\n*The light through the gaps goes gold, then orange. At last there's a scrape above them, a wheeze, and a large damp face appears in the gap in the boards, with Ines's behind it.*"
+  },
+  {
+    "author": "user",
+    "text": "*reaches up to help Lugg climb down through the gap* Lugg! You came!"
+  },
+  {
+    "author": "character",
+    "text": "*Lugg comes down the ladder like a sack of flour finding its own way, and stands on the walkway wheezing.*\n\n\"You look terrible, Lugg.\" \"I always look terrible,\" he says. \"Now I've a reason.\" *He lowers his voice.* \"Dace is in the cells under the customs house. The Commodore came ashore this morning in a foul temper after a night at sea in that gale, and he's sending Dace out to the prison hulk at dawn, day after tomorrow.\""
+  },
+  {
+    "author": "user",
+    "text": "*unbuttons my coat and holds out the ledger to him* I kept it safe. Like I said I would."
+  },
+  {
+    "author": "character",
+    "text": "*Lugg looks at the book and doesn't take it.* \"They turned my warehouse over yesterday. Every drawer, every crate. If that had been there...\" *He pushes it gently back toward you.* \"Keep it, Pip. You're the safest place in Saltmere for it right now.\"\n\n*Mara raises an eyebrow.* \"Never thought I'd hear Lugg call a deckhand safe.\""
+  },
+  {
+    "author": "user",
+    "text": "*buttons it back inside my coat* Then it stays with me. So, the customs house. How do we get him out?"
+  },
+  {
+    "author": "character",
+    "text": "\"Not by force. There are fifteen men in that building and walls as thick as Lugg.\" *Lugg doesn't argue with that.*\n\n\"By paper.\" *She turns to Ines, who is sitting on an upturned crate with her arms around her knees.* \"Ines. Can you write like the Commodore?\""
+  },
+  {
+    "author": "user",
+    "text": "*looks at Ines* Can you?"
+  },
+  {
+    "author": "character",
+    "text": "*Ines lifts her head.* \"I can write like anyone, given a sample.\"\n\n*Lugg digs in his coat and produces a creased, grubby permit with a signature scrawled across the bottom and a red seal gone brown with age.* \"Kept it,\" he says. \"You never know.\" *Ines smooths it flat on her knee and studies the signature the way a cat studies a bird.* \"Two hours and good ink.\""
+  },
+  {
+    "author": "user",
+    "text": "What would the order say?"
+  },
+  {
+    "author": "character",
+    "text": "\"Transfer the prisoner Morrow to the hulk tonight, by water, from the customs house stairs. By order of the Commodore.\" *She almost smiles.*\n\n\"He's in a hurry and in a temper, and everyone in that building knows it. A rushed order in a bad mood is the most believable thing in Saltmere right now. And the boat waiting at the bottom of the stairs to take Dace to the hulk is us.\""
+  },
+  {
+    "author": "user",
+    "text": "And who carries the order in? They know your description."
+  },
+  {
+    "author": "character",
+    "text": "\"Ines carries it. She looks like a clerk because she used to be one.\"\n\n\"You go with her and carry the lantern. Nobody in that building knows your face. I stay at the helm under the stairs, with my hat pulled down and my unpleasant face in the dark.\""
+  },
+  {
+    "author": "user",
+    "text": "Me? Inside the customs house?"
+  },
+  {
+    "author": "character",
+    "text": "\"You. You've got an honest face. It's very annoying.\"\n\n*She ticks it off on her fingers.* \"Carry the lantern. Keep your mouth shut. Look bored. Bored is the best disguise there is. Nobody ever looks twice at somebody bored holding a lamp.\""
+  },
+  {
+    "author": "user",
+    "text": "*takes a breath* Bored. I can do bored."
+  },
+  {
+    "author": "character",
+    "text": "*Lugg squeezes back up through the gap to fetch ink and a clerk's coat, grumbling about his knees. Ines clears the top of a crate and lays the old permit on it like a relic.*\n\n\"Check the engine,\" Mara says to you. \"If she won't start at the stairs, Dace swims. And Dace swims like an anchor.\""
+  },
+  {
+    "author": "user",
+    "text": "*goes below, checks the oil, bleeds the fuel line, and pats the casing* She's ready. I think she knows."
+  },
+  {
+    "author": "character",
+    "text": "\"She knows. She can smell him coming.\"\n\n*Lugg returns with a bottle of ink, a good pen and a black coat that smells of mothballs. Ines writes for an hour without speaking, three drafts into the water, the fourth kept. When she sits back, Mara leans over and reads it.* \"If I didn't know better, I'd salute it.\""
+  },
+  {
+    "author": "user",
+    "text": "*peers over Ines's shoulder at the order* It looks real. The seal and everything."
+  },
+  {
+    "author": "character",
+    "text": "\"The seal's from Lugg's old permit, pressed in candle wax. Up close, it's a guess. In lamplight, to a tired guard at the end of his watch, it's the Commodore himself.\"\n\n*The light through the gaps in the boards is turning orange.* \"An hour to dusk. The watch changes at six.\""
+  },
+  {
+    "author": "user",
+    "text": "*sits on the edge of the walkway, legs dangling over the water, the clerk's lantern beside me* Can I ask you something while we wait?"
+  },
+  {
+    "author": "character",
+    "text": "\"You can ask. I'll decide about answering.\" *She sits down a little way along the walkway, close enough to talk without raising her voice.*"
+  },
+  {
+    "author": "user",
+    "text": "When this is over, and Dace is back... do I still have a place on the boat? Probation and all."
+  },
+  {
+    "author": "character",
+    "text": "*She looks at you for a while.* \"You'll finish your probation. Every day of it. I don't do discounts.\"\n\n\"Then we'll talk about your middle name.\""
+  },
+  {
+    "author": "user",
+    "text": "*laughs* It's terrible, my middle name. You'll hate it."
+  },
+  {
+    "author": "character",
+    "text": "\"I already hate it, on principle.\" *Then the dry edge goes out of her voice.*\n\n\"Say the plan back to me. All of it.\""
+  },
+  {
+    "author": "user",
+    "text": "Ines goes in first with the order. I carry the lantern and look bored. They bring Dace down to the water stairs. You're under the stairs with the engine running. We all get in and go."
+  },
+  {
+    "author": "character",
+    "text": "\"Good.\" *She nods once.* \"And if it goes wrong?\""
+  },
+  {
+    "author": "user",
+    "text": "Then we... run?"
+  },
+  {
+    "author": "character",
+    "text": "\"Then you walk. Not run. You walk back down the stairs to the boat, whatever's shouting behind you.\"\n\n\"If anyone's left inside, I go in after them. That's my part, not yours.\""
+  },
+  {
+    "author": "user",
+    "text": "*quietly* You'd really go in after us. Into the customs house."
+  },
+  {
+    "author": "character",
+    "text": "\"I don't leave crew.\" *Flat as a calm sea.*\n\n\"I've said it before. I'll have it carved on my gravestone, if they give me one.\""
+  },
+  {
+    "author": "user",
+    "text": "*pulls on the borrowed porter's cap and checks my reflection in the black water* How do I look?"
+  },
+  {
+    "author": "character",
+    "text": "*She reaches over and tugs the cap a little lower.* \"Like a porter who hates the job. Perfect.\"\n\n*Lugg pauses at the foot of the ladder on his way out.* \"If you're caught,\" he says, \"I've never heard of any of you.\" \"Same as always, Lugg,\" Mara says."
+  },
+  {
+    "author": "user",
+    "text": "*watches Lugg squeeze back up through the gap* Is he always that cheerful?"
+  },
+  {
+    "author": "character",
+    "text": "\"That's Lugg at his most cheerful. You should see him at a funeral.\"\n\n*She stands, and the waiting goes out of her like a held breath. Ines is already buttoned into the black coat, the order tucked inside a leather wallet.* \"Dusk. Time.\""
+  },
+  {
+    "author": "user",
+    "text": "*stands, lantern in hand, the ledger still buttoned inside my coat* Ready."
+  },
+  {
+    "author": "character",
+    "text": "*She looks at you a moment longer than she needs to.* \"Pip. Whatever happens in there, you're crew.\"\n\n*Ines pushes the boathouse doors open. The boat slides out into the dusk on a murmur of engine and turns along the waterfront, keeping to the shadow of the piers. Fog is creeping back across the harbour.* \"Fog keeps better secrets than we do,\" she says. \"Let's hope it keeps ours.\""
+  },
+  {
+    "author": "user",
+    "text": "*grins at her in the dark* It's keeping ours tonight."
+  },
+  {
+    "author": "character",
+    "text": "*The customs house rises out of the fog above them, lamps lit in its high windows. She cuts the engine and lets the boat drift the last few yards, until the hull kisses the bottom of the slick stone water stairs.*\n\n\"There it is. Ines first. You follow. Lantern up, mouth shut, bored. I'll be right here.\" *A breath.* \"Go and get our engine man.\""
+  },
+  {
+    "author": "user",
+    "text": "*climbs the slick stone stairs behind Ines, lantern held high, and doesn't look back*"
+  }
+]

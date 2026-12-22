@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { ProviderError } from "../ai/types";
 import { createFakeEmbedder } from "../memory/fake";
-import type { MemoryVersion } from "../memory/schema";
+import type { MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError } from "../memory/types";
 import { PIPELINE_VERSIONS } from "./engine";
 import { SimulationError } from "./errors";
 import {
   STORY_ID,
+  TEST_MODEL,
   appraisal,
   collect,
   createPlayground,
@@ -80,6 +81,20 @@ describe("a reply", () => {
     const done = lastEvent(events);
     expect(done.type === "done" && done.message?.thoughts?.recalled).toEqual(["The lamp is broken."]);
     expect(done.type === "done" && parseAppraisal(done.message?.thoughts)?.feeling).toBe("Ashamed of the lamp.");
+  });
+
+  it("recalls what the latest message asks, though no query the model wrote finds it", async () => {
+    const playground = await createPlayground();
+    await play(playground, "Hello.");
+    await playground.engine.correctMemory(STORY_ID, {
+      entry: { kind: "fact", text: "The bell is named Saint Agnes." },
+    });
+    playground.provider.answer("recall", { queries: ["has this person lied to me?"] });
+
+    const events = await play(playground, "That bell had a name?");
+
+    const done = lastEvent(events);
+    expect(done.type === "done" && done.message?.thoughts?.recalled).toEqual(["The bell is named Saint Agnes."]);
   });
 
   it("fails when a step before Speak fails, keeping the user's message for a retry", async () => {
@@ -306,6 +321,104 @@ describe("the baseline", () => {
     expect(playground.provider.names()).toEqual(["speak"]);
     expect(lastContent(playground.provider.requests[0]!)).toContain("The lamp is broken.");
   });
+
+  async function remember(playground: Playground, entries: readonly MemoryEntry[]) {
+    for (const entry of entries) {
+      // Each correction is one version, written in order.
+      // oxlint-disable-next-line no-await-in-loop
+      await playground.engine.correctMemory(STORY_ID, { entry });
+    }
+  }
+
+  type TextEntry = MemoryEntryOf<"fact" | "belief" | "intention" | "episode">;
+  const fact = (text: string): TextEntry => ({ kind: "fact", text });
+  const belief = (text: string): TextEntry => ({ kind: "belief", text, episodeIds: [] });
+  const intention = (text: string): TextEntry => ({ kind: "intention", text, holder: "user", status: "open" });
+  const episode = (text: string): TextEntry => ({ kind: "episode", text, messageIds: [], importance: 3, intensity: 3 });
+  const scene: MemoryEntry = { kind: "scene", place: "The lighthouse", present: [], time: "Dusk", situation: "Fog" };
+
+  // The baseline's one request, with its notes' budget set to `budget` characters through the model's window:
+  // a quarter of the window, at four characters per token, is the window's length in characters.
+  async function baselineNotes(budget: number, entries: readonly MemoryEntry[]): Promise<string> {
+    const playground = await createPlayground({
+      options: PIPELINE_VERSIONS.baseline,
+      model: { ...TEST_MODEL, contextLength: budget },
+    });
+    await playground.seed(["Welcome."], "character");
+    await remember(playground, entries);
+    await collect(playground.engine.send(STORY_ID, "Is the lamp lit?"));
+    return lastContent(playground.provider.requests[0]!);
+  }
+
+  it("puts every episode and fact in the notes when they fit, not only the latest", async () => {
+    const episodes = Array.from({ length: 13 }, (_, index) => episode(`Episode ${index + 1}.`));
+    const facts = Array.from({ length: 41 }, (_, index) => fact(`Fact ${index + 1}.`));
+
+    const notes = await baselineNotes(16_000, [...episodes, ...facts]);
+
+    for (const { text } of [...episodes, ...facts]) {
+      expect(notes).toContain(text);
+    }
+  });
+
+  it("drops the oldest episodes first when the budget is full", async () => {
+    const older = "An older storm".padEnd(1_600, ".");
+    const newer = "A newer storm".padEnd(1_500, ".");
+
+    const notes = await baselineNotes(3_000, [episode(older), episode(newer)]);
+
+    expect(notes).toContain(newer);
+    expect(notes).not.toContain("An older storm");
+  });
+
+  // Nearly fills a budget of 1,500 characters beside the mood, leaving less room than any short entry needs.
+  const filling = (text: string) => text.padEnd(1_480, ".");
+
+  it.each([
+    {
+      case: "beliefs before episodes",
+      kept: belief(filling("They lie about money")),
+      dropped: episode("They paid the ferryman."),
+    },
+    {
+      case: "facts before beliefs",
+      kept: fact(filling("The ferry is Kestrel")),
+      dropped: belief("They keep their word, always."),
+    },
+    {
+      case: "facts before open intentions",
+      kept: fact(filling("The ferry is Kestrel")),
+      dropped: intention("Mend the lamp by morning."),
+    },
+    {
+      case: "open intentions before beliefs",
+      kept: intention(filling("Find the lost ferry")),
+      dropped: belief("They keep their word, always."),
+    },
+  ])("fills the budget in order: $case", async ({ kept, dropped }) => {
+    // Written last, the dropped entry is the newest, so only the order of kinds can leave it out.
+    const notes = await baselineNotes(1_500, [kept, dropped]);
+
+    expect(notes).toContain(kept.text);
+    expect(notes).not.toContain(dropped.text);
+  });
+
+  it("stops at the first entry that does not fit, rather than putting a later, shorter one in its place", async () => {
+    const notes = await baselineNotes(1_500, [
+      episode("They paid the ferryman."),
+      belief("Too long".padEnd(1_600, ".")),
+    ]);
+
+    expect(notes).not.toContain("They paid the ferryman.");
+  });
+
+  it("keeps the scene and the emotional state when they alone fill the budget", async () => {
+    const notes = await baselineNotes(10, [scene, fact("The lamp is broken.")]);
+
+    expect(notes).toContain("Place: The lighthouse");
+    expect(notes).toContain("Mood: Calm");
+    expect(notes).not.toContain("The lamp is broken.");
+  });
 });
 
 describe("Reflect", () => {
@@ -408,6 +521,41 @@ describe("Reflect", () => {
     const { summary } = await playground.engine.readMemory(STORY_ID);
     // Half the budget holds the latest two short messages and seven long ones, so six go to the summary.
     expect(summary?.entry.throughMessageId).toBe(seeded[5]!.id);
+  });
+
+  it("keeps the reflection when the summary fails, and asks for the summary again five replies later", async () => {
+    const playground = await createPlayground();
+    await playground.seed(Array.from({ length: 13 }, (_, index) => `${index} ${"x".repeat(1000)}`));
+    playground.provider.answer("summary", FAILED_ANSWER);
+    playground.provider.answer("reflection", ...Array.from({ length: 6 }, () => reflection()));
+    playground.provider.answer(
+      "reflection",
+      reflection({ episodes: [{ text: "Asked what came next.", importance: 3, intensity: 3 }] }),
+    );
+
+    await play(playground, "And then?");
+
+    expect(requestsNamed(playground, "summary")).toHaveLength(1);
+    expect(await playground.engine.getStatus(STORY_ID)).toMatchObject({
+      unreflectedReplies: 0,
+      isMemoryBehind: false,
+      isSummaryFailing: true,
+    });
+    const memory = await playground.engine.readMemory(STORY_ID);
+    expect(memory.summary).toBeUndefined();
+    expect(memory.episodes.map(({ entry }) => entry.text)).toContain("Asked what came next.");
+
+    for (let reply = 1; reply <= 4; reply++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await play(playground, `Message ${reply}.`);
+    }
+    expect(requestsNamed(playground, "summary")).toHaveLength(1);
+
+    await play(playground, "Message 5.");
+
+    expect(requestsNamed(playground, "summary")).toHaveLength(2);
+    expect((await playground.engine.readMemory(STORY_ID)).summary).toBeDefined();
+    expect((await playground.engine.getStatus(STORY_ID)).isSummaryFailing).toBe(false);
   });
 
   it("writes nothing when the story changed while it ran", async () => {

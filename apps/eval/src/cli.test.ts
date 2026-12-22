@@ -9,9 +9,12 @@ it.each(["run", "draft", "calibrate", "clean"])("loads the Node host and shows %
       encoding: "utf8",
       env: { ...process.env, OPENROUTER_API_KEY: "" },
     }),
-  ).toContain(command);
+  ).toContain(command === "run" ? "run --resume SLUG" : command);
 });
 it.each([
+  [["run", "--resume", "../outside"], "run name"],
+  [["run", "--resume", "2026-12-19-harbour-00000000", "--config", "file"], "either"],
+  [["run", "--resume", "2026-12-19-harbour-00000000", "--budget", "3", "--yes"], "OPENROUTER_API_KEY"],
   [["run", "--config", "missing", "--budget", "0"], "budget"],
   [["run", "--config", "missing", "--budget", "10usd"], "budget"],
   [["calibrate", "--judge", "d/judge"], "--pairs"],

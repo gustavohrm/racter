@@ -2,6 +2,7 @@ import { StoreError } from "@codenhub/store";
 import { describe, expect, it } from "vitest";
 
 import type { MemoryVersion } from "../memory/schema";
+import type { Message } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import {
   STORY_ID,
@@ -252,6 +253,143 @@ describe("what Reflect may revise", () => {
   });
 });
 
+describe("what one reflection may add", () => {
+  const episode = (text: string) => ({ text, importance: 3, intensity: 3 });
+  const intention = (text: string, ref = "") => ({ ref, text, holder: "character" as const, status: "open" as const });
+
+  /** Seeds known facts and open intentions, and returns the reference Reflect is given for each, by text. */
+  async function known(playground: Playground, facts: readonly string[], intentions: readonly string[]) {
+    const [reply] = await playground.seed(["Hi.", "Hello."]);
+    await play(playground, "Seeding.");
+    const entries = [
+      ...facts.map((text) => ({ kind: "fact" as const, text })),
+      ...intentions.map((text) => ({
+        kind: "intention" as const,
+        text,
+        holder: "character" as const,
+        status: "open" as const,
+      })),
+    ];
+    await playground.seedMemory(
+      entries.map((entry, index): MemoryVersion => ({
+        id: playground.ids(),
+        storyId: STORY_ID,
+        entryId: `known-${index}`,
+        afterMessageId: reply!.id,
+        source: "user",
+        createdAt: 1,
+        entry,
+      })),
+    );
+    const held = playground.provider.hold("reflection");
+    const before = requestsNamed(playground, "reflection").length;
+    const pending = collect(playground.engine.send(STORY_ID, "Tell me everything."));
+    await held.reached;
+    const content = lastContent(requestsNamed(playground, "reflection")[before]!);
+    const refs = new Map([...content.matchAll(/\[([FI]\d+)\] (.+)/g)].map(([, ref, text]) => [text!, ref!]));
+    return {
+      refs,
+      async finish() {
+        held.release();
+        await pending;
+        await playground.engine.whenIdle(STORY_ID);
+      },
+    };
+  }
+
+  it("keeps the first episodes, facts, and intentions up to the limits, without asking again", async () => {
+    const playground = await createPlayground();
+    playground.provider.answer(
+      "reflection",
+      reflection({
+        episodes: ["One.", " ", "Two.", "Three.", "Four."].map(episode),
+        facts: ["A.", "B.", "C.", "D."].map((text) => ({ ref: "", text })),
+        intentions: ["Go.", "Stay.", "Wait."].map((text) => intention(text)),
+      }),
+    );
+
+    const events = await play(playground, "Hello.");
+
+    expect(lastEvent(events)).toMatchObject({ type: "done" });
+    expect(requestsNamed(playground, "reflection")).toHaveLength(1);
+    const memory = await playground.engine.readMemory(STORY_ID);
+    expect(memory.episodes.map(({ entry }) => entry.text)).toEqual(["One.", "Two.", "Three."]);
+    expect(memory.facts.map(({ entry }) => entry.text)).toEqual(["A.", "B.", "C."]);
+    expect(memory.intentions.map(({ entry }) => entry.text)).toEqual(["Go.", "Stay."]);
+  });
+
+  it("tells Reflect the limits", async () => {
+    const playground = await createPlayground();
+
+    await play(playground, "Hello.");
+
+    const task = lastContent(requestsNamed(playground, "reflection")[0]!);
+    expect(task).toContain("at most 3 episodes");
+    expect(task).toContain("at most 3 new facts");
+    expect(task).toContain("at most 2 new intentions");
+  });
+
+  it("does not count revisions of known facts and intentions, or a fact memory already holds", async () => {
+    const playground = await createPlayground();
+    const facts = ["Fact one.", "Fact two.", "Fact three.", "Fact four."];
+    const intentions = ["Plan one.", "Plan two.", "Plan three."];
+    const { refs, finish } = await known(playground, facts, intentions);
+    playground.provider.answer(
+      "reflection",
+      reflection({
+        facts: [
+          ...facts.map((text) => ({ ref: refs.get(text)!, text: `${text} Changed.` })),
+          { ref: "", text: "Fact one." },
+          ...["New A.", "New B.", "New C.", "New D."].map((text) => ({ ref: "", text })),
+        ],
+        intentions: [
+          ...intentions.map((text) => ({ ...intention(text, refs.get(text)!), status: "kept" as const })),
+          ...["New go.", "New stay.", "New wait."].map((text) => intention(text)),
+        ],
+      }),
+    );
+
+    await finish();
+
+    const memory = await playground.engine.readMemory(STORY_ID);
+    expect(memory.facts.map(({ entry }) => entry.text)).toEqual([
+      ...facts.map((text) => `${text} Changed.`),
+      "New A.",
+      "New B.",
+      "New C.",
+    ]);
+    expect(memory.intentions.map(({ entry }) => [entry.text, entry.status])).toEqual([
+      ...intentions.map((text) => [text, "kept"]),
+      ["New go.", "open"],
+      ["New stay.", "open"],
+    ]);
+  });
+
+  it("follows a run's values", async () => {
+    const playground = await createPlayground({
+      options: { values: { maxNewEpisodes: 1, maxNewFacts: 2, maxNewIntentions: 1 } },
+    });
+    playground.provider.answer(
+      "reflection",
+      reflection({
+        episodes: ["One.", "Two."].map(episode),
+        facts: ["A.", "B.", "C."].map((text) => ({ ref: "", text })),
+        intentions: ["Go.", "Stay."].map((text) => intention(text)),
+      }),
+    );
+
+    await play(playground, "Hello.");
+
+    const memory = await playground.engine.readMemory(STORY_ID);
+    expect(memory.episodes).toHaveLength(1);
+    expect(memory.facts).toHaveLength(2);
+    expect(memory.intentions).toHaveLength(1);
+    const task = lastContent(requestsNamed(playground, "reflection")[0]!);
+    expect(task).toContain("at most 1 episode,");
+    expect(task).toContain("at most 1 new intention,");
+  });
+});
+
 describe("beliefs", () => {
   async function fiveReplies(playground: Playground, beliefs: unknown) {
     for (let reply = 1; reply <= 5; reply++) {
@@ -332,5 +470,33 @@ describe("the summary", () => {
     await play(playground, "And then?");
 
     expect(lastContent(requestsNamed(playground, "summary")[0]!)).toContain("## Scene");
+  });
+});
+
+describe("a fact's history", () => {
+  it("travels with the recalled fact, saying how long ago each earlier value stopped being true", async () => {
+    const playground = await createPlayground();
+    const [first, , third] = await playground.seed(["Hi.", "Hello.", "The watch?", "Broken now."]);
+    await play(playground, "Caught up.");
+    const fact = (message: Message, text: string): MemoryVersion => ({
+      id: playground.ids(),
+      storyId: STORY_ID,
+      entryId: "watch",
+      afterMessageId: message.id,
+      source: "reflect",
+      createdAt: 1,
+      entry: { kind: "fact", text },
+    });
+    await playground.seedMemory([
+      fact(first!, "The watch stopped at twenty past four."),
+      fact(third!, "The watch is broken."),
+    ]);
+    playground.provider.answer("recall", { queries: ["watch"] });
+
+    await play(playground, "When did it stop?");
+
+    expect(lastContent(requestsNamed(playground, "appraisal").at(-1)!)).toContain(
+      "- The watch is broken.\n  earlier, until 4 messages ago: The watch stopped at twenty past four.",
+    );
   });
 });

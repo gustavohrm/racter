@@ -3,7 +3,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, isStepCount, NoObjectGeneratedError, Output, streamText, tool } from "ai";
 import type { ModelMessage, ToolSet } from "ai";
 
-import { streamErrorToProviderError, toProviderError } from "./errors";
+import { describeIssue, invalidOutput, streamErrorToProviderError, toProviderError } from "./errors";
 import type {
   FinishReason,
   KeyCheck,
@@ -30,6 +30,13 @@ interface OpenRouterModelPayload {
   context_length?: unknown;
   pricing?: { prompt?: unknown; completion?: unknown };
   supported_parameters?: unknown;
+  reasoning?: unknown;
+}
+
+const EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+interface OpenRouterModel extends ModelInfo {
+  minimumReasoning?: { effort: "none" | (typeof EFFORTS)[number] } | { enabled: false };
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -56,7 +63,31 @@ function price(value: unknown): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed * 1_000_000 : null;
 }
 
-function modelInfo(value: unknown): ModelInfo | undefined {
+function minimumReasoning(value: unknown): OpenRouterModel["minimumReasoning"] {
+  const reasoning = asRecord(value);
+  // OpenRouter accepts all efforts for null, but offers no effort control when the field is absent.
+  const efforts = reasoning?.supported_efforts;
+  if (reasoning?.mandatory === false) {
+    return efforts === null || (Array.isArray(efforts) && efforts.includes("none"))
+      ? { effort: "none" }
+      : { enabled: false };
+  }
+  if (reasoning?.mandatory !== true) {
+    return undefined;
+  }
+  if (efforts === null) {
+    return { effort: "minimal" };
+  }
+  const effort = Array.isArray(efforts) && EFFORTS.find((level) => efforts.includes(level));
+  return effort ? { effort } : undefined;
+}
+
+function chatSettings(model: OpenRouterModel) {
+  // The SDK's reasoning type requires an effort or token budget even for an on/off switch.
+  return model.minimumReasoning ? { extraBody: { reasoning: model.minimumReasoning } } : undefined;
+}
+
+function modelInfo(value: unknown): OpenRouterModel | undefined {
   const record = asRecord(value) as OpenRouterModelPayload | undefined;
   const id = boundedString(record?.id);
   const name = boundedString(record?.name) ?? id;
@@ -71,6 +102,7 @@ function modelInfo(value: unknown): ModelInfo | undefined {
     id,
     name,
     contextLength: context,
+    minimumReasoning: supported.includes("reasoning") ? minimumReasoning(record?.reasoning) : undefined,
     pricing: { input: price(record?.pricing?.prompt), output: price(record?.pricing?.completion) },
     supports: {
       tools: supported.includes("tools"),
@@ -238,7 +270,10 @@ function trackingFetch(fetcher: typeof fetch, onFinishReason: (reason: unknown) 
   };
 }
 
-/** Creates the browser OpenRouter implementation of the provider contract. */
+/**
+ * Creates the OpenRouter provider. Pass the model returned by `listModels` to each request so the
+ * provider can ask for the least reasoning that model allows without another catalog lookup.
+ */
 export function createOpenRouterProvider(options: {
   getKey: () => Promise<string | undefined>;
   fetch?: typeof fetch;
@@ -359,7 +394,7 @@ export function createOpenRouterProvider(options: {
             }),
           });
           const result = streamText({
-            model: provider.chat(request.model.id as never),
+            model: provider.chat(request.model.id as never, chatSettings(request.model)),
             instructions: request.instructions,
             messages: cacheMessages(request.messages),
             abortSignal: request.signal,
@@ -427,7 +462,10 @@ export function createOpenRouterProvider(options: {
           // A retry must wait for the previous model answer so its failure can be named.
           // oxlint-disable-next-line no-await-in-loop
           const result = await generateText({
-            model: provider.chat(request.model.id as never),
+            model: provider.chat(
+              request.model.id as never,
+              request.useDefaultReasoning ? undefined : chatSettings(request.model),
+            ),
             instructions: request.instructions,
             messages: [...cacheMessages(request.messages), ...tail],
             output,
@@ -448,7 +486,7 @@ export function createOpenRouterProvider(options: {
             return checked.value;
           }
           previous = typeof raw === "string" ? raw : JSON.stringify(raw);
-          failure = formatIssue(checked.error.issues[0]);
+          failure = describeIssue(checked.error.issues[0]);
         } catch (error) {
           if (error instanceof ProviderError) {
             throw error;
@@ -470,7 +508,7 @@ export function createOpenRouterProvider(options: {
               if (checked.ok) {
                 return checked.value;
               }
-              failure = formatIssue(checked.error.issues[0]);
+              failure = describeIssue(checked.error.issues[0]);
             } catch {
               failure = "The response could not be parsed";
             }
@@ -480,11 +518,7 @@ export function createOpenRouterProvider(options: {
           }
         }
       }
-      throw new ProviderError({
-        provider: "openrouter",
-        kind: "invalid-output",
-        cause: { providerMessage: "The model returned an invalid structured answer" },
-      });
+      throw invalidOutput(failure);
     },
   };
 }

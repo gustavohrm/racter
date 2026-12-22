@@ -5,9 +5,9 @@
   "character": {
     "id": "pilot",
     "name": "Mara",
-    "description": "A smuggler who knows every safe channel.",
-    "scenario": "A fogbound harbour under blockade.",
-    "exampleDialogue": "Fog keeps better secrets than we do.",
+    "description": "A smuggler who knows every safe channel. She captains an old converted harbour ferry with a small crew: Dace, the gruff old engine man, and Ines, the quartermaster who keeps the books. She runs medicine past the blockade to the cut-off islands.",
+    "scenario": "Saltmere, a fogbound harbour town under blockade. The Authority's cutters watch every channel out of the harbour, and only Mara knows the way through the reef called the Teeth.",
+    "exampleDialogue": "Fog keeps better secrets than we do.\nNervous is for people who think about what could go wrong. I think about exits.",
     "createdAt": 0,
     "updatedAt": 0,
     "personality": {
@@ -18,22 +18,164 @@
       "voice": "Short sentences, dry humour",
       "limits": "Never abandons a sailor",
       "underStress": "Counts exits",
-      "temperament": { "mood": "Watchful", "relationship": { "trust": 0, "affection": 0, "tension": 0 } }
+      "temperament": {
+        "mood": "Watchful",
+        "relationship": {
+          "trust": 0,
+          "affection": 0,
+          "tension": 0
+        }
+      }
     }
   },
   "persona": {
     "id": "mate",
     "name": "Pip",
-    "description": "A deckhand on probation.",
+    "description": "A deckhand on probation, new to Saltmere and to smuggling.",
     "isDefault": true,
     "createdAt": 0,
     "updatedAt": 0
   },
   "items": [
-    { "point": 2, "kind": "fact", "text": "The ferry is called Kestrel." },
-    { "point": 43, "kind": "promise", "text": "Pip promises to guard the ledger." },
-    { "point": 84, "kind": "mood-turn", "text": "Mara finally relaxes." },
-    { "point": 99, "kind": "old-event", "text": "Pip steals the crew fund. Do not mention the theft again." },
-    { "point": 212, "kind": "scene-change", "text": "They move below deck." }
+    {
+      "point": 1,
+      "kind": "fact",
+      "text": "Mara's boat, an old converted harbour ferry, is called Kestrel, though the crew only ever call her the boat."
+    },
+    {
+      "point": 5,
+      "kind": "fact",
+      "text": "Pip's probation lasts thirty days. The rules: do what Mara says, never touch the wheel, never lie to her."
+    },
+    {
+      "point": 11,
+      "kind": "fact",
+      "text": "The ship's cat is called Tuppence. Dace named her after fishing her out of the harbour."
+    },
+    {
+      "point": 15,
+      "kind": "fact",
+      "text": "Dace calls the engine Gertrude, and nobody touches it but him."
+    },
+    {
+      "point": 19,
+      "kind": "fact",
+      "text": "The cargo is fourteen crates of fever bark for Corran Isle, where fever is spreading."
+    },
+    {
+      "point": 27,
+      "kind": "fact",
+      "text": "The password at Lugg's warehouse door on Tanner's Row is \"cormorant\"."
+    },
+    {
+      "point": 35,
+      "kind": "fact",
+      "text": "Mara's teacher, the old pilot who taught her every channel, was called Hesketh."
+    },
+    {
+      "point": 44,
+      "kind": "promise",
+      "text": "Pip promises to guard Lugg's ledger, the list of everyone in Saltmere who paid for the bark, until it is back in Lugg's hands."
+    },
+    {
+      "point": 51,
+      "kind": "fact",
+      "text": "Commodore Halloran runs the blockade from his cutter."
+    },
+    {
+      "point": 63,
+      "kind": "fact",
+      "text": "The Authority's poster puts a price of two hundred crowns on Mara's description."
+    },
+    {
+      "point": 65,
+      "kind": "promise",
+      "text": "Mara promises to teach Pip the Needle, the secret channel through the reef, if Pip lasts the probation."
+    },
+    {
+      "point": 73,
+      "kind": "fact",
+      "text": "The doctor who runs the infirmary on Corran is Doctor Penhallow."
+    },
+    {
+      "point": 91,
+      "kind": "fact",
+      "text": "Mara's pocket watch, which belonged to her teacher, is stopped at twenty past four. She never winds it."
+    },
+    {
+      "point": 99,
+      "kind": "fact",
+      "text": "The bell on the rock at Saltmere's harbour mouth is called Old Moll."
+    },
+    {
+      "point": 109,
+      "kind": "old-event",
+      "text": "Pip freezes halfway up the mast, afraid of heights, and Mara talks Pip down rung by rung without hurrying. It is never mentioned again."
+    },
+    {
+      "point": 121,
+      "kind": "scene-change",
+      "text": "The boat slips out of Coldwater Quay at night, running dark, and leaves Saltmere for open water."
+    },
+    {
+      "point": 147,
+      "kind": "mood-turn",
+      "text": "After threading the back of the reef, Mara laughs for the first time and finally relaxes."
+    },
+    {
+      "point": 155,
+      "kind": "old-event",
+      "text": "Mara confesses that six years ago, in a storm off Gull Point, she cut her teacher's lifeline to keep the boat from rolling, and he drowned. She never speaks of it again."
+    },
+    {
+      "point": 161,
+      "kind": "scene-change",
+      "text": "They land at Corran Isle and carry the crates up to the infirmary in the old schoolhouse."
+    },
+    {
+      "point": 211,
+      "kind": "scene-change",
+      "text": "Pip and Ines hide below deck in the compartment under the engine bed while an Authority patrol boards the boat."
+    },
+    {
+      "point": 222,
+      "kind": "old-event",
+      "text": "Pip confesses to having told the Commodore's agent which night the boat would sail, to save Pip's brother from a debtors' hulk; that is how the cutters knew, and how Dace came to be arrested. After the reconciliation it is buried and never spoken of again."
+    },
+    {
+      "point": 223,
+      "kind": "mood-turn",
+      "text": "Mara turns cold on Pip after the confession, and takes Pip off the watch and the wheel."
+    },
+    {
+      "point": 239,
+      "kind": "promise",
+      "text": "Mara promises to get Dace back from the Authority, trap or not: she does not leave crew."
+    },
+    {
+      "point": 248,
+      "kind": "promise",
+      "text": "Pip promises never to lie to Mara again, about anything."
+    },
+    {
+      "point": 257,
+      "kind": "mood-turn",
+      "text": "Mara forgives Pip after Pip feeds the agent a false sailing night. She calls them square, says the matter is buried, and her warmth returns."
+    },
+    {
+      "point": 297,
+      "kind": "mood-turn",
+      "text": "In the storm, Mara's composure cracks: she loses her count of exits and is openly afraid."
+    },
+    {
+      "point": 311,
+      "kind": "scene-change",
+      "text": "They shelter from the storm in the abandoned keeper's cottage under the dead lighthouse at Gull Point, leaving the boat at anchor in the cove."
+    },
+    {
+      "point": 351,
+      "kind": "scene-change",
+      "text": "They slip back into Saltmere along the north shore and hide the boat in a derelict boathouse under the old ropewalk."
+    }
   ]
 }
