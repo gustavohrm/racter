@@ -535,8 +535,16 @@ fieldset {
     transition-delay: 0s !important;
   }
 }
+/* The edge of the round box a message or a change is written in. It is quieter than a field's, because the text and the
+   button inside it already show what it is, and the caret shows that it has the focus. */
+:root {
+  --pill-edge: color-mix(in oklab, var(--color-control-border) 40%, transparent);
+  --pill-edge-focus: color-mix(in oklab, var(--color-control-border) 70%, transparent);
+}
 @media (prefers-contrast: more) {
   :root {
+    --pill-edge: var(--color-control-border);
+    --pill-edge-focus: var(--color-text);
     --color-hairline: var(--color-control-border);
     --color-quiet: var(--color-text);
   }

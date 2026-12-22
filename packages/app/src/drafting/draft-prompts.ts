@@ -61,8 +61,16 @@ const RULES = [
 const FROM_NOTES =
   "Write the text from these notes, in the language the notes are written in, whatever language the rest is in.";
 
-/** What the bar's own "Shorter" asks the model for. */
+/** What the dialog's own buttons ask the model for. */
 export const SHORTER = "Make it clearly shorter, about half as long.";
+export const LONGER = "Make it clearly longer, about half as long again, with more that is particular and no filler.";
+
+/** Asks for the last answer again with a change, or for a different one when no change is named. */
+export function describeChange(change: string, whole = "the whole text"): string {
+  return change.trim()
+    ? `Write it again with this change: ${change.trim()}\nThe change has to show. Carry it through everything it affects, such as a name, a pronoun, or how somebody looks, and keep what it does not affect. Answer with ${whole}.`
+    : `Write a different take on it from the same notes, with other choices and another first sentence, and answer with ${whole}.`;
+}
 
 /** What a draft is asked with. */
 export interface DraftRequest {
@@ -70,7 +78,7 @@ export interface DraftRequest {
   facts: readonly DraftFact[];
   /** What the author had typed before the first draft, however rough. */
   notes: string;
-  /** The draft to write again, and what to change about it, or a different take when that is empty. */
+  /** The version to write again, and what to change about it, or a different take when that is empty. */
   previous?: { text: string; change: string };
 }
 
@@ -93,15 +101,9 @@ export function buildDraftPrompt({ kind, facts, notes, previous }: DraftRequest)
   ].join("\n\n");
   const messages: PromptMessage[] = [{ role: "user", content: request }];
   if (previous) {
-    const change = previous.change.trim();
     messages.push(
       { role: "assistant", content: previous.text },
-      {
-        role: "user",
-        content: change
-          ? `Write the text again with this change: ${change}\nKeep the rest as it is, and answer with the whole text.`
-          : "Write a different take on it from the same notes, with other choices and another first sentence.",
-      },
+      { role: "user", content: describeChange(previous.change) },
     );
   }
   return { instructions: [...RULES, ...KINDS[kind]].join("\n"), messages };

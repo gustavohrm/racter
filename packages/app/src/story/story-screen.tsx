@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { Answered } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { labelOf, ModelButton, useModels } from "../models";
@@ -90,6 +91,21 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
   const last = messages.at(-1);
   const lastReply = messages.findLast((message) => message.author === "character");
   const canReply = character !== undefined;
+  /** What a message of the player's that comes after these is drafted from, and what it answers. */
+  const draftAfter = (before: readonly Message[]) => {
+    const heard = before.findLast((message) => message.author === "character");
+    const answered: Answered | undefined = heard && {
+      name: characterName,
+      picture: character?.picture,
+      hue: character?.hue,
+      text: heard.text,
+    };
+    return {
+      modelId,
+      answered,
+      getBrief: () => buildMessageBrief({ story, character, persona, personaName, characterName, messages: before }),
+    };
+  };
   const modelSwitch = useModelSwitch({ storyId: story.id, modelId, onSwitched: setModelId, onProblem: setProblem });
   const nameModel = (id: string) => {
     const listed = models.status === "ready" ? models.value.find((model) => model.id === id) : undefined;
@@ -307,7 +323,7 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
           {persona === undefined ? <p className="hint">{t("story.composer.noPersona")}</p> : null}
 
           <ol className="story-log" role="log" aria-label={t("story.log")}>
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <MessageItem
                 key={message.id}
                 message={message}
@@ -320,6 +336,9 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
                 onPick={() => {
                   setPickedId((current) => (current === message.id ? undefined : message.id));
                 }}
+                getDrafting={
+                  canReply && message.author === "user" ? () => draftAfter(messages.slice(0, index)) : undefined
+                }
                 isNew={message.author === "user" && !openedWith.has(message.id)}
                 onEdit={(text) => edit(message, text)}
                 onDelete={() => remove(message)}
@@ -417,8 +436,8 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
             disabledNote={disabledNote}
             onSend={(text, restore) => void send(text, restore)}
             onStop={session.stop}
-            modelId={modelId}
-            getBrief={() => buildMessageBrief({ story, character, persona, personaName, characterName, messages })}
+            {...draftAfter(messages)}
+            about={last && `${last.id} ${last.text}`}
           />
         </div>
       </div>

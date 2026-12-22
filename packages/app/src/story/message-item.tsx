@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+import { DraftWand } from "../drafting";
+import type { Answered, DraftBrief } from "../drafting";
 import { useT } from "../i18n";
 import { MESSAGE_MAX } from "../stories/schema";
 import type { Message } from "../stories/schema";
@@ -24,6 +26,8 @@ export interface MessageItemProps {
   /** Whether a tap brought its actions out, which only a touch screen needs. */
   isPicked: boolean;
   onPick: () => void;
+  /** What the message can be drafted from while it is edited, or none for one the player does not write. */
+  getDrafting?: () => { getBrief: () => DraftBrief; answered: Answered | undefined; modelId: string };
   /** Changes the text, and says whether it was kept, so a change the user backed out of leaves the editor open. */
   onEdit: (text: string) => Promise<boolean>;
   onDelete: () => Promise<void>;
@@ -41,6 +45,7 @@ export function MessageItem({
   isNew,
   isPicked,
   onPick,
+  getDrafting,
   onEdit,
   onDelete,
   onRegenerate,
@@ -131,6 +136,18 @@ export function MessageItem({
               {t("story.message.editHint")}
             </p>
             <div className="cluster tight">
+              {getDrafting ? (
+                <DraftWand
+                  {...getDrafting()}
+                  fieldId={`edit-${message.id}`}
+                  field={t("story.composer.label")}
+                  use={t("story.composer.draftUse")}
+                  value={draft}
+                  max={MESSAGE_MAX}
+                  onChange={setDraft}
+                  isDisabled={isSaving}
+                />
+              ) : null}
               <button
                 type="button"
                 className="btn ghost sm"

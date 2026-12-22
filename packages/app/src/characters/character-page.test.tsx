@@ -88,14 +88,23 @@ const SKETCH = {
   exampleDialogue: "You: Roses?",
 };
 
+async function writeFromIdea() {
+  await userEvent.click(screen.getByRole("button", { name: "Describe them" }));
+  await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler{Enter}");
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Use character" })).toBeEnabled();
+  });
+}
+
 describe("starting from an idea", () => {
-  it("writes the whole character and their personality, and saves nothing by itself", async () => {
+  it("fills the form and drafts the personality once the character is accepted, and saves nothing", async () => {
     const { services, ready } = setup({ objectReplies: [SKETCH, DRAFT] });
     await ready;
     renderEditor(services);
-    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler");
 
-    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+    await writeFromIdea();
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Use character" }));
 
     expect(await screen.findByLabelText("Traits")).toHaveValue("Patient and dry");
     expect(screen.getByLabelText("Name")).toHaveValue("Oriel");
@@ -105,13 +114,14 @@ describe("starting from an idea", () => {
   });
 
   it("leaves what the author has already written as it is", async () => {
-    const { services, ready } = setup({ objectReplies: [SKETCH, DRAFT] });
+    const { openingMessage, exampleDialogue } = SKETCH;
+    const { services, ready } = setup({ objectReplies: [{ openingMessage, exampleDialogue }, DRAFT] });
     await ready;
     renderEditor(services);
     await fillBasics();
-    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler");
 
-    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+    await writeFromIdea();
+    await userEvent.click(screen.getByRole("button", { name: "Use character" }));
 
     await screen.findByLabelText("Traits");
     expect(screen.getByLabelText("Name")).toHaveValue("Keeper");
@@ -120,14 +130,17 @@ describe("starting from an idea", () => {
     expect(screen.getByLabelText("Example dialogue")).toHaveValue("You: Roses?");
   });
 
-  it("asks for the idea before it asks the provider for anything", async () => {
+  it("keeps the idea when the draft fails, and has nothing to start without one", async () => {
     const { services, ready } = setup();
     await ready;
     renderEditor(services);
+    await userEvent.click(screen.getByRole("button", { name: "Describe them" }));
+    expect(screen.getByRole("button", { name: "Write character" })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler{Enter}");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Write the idea first.");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByLabelText("Your idea")).toHaveValue("A retired smuggler");
   });
 });
 

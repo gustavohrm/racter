@@ -1,30 +1,29 @@
 import type { ComponentProps } from "react";
 
 import { TextArea } from "../ui/text-area";
-import { DraftBar } from "./draft-bar";
-import { DraftButton } from "./draft-button";
-import { useDraft } from "./use-draft";
-import type { DraftBrief } from "./use-draft";
+import { DraftWand } from "./draft-wand";
+import type { DraftWandProps } from "./draft-wand";
 
-type DraftAreaProps = Omit<ComponentProps<typeof TextArea>, "action" | "foot" | "isBusy"> & {
-  /** What the draft is written from, asked when one starts, so it has what is in the form at that moment. */
-  getBrief: () => DraftBrief;
-  /** Whether the button is a wand alone, for a field among many. */
-  isIcon?: boolean;
-  /** The model to write with, or none for the one the next new story starts with. */
-  modelId?: string;
-};
+type DraftAreaProps = Omit<ComponentProps<typeof TextArea>, "action"> &
+  Pick<DraftWandProps, "getBrief" | "isIcon" | "modelId">;
 
-/** A box to write in that the model can write in too, from what is in it or, when it is empty, from the rest. */
+/** A box to write in that the model can draft for. */
 export function DraftArea({ getBrief, isIcon, modelId, ...area }: DraftAreaProps) {
-  const draft = useDraft({ value: area.value, onChange: area.onChange, max: area.max, getBrief, modelId });
-
   return (
     <TextArea
       {...area}
-      isBusy={draft.status === "writing"}
-      action={<DraftButton draft={draft} field={area.label} isEmpty={!area.value.trim()} isIcon={isIcon} />}
-      foot={<DraftBar draft={draft} fieldId={area.id} />}
+      action={
+        <DraftWand
+          fieldId={area.id}
+          field={area.label}
+          value={area.value}
+          max={area.max}
+          onChange={area.onChange}
+          getBrief={getBrief}
+          isIcon={isIcon}
+          modelId={modelId}
+        />
+      }
     />
   );
 }

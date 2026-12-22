@@ -37,7 +37,6 @@ English only. Every interface string still goes through `@codenhub/i18n`, as [Ar
 
 What the list above has in a first version, and the maintainer wants finished before anyone else opens the app:
 
-- **Drafting as one general piece:** today each field drafts in place, with its own button and its own bar. It becomes one reusable dialog that any part of the app can open with what it knows: it writes something from that context, and the user accepts it, asks for a change, or discards it. Then a new place to draft is a few lines, and drafting can go almost anywhere. The dialog replaces writing in the field itself, which [Stories](specs/stories.md#drafting) records with its reason, that the text is read where it will be used; accepting still has to put it there without copying.
 - **An easier way to a first model:** hundreds of names mean nothing to somebody new. The list of models gets a price calculator in terms a player knows, such as what an evening of play costs, results from Racter's own [evaluation](specs/evaluation.md), and a short curated list to start from, so a new user can begin with a good model and switch until one suits them. Two decisions in [Providers](specs/providers.md#models) change with it, and their reasons need an answer in the design: that Racter keeps no list of models, because it goes out of date, and that it estimates no costs, because a guess reads as a promise.
 
 ## Next: before the first stable release

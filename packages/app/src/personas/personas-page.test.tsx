@@ -2,11 +2,13 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
+import { TEST_MODEL } from "../simulation/fixtures";
 import { character, persona, story } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
-import { createTestServices } from "../test/services";
+import { createTestServices, TEST_NOW } from "../test/services";
 import { PersonasPage } from "./personas-page";
 
 const dialogs = vi.hoisted(() => ({ confirm: vi.fn(), alert: vi.fn() }));
@@ -68,6 +70,33 @@ describe("deleting a persona", () => {
 });
 
 describe("creating and editing", () => {
+  it("fills a new persona from an idea, and saves nothing by itself", async () => {
+    const services = createTestServices({
+      provider: createScriptedProvider({
+        models: [TEST_MODEL],
+        objectReplies: [{ name: "Marek", description: "A tired detective." }],
+      }),
+    });
+    // Obviously not a key any provider issued.
+    await services.storage.keys.put({ provider: "openrouter", key: "fake-key-for-tests-0000", addedAt: TEST_NOW });
+    await services.preferences.setNextModelId(TEST_MODEL.id);
+    renderScreen(<PersonasPage />, { services });
+    await userEvent.click(await screen.findByRole("button", { name: "New persona" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "From an idea" }));
+    await userEvent.type(screen.getByLabelText("Who you want to be"), "a detective{Enter}");
+    const use = await screen.findByRole("button", { name: "Use persona" });
+    await waitFor(() => {
+      expect(use).toBeEnabled();
+    });
+    await userEvent.click(use);
+
+    expect(screen.getByLabelText("Name")).toHaveValue("Marek");
+    expect(screen.getByLabelText("Description")).toHaveValue("A tired detective.");
+    expect(screen.queryByRole("button", { name: "From an idea" })).not.toBeInTheDocument();
+    await expect(services.storage.personas.list()).resolves.toEqual([]);
+  });
+
   it("makes the first persona the default", async () => {
     const services = createTestServices();
     renderScreen(<PersonasPage />, { services });

@@ -127,16 +127,18 @@ describe("starting a story", () => {
     });
   });
 
-  it("drafts the scenario in the field, and puts the author's own words back on undo", async () => {
+  it("drafts the scenario from the character's", async () => {
     const services = await setup({ preferred: "acme/haiku", drafts: ["The lamp ", "is out."] });
     renderPage(services, "/stories/new?character=c1");
 
     await userEvent.click(await screen.findByRole("button", { name: "Improve: Scenario" }));
+    const use = await screen.findByRole("button", { name: "Use this" });
+    await waitFor(() => {
+      expect(use).toBeEnabled();
+    });
+    await userEvent.click(use);
 
-    await screen.findByRole("button", { name: "Undo" });
     expect(screen.getByLabelText("Scenario")).toHaveValue("The lamp is out.");
-    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByLabelText("Scenario")).toHaveValue("A storm is coming.");
   });
 
   it("saves no first message when the opening is empty", async () => {

@@ -570,15 +570,23 @@ describe("drafting the player's message", () => {
     return made;
   }
 
-  it("writes in the box from the story so far, and sends nothing until the player does", async () => {
+  const box = () => screen.getByRole("textbox", { name: "Your message" });
+  const isDone = () =>
+    waitFor(() => {
+      expect(screen.getByRole("button", { name: "Use message" })).toBeEnabled();
+    });
+
+  it("writes it from the story so far, over what it answers, and sends nothing", async () => {
     const { services, provider } = await setupWithKey({ messages: [OPENING, QUESTION, ANSWER] });
     provider.stream({ chunks: ["*squints* ", "Whose boat?"] });
     renderStory(services);
 
     await userEvent.click(await screen.findByRole("button", { name: "Draft: Your message" }));
+    expect(screen.getByRole("dialog", { name: "Your next message" })).toHaveTextContent("A fishing boat.");
+    await isDone();
+    await userEvent.click(screen.getByRole("button", { name: "Use message" }));
 
-    await screen.findByRole("button", { name: "Keep" });
-    expect(screen.getByRole("textbox", { name: "Your message" })).toHaveValue("*squints* Whose boat?");
+    expect(box()).toHaveValue("*squints* Whose boat?");
     expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
     const drafts = provider.requests.filter(({ operation }) => operation === "stream");
     expect(drafts).toHaveLength(1);
@@ -590,13 +598,31 @@ describe("drafting the player's message", () => {
     provider.stream({ chunks: ["Whose boat?"] }, { chunks: ["Whose is it?"] });
     renderStory(services);
     await userEvent.click(await screen.findByRole("button", { name: "Draft: Your message" }));
+    await isDone();
 
-    await userEvent.type(await screen.findByLabelText("What should change?"), "Softer{Enter}");
+    await userEvent.type(screen.getByLabelText("Ask for a change"), "Softer{Enter}");
 
-    await waitFor(() => {
-      expect(screen.getByRole("textbox", { name: "Your message" })).toHaveValue("Whose is it?");
-    });
+    await isDone();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Whose is it?");
     expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
+  });
+
+  it("writes a sent message again from what came before it, and leaves saving to the player", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING, QUESTION, ANSWER] });
+    provider.stream({ chunks: ["Whose sail is that?"] });
+    renderStory(services);
+    const [edit] = await screen.findAllByRole("button", { name: "Edit the message from Sailor" });
+    await userEvent.click(edit!);
+
+    await userEvent.click(screen.getByRole("button", { name: "Improve: Your message" }));
+    await isDone();
+    await userEvent.click(screen.getByRole("button", { name: "Use message" }));
+
+    expect(screen.getByRole("textbox", { name: "Edit the message from Sailor" })).toHaveValue("Whose sail is that?");
+    const [request] = provider.requests.filter(({ operation }) => operation === "stream");
+    expect(request!.messages[0]!.content).toContain(QUESTION.text);
+    expect(request!.messages[0]!.content).not.toContain("A fishing boat.");
+    expect((await services.storage.messages.list(STORY_ID))[1]!.text).toBe(QUESTION.text);
   });
 
   it("waits while a reply is being written", async () => {
