@@ -89,6 +89,7 @@ export function orderPair(seed: number, index: number): boolean {
 export function judge(context: { provider: TextProvider; model: ModelInfo }, pair: Pair) {
   return context.provider.generateObject({
     model: context.model,
+    useDefaultReasoning: true,
     name: "judgment",
     schema: Verdict,
     instructions: PROMPT,

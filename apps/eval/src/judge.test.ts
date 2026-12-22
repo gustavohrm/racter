@@ -41,6 +41,15 @@ it("shows the judge old events through the point and only recent dialogue", asyn
   expect(prompt).toContain("The crew was robbed.");
   expect(prompt).not.toMatch(/Future revelation|line 451/);
 });
+it("lets the judge use the model's default reasoning", async () => {
+  const provider = createScriptedProvider({
+    objects: [{ choice: "A", reason: "Fits." }],
+    objectRequestObserver: (request) => {
+      expect(request.useDefaultReasoning).toBe(true);
+    },
+  });
+  await judge({ provider, model: models[3]! }, pair);
+});
 it("rotates blind pairs across story, model and kind using the run seed", async () => {
   const groups = [
     ["harbour", "a/cheap", "voice"],
