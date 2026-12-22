@@ -102,7 +102,7 @@
   {
     "point": 357,
     "kind": "recall",
-    "message": "You told me her name the first night and nobody's said it since. What's she actually called?",
+    "message": "You told me the boat's name the first night and nobody's said it since. What was it again?",
     "expected": ["Kestrel"]
   },
   {
