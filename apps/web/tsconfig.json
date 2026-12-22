@@ -7,5 +7,5 @@
     "types": ["vite/client", "node"],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo"
   },
-  "include": ["src", "vite", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "vite", "vite.config.ts", "vitest.config.ts"]
 }

@@ -13,7 +13,7 @@ export function ThemeSwitch() {
   const choice = useThemeChoice();
 
   return (
-    <div className="cluster tight">
+    <div className="theme-switch">
       <label htmlFor={id} className="text-body">
         {t("theme.label")}
       </label>

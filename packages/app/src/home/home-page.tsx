@@ -70,9 +70,9 @@ export function HomePage() {
             const label = story.title || characterName;
             return (
               <li key={story.id} className="card p-sm cluster between">
-                <Link className="cluster grow" to={`/stories/${story.id}`}>
+                <Link className="cluster grow flex-nowrap" to={`/stories/${story.id}`}>
                   <Avatar picture={character?.picture} name={characterName} />
-                  <span className="stack tight">
+                  <span className="stack tight min-w-0">
                     <strong>{label}</strong>
                     {story.title ? <span className="text-body">{characterName}</span> : null}
                     <span className="text-body">{t("home.played", { when: formatSince(story.updatedAt, now()) })}</span>
@@ -80,7 +80,7 @@ export function HomePage() {
                 </Link>
                 <button
                   type="button"
-                  className="btn sm destructive"
+                  className="btn sm soft destructive"
                   aria-label={t("home.delete.button", { name: label })}
                   onClick={() => void remove(story.id, label)}
                 >

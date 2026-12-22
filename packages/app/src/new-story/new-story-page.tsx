@@ -8,9 +8,9 @@ import { ModelField } from "../models";
 import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { StorageNotice } from "../settings/storage-notice";
+import { LONG_TEXT_MAX, TITLE_MAX } from "../stories/schema";
 import type { Character, Persona } from "../stories/schema";
 import { ErrorAlert } from "../ui/error-alert";
-import { LONG_TEXT_MAX, TITLE_MAX } from "../ui/limits";
 
 /**
  * New story: pick a character, a persona, the scenario and opening message (from the character, editable),

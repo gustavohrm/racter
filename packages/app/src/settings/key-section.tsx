@@ -98,7 +98,7 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
 
   return (
     <section className="stack" aria-labelledby="key-heading">
-      <h2 id="key-heading" className="text-subtitle">
+      <h2 id="key-heading" className="text-title-sm">
         {t("settings.key.heading")}
       </h2>
       <p>{t("settings.key.intro")}</p>
@@ -123,12 +123,13 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
         <div className="stack">
           <div className="stack tight">
             <div>
-              <button type="button" className="btn" onClick={() => void connect()}>
+              <button type="button" className="btn primary" onClick={() => void connect()}>
                 {t("settings.key.connect")}
               </button>
             </div>
             <p className="hint">{t("settings.key.connectHint")}</p>
           </div>
+          <p>{t("settings.key.or")}</p>
           <form className="stack tight" onSubmit={(event) => void submit(event)}>
             <div className="field">
               <label className="label" htmlFor="provider-key">
@@ -151,7 +152,7 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
               </p>
             </div>
             <div className="cluster">
-              <button type="submit" className="btn primary" disabled={busy}>
+              <button type="submit" className="btn" disabled={busy}>
                 {t("settings.key.save")}
               </button>
               {current ? (

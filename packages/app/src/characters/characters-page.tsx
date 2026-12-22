@@ -38,9 +38,9 @@ export function CharactersPage() {
         <ul className="stack tight" aria-label={t("characters.list")}>
           {characters.value.map((character) => (
             <li key={character.id}>
-              <Link className="card hoverable p-sm cluster" to={`/characters/${character.id}`}>
+              <Link className="card hoverable p-sm cluster flex-nowrap" to={`/characters/${character.id}`}>
                 <Avatar picture={character.picture} name={character.name} />
-                <span className="stack tight">
+                <span className="stack tight min-w-0">
                   <strong>{character.name}</strong>
                   <span className="text-body">{summarize(character.description)}</span>
                 </span>

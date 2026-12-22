@@ -47,7 +47,7 @@ export function ConsentScreen({ failure, isSaving, onAccept, onDecline }: Consen
           </p>
         ) : null}
         <div className="cluster">
-          <button type="button" className="btn" disabled={isSaving} onClick={onAccept}>
+          <button type="button" className="btn primary" disabled={isSaving} onClick={onAccept}>
             {t("consent.accept")}
           </button>
           <button type="button" className="btn ghost" disabled={isSaving} onClick={onDecline}>

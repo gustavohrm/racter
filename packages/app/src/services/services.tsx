@@ -1,12 +1,12 @@
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
 import type { TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import type { Embedder } from "../memory/types";
-import { createModelCatalog } from "../models/model-catalog";
 import type { ModelCatalog } from "../models/model-catalog";
 import type { Preferences } from "../preferences";
+import type { StoryEngine } from "../simulation";
 import type { Storage } from "../storage";
 
 /**
@@ -21,40 +21,34 @@ export interface AppServices {
   /** Milliseconds since the epoch. */
   now: () => number;
   preferences: Preferences;
-  /** Computes the vectors a story's memory is searched with. Absent until the story screen needs it. */
-  embedder?: Embedder;
-}
-
-interface ServicesValue {
-  services: AppServices;
+  /** Computes the vectors a story's memory is searched with. */
+  embedder: Embedder;
+  /**
+   * The provider's model list, loaded once per session. The host shares it with `engine`, so the model picker
+   * and the engine's replies ask the provider for the list once between them.
+   */
   models: ModelCatalog;
+  /** Plays stories: the reply pipeline and the memory it keeps. */
+  engine: StoryEngine;
 }
 
-const ServicesContext = createContext<ServicesValue | undefined>(undefined);
+const ServicesContext = createContext<AppServices | undefined>(undefined);
 
-/** Gives every screen under it the services, and one model catalog per provider. */
+/** Gives every screen under it the services. */
 export function ServicesProvider({ services, children }: { services: AppServices; children: ReactNode }) {
-  const { provider } = services;
-  const models = useMemo(() => createModelCatalog(provider), [provider]);
-  const value = useMemo(() => ({ services, models }), [services, models]);
-
-  return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
-}
-
-function useServicesValue(): ServicesValue {
-  const value = useContext(ServicesContext);
-  if (!value) {
-    throw new Error("useServices needs the app's ServicesProvider above it");
-  }
-  return value;
+  return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
 }
 
 /** The host's services. Throws outside {@link ServicesProvider}, which `App` renders. */
 export function useServices(): AppServices {
-  return useServicesValue().services;
+  const services = useContext(ServicesContext);
+  if (!services) {
+    throw new Error("useServices needs the app's ServicesProvider above it");
+  }
+  return services;
 }
 
 /** The provider's model list, loaded once per session. Throws outside {@link ServicesProvider}. */
 export function useModelCatalog(): ModelCatalog {
-  return useServicesValue().models;
+  return useServices().models;
 }

@@ -8,11 +8,10 @@ import { ModelField } from "../models";
 import { PicturePicker } from "../pictures";
 import { useModelCatalog, useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { LONG_TEXT_MAX, NAME_MAX, PERSONALITY_TEXT_MAX, RELATIONSHIP_LEVELS } from "../stories/schema";
 import type { Character, Personality } from "../stories/schema";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
-import { LONG_TEXT_MAX, NAME_MAX, PERSONALITY_TEXT_MAX } from "../ui/limits";
 import { draftPersonality } from "./draft-personality";
 import { describeStep, RELATIONSHIP_STEPS } from "./relationship-scale";
 
@@ -216,12 +215,12 @@ export function CharacterEditor({ character }: { character: Character | undefine
           <PersonalityFields personality={personality} onChange={setPersonality} drafted={drafted} />
         ) : (
           <section className="stack tight" aria-labelledby="draft-heading">
-            <h2 id="draft-heading" className="text-subtitle">
+            <h2 id="draft-heading" className="text-title-sm">
               {t("characters.personality.heading")}
             </h2>
             <p>{t("characters.draft.intro")}</p>
             {needsKey ? (
-              <div role="alert" className="alert destructive stack tight">
+              <div role="alert" className="alert stack tight">
                 <p>{t("characters.draft.noKey")}</p>
                 <div>
                   <Link className="btn sm" to="/settings" target="_blank" rel="noopener">
@@ -323,7 +322,7 @@ function PersonalityFields({
 
   return (
     <section className="stack" aria-labelledby="personality-heading">
-      <h2 id="personality-heading" className="text-subtitle">
+      <h2 id="personality-heading" className="text-title-sm">
         {t("characters.personality.heading")}
       </h2>
       {drafted ? <output>{t("characters.draft.ready")}</output> : null}
@@ -397,7 +396,7 @@ function CharacterStories({ character }: { character: Character }) {
   return (
     <section className="stack tight" aria-labelledby="character-stories-heading">
       <div className="cluster between">
-        <h2 id="character-stories-heading" className="text-subtitle">
+        <h2 id="character-stories-heading" className="text-title-sm">
           {t("characters.stories.heading")}
         </h2>
         <Link className="btn primary" to={`/stories/new?character=${encodeURIComponent(character.id)}`}>

@@ -8,21 +8,27 @@ import { RelationshipSchema } from "../stories/schema";
  * Each kind below is one variant of `MemoryEntrySchema`, which adds the `kind` property that tells them apart.
  */
 
+/** The sizes an entry's text allows. The details panel's fields import these, so one stops where storage refuses. */
+export const SHORT_TEXT_MAX = 2000;
+export const SUMMARY_TEXT_MAX = 20_000;
+export const PRESENT_ITEM_MAX = 200;
+export const PRESENT_MAX = 30;
+
 const ID = string({ min: 1, max: 64 });
-const SHORT_TEXT = string({ max: 2000 });
+const SHORT_TEXT = string({ max: SHORT_TEXT_MAX });
 const IDS = array(ID, { max: 200 });
 /** How much an episode mattered to the character, or how strongly it affected them, from 1 to 5. */
 const WEIGHT = number({ int: true, min: 1, max: 5 });
 
 export const SceneSchema = object({
   place: SHORT_TEXT,
-  present: array(string({ max: 200 }), { max: 30 }),
+  present: array(string({ max: PRESENT_ITEM_MAX }), { max: PRESENT_MAX }),
   time: SHORT_TEXT,
   situation: SHORT_TEXT,
 });
 
 export const SummarySchema = object({
-  text: string({ max: 20_000 }),
+  text: string({ max: SUMMARY_TEXT_MAX }),
   /** The last message the summary covers. */
   throughMessageId: ID,
 });

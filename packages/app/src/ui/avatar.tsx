@@ -12,7 +12,7 @@ export function Avatar({ picture, name, size = "md" }: { picture?: string; name:
   return (
     <span
       aria-hidden="true"
-      className={`${box} bg-muted text-muted-foreground inline-flex shrink-0 items-center justify-center rounded-full font-bold`}
+      className={`${box} bg-surface text-text-secondary inline-flex shrink-0 items-center justify-center rounded-full font-bold`}
     >
       {Array.from(name)[0]?.toUpperCase() ?? "?"}
     </span>

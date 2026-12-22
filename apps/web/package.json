@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "preview:worker": "pnpm build && wrangler dev --local",
     "deploy": "pnpm build && wrangler deploy",
     "deploy:check": "pnpm build && wrangler deploy --dry-run"
@@ -17,6 +18,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PROVIDER_ERROR_KINDS, ProviderError } from "../ai/types";
 import { i18n, t } from "../i18n";
 import { EmbedderError } from "../memory/types";
+import { SIMULATION_ERROR_CODES, SimulationError } from "../simulation/errors";
 import { registerErrors } from "./register-errors";
 import { ScreenErrorBoundary } from "./screen-error-boundary";
 import { toAppError } from "./to-app-error";
@@ -71,6 +72,15 @@ describe("toAppError", () => {
 
     expect(error.code).toBe("embedder.failed");
     expect(error.type).toBe("known");
+  });
+
+  it.each(SIMULATION_ERROR_CODES)("gives the story engine's %s a message of its own", (code) => {
+    const error = toAppError(new SimulationError(code, { field: `present[2] ${SECRET}` }));
+
+    expect(error.type).toBe("known");
+    expect(error.code).toBe(code);
+    expect(error.message).not.toBe(t("errors.unknown"));
+    expect(error.message).not.toContain(SECRET);
   });
 
   it("never shows the text of an error nobody registered", () => {

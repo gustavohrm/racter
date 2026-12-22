@@ -20,3 +20,268 @@
   /* The deep lamp on light grounds, the lamp on dark ones. */
   --color-lamp: light-dark(#c92324, #f1453f);
 }
+
+/* The story screen. A message is Markdown, so its text needs the spacing and list markers the reset removes.
+   Text between single asterisks is an action or narration: set apart by italics and the secondary text colour,
+   not by the lamp red, which marks the model at work and nothing else (docs/guidelines/brand.md#red-is-not-danger). */
+.message-text {
+  overflow-wrap: anywhere;
+}
+.message-text > * + * {
+  margin-top: 0.75em;
+}
+.message-text em {
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+.message-text a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.message-text ul {
+  list-style: disc;
+  padding-inline-start: 1.5em;
+}
+.message-text ol {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+.message-text blockquote {
+  border-inline-start: 2px solid var(--color-border);
+  padding-inline-start: 0.75em;
+}
+.message-text pre {
+  overflow-x: auto;
+}
+.message-image {
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+.message-image::before {
+  content: "[";
+}
+.message-image::after {
+  content: "]";
+}
+
+/* The streaming cursor, the same bar as in the mark (docs/guidelines/brand.md#graphic-element): about one blink
+   a second, and solid when the reader asked for less motion. */
+.stream-cursor {
+  display: inline-block;
+  width: 0.5ch;
+  height: 1.1em;
+  margin-inline-start: 0.15em;
+  vertical-align: text-bottom;
+  background: var(--color-lamp);
+  animation: stream-cursor-blink 1s steps(1, end) infinite;
+}
+@keyframes stream-cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-cursor {
+    animation: none;
+  }
+}
+
+/* The composer grows with what is typed, up to a share of the screen, instead of the form field's tall minimum. */
+.composer-input {
+  field-sizing: content;
+  min-height: 3.5rem;
+  max-height: 40dvh;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  max-width: 100%;
+}
+
+.message-user {
+  align-self: flex-end;
+  width: min(100%, 36rem);
+  background: var(--color-foreground);
+}
+
+.message-character {
+  align-self: flex-start;
+  width: min(100%, 44rem);
+  border-left-width: 4px;
+}
+
+.message-note {
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+
+.message-actions {
+  gap: 0.5rem;
+}
+
+.story-layout {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.story-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.story-log {
+  list-style: none;
+  padding: 0;
+}
+
+.composer {
+  position: sticky;
+  bottom: 0;
+  padding-block: 0.75rem;
+  background: var(--color-background);
+}
+
+.composer-row {
+  align-items: flex-end;
+  flex-wrap: nowrap;
+}
+
+.story-details {
+  flex: 0 0 22rem;
+  max-width: 22rem;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-background);
+}
+
+.memory-entry {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+  list-style: none;
+}
+
+@media (max-width: 47.99rem) {
+  .story-details {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    flex: none;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* The skip link waits above the page and drops in on keyboard focus. It cannot use `sr-only`: the button class
+   sets its own position and size, so the link showed on every screen. */
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 50;
+}
+.skip-link:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Programmatic focus targets (the page, a screen's heading) are not controls: they take focus so the reader's
+   place moves, and a ring around a title would only read as a stray box. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* The header: the name and the theme share the first row on a phone, and the links take the second. */
+.theme-switch {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.theme-switch .select {
+  width: auto;
+}
+.frame-nav {
+  order: 1;
+  flex-basis: 100%;
+}
+.frame-nav ul {
+  justify-content: space-between;
+}
+@media (min-width: 48rem) {
+  .frame-nav {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+@media (max-width: 29.99rem) {
+  .nav-icon {
+    display: none;
+  }
+  .frame-nav ul {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .frame-nav .btn {
+    padding-inline: 0.5rem;
+  }
+}
+@media (max-width: 22.5rem) {
+  .frame-nav .btn {
+    padding-inline: 0.25rem;
+  }
+}
+
+/* The sheet's title and its close button stay in reach while a long memory scrolls under them. */
+.story-details-header {
+  position: sticky;
+  inset-block-start: -1rem;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: -1rem -1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--color-background);
+}
+.story-details-header .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* A finger needs 44px. The kit's controls are 32 or 40, which suits a pointer, so a touch screen gets more. */
+@media (pointer: coarse) {
+  :root {
+    --control-height: 2.75rem;
+  }
+  .frame-brand {
+    min-height: 2.75rem;
+  }
+  .btn,
+  .ipt,
+  .select {
+    min-height: 2.75rem;
+  }
+  label:has(> input.checkbox, > input.radio):not(.items-start) {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  summary {
+    padding-block: 0.625rem;
+  }
+}

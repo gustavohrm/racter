@@ -1,0 +1,257 @@
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+
+import { describeStep } from "../characters/relationship-scale";
+import { useT } from "../i18n";
+import type { MemoryEntry } from "../memory/schema";
+import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { fieldsOf, fromDraft, optionsOf, toDraft, type Draft, type Field, type FieldName } from "./memory-fields";
+
+const FIELD_LABELS = {
+  place: "story.details.fields.place",
+  present: "story.details.fields.present",
+  time: "story.details.fields.time",
+  situation: "story.details.fields.situation",
+  text: "story.details.fields.text",
+  mood: "story.details.fields.mood",
+  importance: "story.details.fields.importance",
+  intensity: "story.details.fields.intensity",
+  holder: "story.details.fields.holder",
+  status: "story.details.fields.status",
+  trust: "story.details.fields.trust",
+  affection: "story.details.fields.affection",
+  tension: "story.details.fields.tension",
+} as const satisfies Record<FieldName, string>;
+
+const HOLDER_LABELS = { character: "story.details.holders.character", user: "story.details.holders.user" } as const;
+const STATUS_LABELS = {
+  open: "story.details.statuses.open",
+  kept: "story.details.statuses.kept",
+  broken: "story.details.statuses.broken",
+} as const;
+
+export interface MemoryEntryRowProps {
+  entry: MemoryEntry;
+  /** A name for the entry in a button, so a screen reader knows which one it acts on. */
+  label: string;
+  /** Saves the change, and says whether it was kept, so a refused one stays open. */
+  onSave: (entry: MemoryEntry) => Promise<boolean>;
+  /** Deletes the entry, or is left out for one that is not stored and so cannot be deleted. */
+  onDelete?: () => Promise<void>;
+}
+
+/** One thing the character remembers, as the user can read it, change it, or delete it. */
+export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRowProps) {
+  const t = useT();
+  const [draft, setDraft] = useState<Draft | undefined>(undefined);
+  const [isSaving, setIsSaving] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  const prefix = useId();
+  const isEditing = draft !== undefined;
+
+  useEffect(() => {
+    if (isEditing && !wasEditing.current) {
+      form.current?.querySelector<HTMLElement>("textarea, input, select")?.focus();
+    }
+    if (!isEditing && wasEditing.current) {
+      editButton.current?.focus();
+    }
+    wasEditing.current = isEditing;
+  }, [isEditing]);
+
+  async function save() {
+    if (!draft) {
+      return;
+    }
+    setIsSaving(true);
+    try {
+      if (await onSave(fromDraft(draft, entry))) {
+        setDraft(undefined);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function optionLabel(name: FieldName, value: string): string {
+    if (name === "holder") {
+      return t(HOLDER_LABELS[value === "user" ? "user" : "character"]);
+    }
+    if (name === "status") {
+      return t(STATUS_LABELS[value === "kept" ? "kept" : value === "broken" ? "broken" : "open"]);
+    }
+    if (name === "trust" || name === "affection" || name === "tension") {
+      return describeStep(name, Number(value));
+    }
+    return value;
+  }
+
+  function cancelOnEscape(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      setDraft(undefined);
+    }
+  }
+
+  function renderField(field: Field) {
+    const id = `${prefix}-${field.name}`;
+    const value = draft?.[field.name] ?? "";
+    const set = (next: string) => {
+      setDraft((current) => ({ ...current, [field.name]: next }));
+    };
+    return (
+      <div key={field.name} className="field">
+        <label className="label" htmlFor={id}>
+          {t(FIELD_LABELS[field.name])}
+        </label>
+        {field.type === "select" ? (
+          <select
+            id={id}
+            className="select"
+            value={value}
+            onKeyDown={cancelOnEscape}
+            onChange={(event) => {
+              set(event.target.value);
+            }}
+          >
+            {optionsOf(field.name).map((option) => (
+              <option key={option} value={option}>
+                {optionLabel(field.name, option)}
+              </option>
+            ))}
+          </select>
+        ) : field.type === "text" ? (
+          <input
+            id={id}
+            className="ipt"
+            value={value}
+            maxLength={field.max}
+            onKeyDown={cancelOnEscape}
+            onChange={(event) => {
+              set(event.target.value);
+            }}
+          />
+        ) : (
+          <textarea
+            id={id}
+            className="textarea"
+            rows={field.type === "lines" ? 3 : 4}
+            value={value}
+            maxLength={field.max}
+            onKeyDown={cancelOnEscape}
+            onChange={(event) => {
+              set(event.target.value);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <li className="memory-entry stack tight">
+      {isEditing ? (
+        <form
+          ref={form}
+          className="stack tight"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          {fieldsOf(entry.kind).map(renderField)}
+          <div className="cluster">
+            <button type="submit" className="btn primary sm" disabled={isSaving}>
+              {t("story.details.save")}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={isSaving}
+              onClick={() => {
+                setDraft(undefined);
+              }}
+            >
+              {t("story.details.cancel")}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <EntryText entry={entry} />
+          <div className="cluster">
+            <button
+              ref={editButton}
+              type="button"
+              className="btn sm"
+              aria-label={t("story.details.editEntry", { label })}
+              onClick={() => {
+                setDraft(toDraft(entry));
+              }}
+            >
+              {t("story.details.edit")}
+            </button>
+            {onDelete ? (
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={t("story.details.deleteEntry", { label })}
+                onClick={() => void onDelete()}
+              >
+                {t("common.delete")}
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** What an entry says, read-only. */
+function EntryText({ entry }: { entry: MemoryEntry }) {
+  const t = useT();
+  switch (entry.kind) {
+    case "scene":
+      return (
+        <div className="stack tight">
+          <p>{[entry.place, entry.time].filter(Boolean).join(" · ")}</p>
+          {entry.present.length > 0 ? (
+            <p className="hint">
+              {t("story.details.present")}: {entry.present.join(", ")}
+            </p>
+          ) : null}
+          <p>{entry.situation}</p>
+        </div>
+      );
+    case "emotions":
+      return (
+        <div className="stack tight">
+          <p>{entry.mood}</p>
+          <ul className="stack tight">
+            {RELATIONSHIP_LEVELS.map((level) => (
+              <li key={level}>
+                {t(`story.details.relationshipLevels.${level}`)}: {describeStep(level, entry.relationship[level])}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    case "intention":
+      return (
+        <p>
+          {entry.text}{" "}
+          <span className="hint">
+            ({t(HOLDER_LABELS[entry.holder])}, {t(STATUS_LABELS[entry.status])})
+          </span>
+        </p>
+      );
+    case "summary":
+    case "fact":
+    case "belief":
+    case "episode":
+      return <p>{entry.text}</p>;
+  }
+}

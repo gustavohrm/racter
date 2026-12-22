@@ -1,9 +1,10 @@
 import { createStore, StoreError } from "@codenhub/store";
 import type { StoreDriver } from "@codenhub/store";
-import { string } from "@codenhub/validation";
+import { boolean, string } from "@codenhub/validation";
 
 const NEXT_MODEL_KEY = "nextModelId";
 const ModelIdSchema = string({ min: 1, max: 200 });
+const STORAGE_NOTICE_KEY = "storageNoticeDismissed";
 
 /** What Racter remembers between visits that is not a story: docs/specs/stories.md#what-is-stored lists it. */
 export interface Preferences {
@@ -15,6 +16,14 @@ export interface Preferences {
   getNextModelId(): Promise<string | undefined>;
   /** Remembers the model the next new story starts with. Rejects with a `StoreError` when the browser refuses it. */
   setNextModelId(modelId: string): Promise<void>;
+  /**
+   * Whether the user dismissed the notice a first story shows about where it is stored.
+   *
+   * @returns False until it is dismissed, and also when what is stored is not a yes.
+   */
+  isStorageNoticeDismissed(): Promise<boolean>;
+  /** Remembers that the user dismissed the storage notice. Rejects with a `StoreError` when the browser refuses it. */
+  dismissStorageNotice(): Promise<void>;
 }
 
 /**
@@ -26,6 +35,7 @@ export interface Preferences {
  */
 export function createPreferences({ driver }: { driver: StoreDriver }): Preferences {
   const store = createStore({ driver, prefix: "racter:preferences:", schema: ModelIdSchema });
+  const flags = createStore({ driver, prefix: "racter:preferences:", schema: boolean() });
 
   return {
     async getNextModelId() {
@@ -40,6 +50,19 @@ export function createPreferences({ driver }: { driver: StoreDriver }): Preferen
     },
     async setNextModelId(modelId) {
       await store.set(NEXT_MODEL_KEY, modelId);
+    },
+    async isStorageNoticeDismissed() {
+      try {
+        return (await flags.get(STORAGE_NOTICE_KEY)) === true;
+      } catch (error) {
+        if (error instanceof StoreError) {
+          return false;
+        }
+        throw error;
+      }
+    },
+    async dismissStorageNotice() {
+      await flags.set(STORAGE_NOTICE_KEY, true);
     },
   };
 }

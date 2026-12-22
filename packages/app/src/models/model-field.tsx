@@ -9,7 +9,16 @@ import { useModels } from "./use-models";
  *
  * @param props - The chosen model id and what choosing does.
  */
-export function ModelField({ value, onChange }: { value: string | undefined; onChange: (modelId: string) => void }) {
+export function ModelField({
+  value,
+  onChange,
+  isLegendHidden,
+}: {
+  value: string | undefined;
+  onChange: (modelId: string) => void;
+  /** Whether a heading above already names the group, so the picker names it for screen readers only. */
+  isLegendHidden?: boolean;
+}) {
   const t = useT();
   const [models, reload] = useModels();
 
@@ -19,5 +28,5 @@ export function ModelField({ value, onChange }: { value: string | undefined; onC
   if (models.status === "loading") {
     return <output>{t("models.loading")}</output>;
   }
-  return <ModelPicker models={models.value} value={value} onChange={onChange} />;
+  return <ModelPicker models={models.value} value={value} onChange={onChange} isLegendHidden={isLegendHidden} />;
 }

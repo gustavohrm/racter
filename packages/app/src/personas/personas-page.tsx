@@ -6,11 +6,11 @@ import { i18n, useT } from "../i18n";
 import { PicturePicker } from "../pictures";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
+import { LONG_TEXT_MAX, NAME_MAX } from "../stories/schema";
 import type { Persona } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
-import { LONG_TEXT_MAX, NAME_MAX } from "../ui/limits";
 import { describeStories } from "./story-labels";
 
 /** The personas: who you play. A list, a form to create or edit one, and the default for new stories. */
@@ -79,9 +79,9 @@ export function PersonasPage() {
           {personas.value.map((persona) => (
             <li key={persona.id} className="card p-sm">
               <div className="cluster between">
-                <div className="cluster">
+                <div className="cluster min-w-0 flex-nowrap">
                   <Avatar picture={persona.picture} name={persona.name} />
-                  <strong>{persona.name}</strong>
+                  <strong className="min-w-0 wrap-anywhere">{persona.name}</strong>
                   {persona.isDefault ? <span className="badge">{t("personas.defaultBadge")}</span> : null}
                 </div>
                 <div className="cluster">
@@ -97,7 +97,7 @@ export function PersonasPage() {
                   </button>
                   <button
                     type="button"
-                    className="btn sm destructive"
+                    className="btn sm soft destructive"
                     aria-label={`${t("common.delete")} ${persona.name}`}
                     onClick={() => void remove(persona)}
                   >
@@ -199,7 +199,7 @@ function PersonaForm({
       aria-labelledby="persona-form-title"
       onSubmit={(event) => void submit(event)}
     >
-      <h2 id="persona-form-title" className="text-subtitle">
+      <h2 id="persona-form-title" className="text-title-sm">
         {persona ? t("personas.editTitle", { name: persona.name }) : t("personas.newTitle")}
       </h2>
       <div className="field">
@@ -237,9 +237,10 @@ function PersonaForm({
         </p>
       </div>
       <PicturePicker value={picture} name={name} onChange={setPicture} />
-      <label className="checkbox">
+      <label className="cluster tight">
         <input
           type="checkbox"
+          className="checkbox"
           checked={isDefault}
           onChange={(event) => {
             setIsDefault(event.target.checked);
