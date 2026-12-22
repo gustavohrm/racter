@@ -371,6 +371,7 @@ export function StoryScreen({
         ) : null}
         {isMemoryBehind && !isWorking ? <p className="hint">{t("story.behind.cost")}</p> : null}
         {status?.isEmbedderFailing ? <p className="hint">{t("story.embedder.failing")}</p> : null}
+        {status?.isSummaryFailing ? <p className="hint">{t("story.summary.failing")}</p> : null}
 
         <Composer
           ref={composer}

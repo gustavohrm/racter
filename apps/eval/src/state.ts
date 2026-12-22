@@ -45,6 +45,7 @@ const Replies = array(
     isFiltered: boolean(),
     isStopped: boolean(),
     correct: optional(boolean()),
+    queries: optional(array(string({ max: 10000 }), { max: 100 })),
   }),
   { min: 1, max: 100000 },
 );

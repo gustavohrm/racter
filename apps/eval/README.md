@@ -15,9 +15,9 @@ Replace the example model IDs with listed OpenRouter IDs. Review and approve the
 
 ## Draft and review
 
-[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. A draft never replaces an existing directory.
+[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. Each finished part is saved in `.out/drafts/<name>.json`. When a part fails, the error names its messages and why the answer did not fit, and running the same command continues from that part, with the same model or another. Saved parts belong to the plan that wrote them: after changing the plan, give it a new name or delete that file. The transcript directory is written only when every part is done, and a draft never replaces an existing directory.
 
-Review the five files in `apps/eval/transcripts/<name>/`. All message numbers start at **1** and include the message at that number.
+Review the five files in `apps/eval/transcripts/<name>/`. `draft.json` beside them records which model wrote each part, and needs no review. All message numbers start at **1** and include the message at that number.
 
 - `character.json` and `persona.json` hold one record each, following the [app schemas](../../packages/app/src/stories/schema.ts). Use IDs without colons. The character's scenario sets the scene.
 - `messages.json` is an ordered array of objects like `{"author":"user","text":"Who owns the ferry?"}`. Authors are `user` and `character`. Include any opening line in the history. Text is nonblank and at most 100,000 characters.
@@ -100,7 +100,7 @@ Each probe starts in a fresh memory store with just the history and versions thr
 
 Run `pnpm eval clean` to remove all generated memory snapshots, including stale ones. It needs no key and keeps calibrations, raw replies and reports. The next run pays to rebuild memory.
 
-Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. If preflight fails, the budget runs out or an error ends the run, the report gives the reason and lists completed work. A provider failure still exits with an error.
+Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any decision it supports. Only the report belongs in Git. Local `.out/` holds cached memory, calibrations and each run's replies, blind pairs, judge answers and comparisons. Each full reply in `replies.json` keeps the queries Recall wrote for it, so a run shows what the reply searched for; the memories found follow from those queries, the cached memory and the code. If preflight fails, the budget runs out or an error ends the run, the report gives the reason and lists completed work. A provider failure still exits with an error.
 
 The baseline's notes hold as much memory as fits a budget equal to the recent-message window's: the scene and mood, then facts and open intentions, beliefs and episodes, each kind newest first. The report states that budget in characters for each panel model. With today's million-token models the whole memory fits.
 

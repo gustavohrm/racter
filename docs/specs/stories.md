@@ -66,7 +66,7 @@ A story holds its character, its persona, a title, a scenario, the model it play
   - the scenario, and the model the story plays on, which can be changed there, as [Providers](providers.md#models) describes;
   - the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes, each entry with its correction and, where it can be removed, its delete. The panel says that an entry is used from the next reply on, and that a correction does not change a reply already written;
   - the last reply's appraisal and what was recalled for it.
-- When a reflection did not finish, the story says that the character's memory is behind and offers to catch up, which costs requests. When the embedding model cannot be loaded, it says that recall falls back to matching words, as [Simulation](simulation.md#recall) describes.
+- When a reflection did not finish, the story says that the character's memory is behind and offers to catch up, which costs requests. When the embedding model cannot be loaded, it says that recall falls back to matching words, as [Simulation](simulation.md#recall) describes. When the model could not update the summary of the story so far, it says so, and that the summary is tried again in a few replies, as [Simulation](simulation.md#memory) describes.
 
 ## Screens
 
