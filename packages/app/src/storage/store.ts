@@ -1,7 +1,7 @@
 import { createStore, StoreError, type Store, type StoreDriver } from "@codenhub/store";
 
 import { MemoryVersionSchema, type MemoryVersion } from "../memory/schema";
-import { CharacterSchema, MessageSchema, PersonaSchema, StorySchema } from "../stories/schema";
+import { CharacterSchema, MessageSchema, ModelUseSchema, PersonaSchema, StorySchema } from "../stories/schema";
 import { SavedKeySchema } from "./schema";
 import type { Storage } from "./types";
 
@@ -81,6 +81,7 @@ export function createStoreStorage({ driver }: { driver: StoreDriver }): Storage
   const characters = createStore({ driver, prefix: "character:", schema: CharacterSchema });
   const personas = createStore({ driver, prefix: "persona:", schema: PersonaSchema });
   const stories = createStore({ driver, prefix: "story:", schema: StorySchema });
+  const uses = createStore({ driver, prefix: "model-use:", schema: ModelUseSchema });
   const keys = createStore({ driver, prefix: "key:", schema: SavedKeySchema });
 
   function messages(storyId: string) {
@@ -189,6 +190,15 @@ export function createStoreStorage({ driver }: { driver: StoreDriver }): Storage
         await Promise.all(versions.map((version) => memory(version.storyId).set(version.id, version)));
       },
       discardFrom,
+    },
+    uses: {
+      get: (id) => getRecord(uses, id),
+      async list() {
+        return (await listRecords(uses)).sort((a, b) => a.at - b.at || compareText(a.id, b.id));
+      },
+      async put(use) {
+        await uses.set(checkId(use.id), use);
+      },
     },
     keys: {
       get: (provider) => keys.get(provider),

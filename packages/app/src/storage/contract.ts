@@ -1,7 +1,7 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import type { Story } from "../stories/schema";
-import { character, message, persona, savedKey, story, version } from "./fixtures";
+import { character, message, modelUse, persona, savedKey, story, version } from "./fixtures";
 import type { SavedKey, Storage } from "./types";
 
 interface StorageHarness {
@@ -256,6 +256,41 @@ export function describeStorageContract(name: string, createHarness: () => Promi
         expect(await storage.messages.list("A")).toStrictEqual([before, message(), after]);
         await expectContents("AB");
       });
+    });
+
+    it("lists what models did, oldest first with ties by id, and gives a copy of one", async () => {
+      const first = modelUse({ id: "U3", at: 5 });
+      const last = modelUse({ id: "U4" });
+      await Promise.all([last, modelUse(), first].map((record) => storage.uses.put(record)));
+      expect(await storage.uses.list()).toStrictEqual([first, modelUse(), last]);
+      const found = await storage.uses.get("U2");
+      expect(found).toStrictEqual(modelUse());
+      assert(found);
+      found.cost = 9;
+      expect(await storage.uses.get("U2")).toStrictEqual(modelUse());
+      expect(await storage.uses.get("U9")).toBeUndefined();
+    });
+
+    it("replaces what a model did, including removal of a refusal taken back", async () => {
+      const replacement = modelUse();
+      delete replacement.refusal;
+      await storage.uses.put(modelUse());
+      await storage.uses.put(replacement);
+      expect(await storage.uses.list()).toStrictEqual([replacement]);
+    });
+
+    it("keeps what models did in a story that is deleted, or whose character is", async () => {
+      const other = modelUse({ id: "U3", storyId: "B" });
+      await Promise.all([
+        storage.characters.put(character()),
+        putStory(story()),
+        putStory(story({ id: "B" })),
+        storage.uses.put(modelUse()),
+        storage.uses.put(other),
+      ]);
+      await storage.stories.delete("A");
+      await storage.characters.delete("C");
+      expect(await storage.uses.list()).toStrictEqual([modelUse(), other]);
     });
 
     it("returns a copy of the saved key", async () => {

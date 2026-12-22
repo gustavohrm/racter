@@ -16,6 +16,8 @@ import { ProviderError } from "./types";
 export interface ScriptedStreamFailure {
   kind: ProviderErrorKind;
   at: number;
+  /** Whether the failure is the provider's content filter. */
+  isBlocked?: boolean;
 }
 
 export interface ScriptedStreamReply {
@@ -26,6 +28,8 @@ export interface ScriptedStreamReply {
   failureKind?: ProviderErrorKind;
   /** Optional delay before each chunk, in scheduler units. */
   delayMs?: number;
+  /** What the reply cost, in US dollars, reported once it has finished. */
+  cost?: number;
 }
 
 export interface ScriptedToolCall {
@@ -37,6 +41,8 @@ export interface ScriptedObjectReply {
   value?: unknown;
   raw?: string;
   toolCalls?: readonly ScriptedToolCall[];
+  /** What this answer cost, in US dollars. */
+  cost?: number;
 }
 
 export interface ScriptedRequestLog {
@@ -106,7 +112,13 @@ export function createScriptedProvider(
     },
     streamText(request) {
       logs.push({ operation: "streamText", request: requestSummary(request) });
-      const reply = streamReplies.shift() ?? { chunks: [""], finishReason: "stop" as const };
+      const reply: ScriptedStreamReply = streamReplies.shift() ?? { chunks: [""], finishReason: "stop" };
+      const failure = () =>
+        new ProviderError({
+          provider: "openrouter",
+          kind: reply.failure?.kind ?? reply.failureKind!,
+          isBlocked: reply.failure?.isBlocked,
+        });
       return (async function* (): AsyncGenerator<TextEvent> {
         if (request.signal?.aborted) {
           throw new ProviderError({ provider: "openrouter", kind: "aborted" });
@@ -127,12 +139,15 @@ export function createScriptedProvider(
             (reply.failure && index === reply.failure.at) ||
             (reply.failureKind && index === (reply.failure?.at ?? 0))
           ) {
-            throw new ProviderError({ provider: "openrouter", kind: reply.failure?.kind ?? reply.failureKind! });
+            throw failure();
           }
           yield { type: "text", text: reply.chunks[index]! };
         }
         if ((reply.failure && reply.failure.at >= reply.chunks.length) || (reply.failureKind && !reply.failure)) {
-          throw new ProviderError({ provider: "openrouter", kind: reply.failure?.kind ?? reply.failureKind! });
+          throw failure();
+        }
+        if (reply.cost !== undefined) {
+          request.onCost?.(reply.cost);
         }
         yield { type: "finish", reason: reply.finishReason ?? "stop" };
       })();
@@ -158,6 +173,9 @@ export function createScriptedProvider(
           ("value" in (queued as object) || "raw" in (queued as object) || "toolCalls" in (queued as object))
             ? (queued as ScriptedObjectReply)
             : { value: queued };
+        if (reply.cost !== undefined) {
+          request.onCost?.(reply.cost);
+        }
         for (const call of reply.toolCalls ?? []) {
           if (calls >= maxToolCalls) {
             break;

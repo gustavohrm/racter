@@ -1,5 +1,5 @@
 import type { MemoryVersion } from "../memory/schema";
-import type { Character, Message, Persona, Story } from "../stories/schema";
+import type { Character, Message, ModelUse, Persona, Story } from "../stories/schema";
 
 /*
  * The storage contract: everything Racter keeps about characters, personas, stories, and the provider key.
@@ -89,6 +89,15 @@ export interface MemoryRecords {
   discardFrom(storyId: string, messageId: string): Promise<void>;
 }
 
+/** What each model did, which the Models page counts. Deleting a story or a character never touches these. */
+export interface ModelUseRecords {
+  /** Every use, oldest first, ties broken by id. */
+  list(): Promise<ModelUse[]>;
+  /** @returns The use, or `undefined` when none has that id. */
+  get(id: string): Promise<ModelUse | undefined>;
+  put(use: ModelUse): Promise<void>;
+}
+
 /** The providers Racter can store a key for. */
 export type KeyProvider = "openrouter";
 
@@ -114,5 +123,6 @@ export interface Storage {
   stories: StoryRecords;
   messages: MessageRecords;
   memory: MemoryRecords;
+  uses: ModelUseRecords;
   keys: KeyRecords;
 }

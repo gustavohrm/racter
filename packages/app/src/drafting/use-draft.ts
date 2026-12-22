@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
+import { createUseMeter } from "../models/use-meter";
+import type { UseMeter } from "../models/use-meter";
 import { useServices } from "../services";
 import type { DraftPart, DraftTask, DraftTexts } from "./task";
 import { useWriter } from "./use-writer";
@@ -100,7 +102,7 @@ export function useDraft<K extends string>({
   onUse: (texts: DraftTexts<K>) => void;
 }): Draft<K> {
   const t = useT();
-  const { provider } = useServices();
+  const { provider, storage, ids, now } = useServices();
   const findWriter = useWriter();
   const [session, setSession] = useState<Session<K> | undefined>(undefined);
   const own = useRef<AbortController | undefined>(undefined);
@@ -139,6 +141,7 @@ export function useDraft<K extends string>({
     };
     const viewed = from.versions[from.at];
     let arrived: DraftTexts<K> | undefined;
+    let meter: UseMeter | undefined;
 
     setSession({
       ...from,
@@ -156,13 +159,14 @@ export function useDraft<K extends string>({
         update((current) => ({ ...current, writing: undefined, missing: model }));
         return;
       }
+      meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id });
       const { texts, isFiltered } = await task.write(
         {
           notes: from.notes,
           previous:
             viewed && request.change !== undefined ? { texts: viewed.texts, change: request.change } : undefined,
         },
-        { provider, model, signal: controller.signal },
+        { provider: meter.provider, model, signal: controller.signal },
         (next) => {
           arrived = next;
           update((current) => ({ ...current, writing: current.writing && { ...current.writing, texts: next } }));
@@ -184,6 +188,8 @@ export function useDraft<K extends string>({
           current.versions.length === 0 && !isFromIdea ? undefined : { ...current, writing: undefined },
         );
       }
+    } finally {
+      await meter?.settle("draft");
     }
   }
 

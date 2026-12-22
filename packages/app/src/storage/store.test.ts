@@ -2,7 +2,7 @@ import { memoryDriver, StoreError, type StoreDriver } from "@codenhub/store";
 import { describe, expect, it } from "vitest";
 
 import { describeStorageContract } from "./contract";
-import { character, message, persona, savedKey, story, version } from "./fixtures";
+import { character, message, modelUse, persona, savedKey, story, version } from "./fixtures";
 import { createStoreStorage } from "./store";
 import type { Storage } from "./types";
 
@@ -16,6 +16,7 @@ async function populate(storage: Storage) {
     storage.messages.put(message()),
     storage.memory.add([version()]),
     storage.keys.put(savedKey()),
+    storage.uses.put(modelUse()),
   ]);
 }
 
@@ -27,6 +28,7 @@ it("uses the persisted keys for every record type", async () => {
     "key:openrouter",
     "memory:A:V2",
     "message:A:02",
+    "model-use:U2",
     "persona:P",
     "story:A",
   ]);
@@ -36,7 +38,7 @@ it("skips invalid records in lists and leaves their original text untouched", as
   const driver = memoryDriver();
   const storage = createStoreStorage({ driver });
   await populate(storage);
-  const keys = ["character:X", "persona:X", "story:X", "message:A:X", "memory:A:X"];
+  const keys = ["character:X", "persona:X", "story:X", "message:A:X", "memory:A:X", "model-use:X"];
   const invalid = JSON.stringify({ id: "X" });
   await Promise.all(keys.map((key) => driver.set(key, invalid)));
   expect(await storage.characters.list()).toStrictEqual([character()]);
@@ -44,6 +46,7 @@ it("skips invalid records in lists and leaves their original text untouched", as
   expect(await storage.stories.list()).toStrictEqual([story()]);
   expect(await storage.messages.list("A")).toStrictEqual([message()]);
   expect(await storage.memory.list("A")).toStrictEqual([version()]);
+  expect(await storage.uses.list()).toStrictEqual([modelUse()]);
   expect(await Promise.all(keys.map((key) => driver.get(key)))).toStrictEqual(keys.map(() => invalid));
 });
 
@@ -67,6 +70,7 @@ it.each([
   ["characters", "character:X"],
   ["personas", "persona:X"],
   ["stories", "story:X"],
+  ["uses", "model-use:X"],
 ] as const)("rejects invalid %s on get", async (collection, key) => {
   const driver = memoryDriver();
   const storage = createStoreStorage({ driver });

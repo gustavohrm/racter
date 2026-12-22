@@ -119,6 +119,32 @@ function createHarness() {
   };
   const invalidObjectTwice = () =>
     createScriptedProvider({ objectReplies: [{ value: {} }, { value: {} }] }).generateObject(objectRequest());
+  const streamCosts = async () => {
+    const costs: number[] = [];
+    await consume(
+      createScriptedProvider({ streamReplies: [{ chunks: ["hello"], cost: 0.25 }] }).streamText({
+        ...textRequest(),
+        onCost: (dollars) => costs.push(dollars),
+      }),
+    );
+    return costs;
+  };
+  const retryCosts = async () => {
+    const costs: number[] = [];
+    await createScriptedProvider({
+      objectReplies: [
+        { value: { answer: 1 }, cost: 0.25 },
+        { value: { answer: "valid" }, cost: 0.5 },
+      ],
+    }).generateObject({ ...objectRequest(), onCost: (dollars) => costs.push(dollars) });
+    return costs;
+  };
+  const blockedRequest = () =>
+    consume(
+      createScriptedProvider({
+        streamReplies: [{ chunks: [], failure: { kind: "invalid-request", at: 0, isBlocked: true } }],
+      }).streamText(textRequest()),
+    );
   const tool = (input: unknown, signal: AbortSignal | undefined) =>
     Promise.resolve(`tool:${String((input as { value: string }).value)}:${String(signal?.aborted)}`);
   const toolDefinition = {
@@ -191,6 +217,9 @@ function createHarness() {
     validObject,
     retryObject,
     invalidObjectTwice,
+    streamCosts,
+    retryCosts,
+    blockedRequest,
     tools,
   };
 }

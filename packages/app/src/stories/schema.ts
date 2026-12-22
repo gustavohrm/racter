@@ -119,5 +119,35 @@ export const MessageSchema = object({
   /** Set on a reply the provider ended because of its content filter. */
   isFiltered: optional(boolean()),
   thoughts: optional(ThoughtsSchema),
+  /** The {@link ModelUse} that wrote it. Left out on what no model wrote, and on replies older than the record. */
+  useId: optional(ID),
 });
 export type Message = Infer<typeof MessageSchema>;
+
+/**
+ * What a model was used for: a `reply` it wrote or was kept from writing, a reply that was paid for in part and
+ * never came (`unanswered`), a catch-up of a story's `memory`, or a `draft` of a text for its author.
+ */
+export const MODEL_USE_KINDS = ["reply", "unanswered", "memory", "draft"] as const;
+export type ModelUseKind = (typeof MODEL_USE_KINDS)[number];
+
+/** Who says a reply was refused: the provider, whose filter stopped it, or the player, who marked it. */
+export const REFUSALS = ["provider", "player"] as const;
+export type Refusal = (typeof REFUSALS)[number];
+
+/**
+ * One thing a model did, for the counts on its page. It holds no text, and only the id of its story, so that a
+ * deleted story leaves its spending behind and not its name.
+ */
+export const ModelUseSchema = object({
+  id: ID,
+  modelId: string({ min: 1, max: MODEL_ID_MAX }),
+  kind: oneOf(MODEL_USE_KINDS),
+  /** Left out for a draft, which belongs to no story. */
+  storyId: optional(ID),
+  at: TIME,
+  /** US dollars, as the provider reported them. Left out when it reported none, which is not the same as free. */
+  cost: optional(number({ min: 0 })),
+  refusal: optional(oneOf(REFUSALS)),
+});
+export type ModelUse = Infer<typeof ModelUseSchema>;

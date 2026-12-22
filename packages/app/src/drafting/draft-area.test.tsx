@@ -104,6 +104,27 @@ describe("drafting a field", () => {
     expect(requests[0]!.messages[0]!.content).toContain("Keeper");
   });
 
+  it("records what each version cost, also one the provider's filter left empty", async () => {
+    const { services } = await setup({
+      replies: [
+        { chunks: ["First."], cost: 0.25 },
+        { chunks: [], finishReason: "content-filter", cost: 0.5 },
+      ],
+    });
+    await press("Draft: Scenario");
+    await isDone();
+    await press("Another take");
+    await isDone();
+
+    await waitFor(async () => {
+      const use = { id: expect.any(String), modelId: TEST_MODEL.id, kind: "draft", at: TEST_NOW };
+      expect(await services.storage.uses.list()).toEqual([
+        { ...use, cost: 0.25 },
+        { ...use, cost: 0.5 },
+      ]);
+    });
+  });
+
   it("makes a new version for each change, from the one in view and the author's notes", async () => {
     const { requests } = await setup({
       initial: "storm, late",

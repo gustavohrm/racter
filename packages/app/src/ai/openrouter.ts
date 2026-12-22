@@ -35,6 +35,8 @@ interface OpenRouterModelPayload {
   supported_parameters?: unknown;
   reasoning?: unknown;
   endpoints?: unknown;
+  canonical_slug?: unknown;
+  top_provider?: unknown;
 }
 
 const EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -104,6 +106,8 @@ function modelInfo(value: unknown): OpenRouterModel | undefined {
   if (!id || !name || context === undefined) {
     return undefined;
   }
+  const version = boundedString(record?.canonical_slug);
+  const isModerated = asRecord(record?.top_provider)?.is_moderated;
   const supported = Array.isArray(record?.supported_parameters)
     ? record.supported_parameters.filter((item): item is string => typeof item === "string")
     : [];
@@ -118,6 +122,8 @@ function modelInfo(value: unknown): OpenRouterModel | undefined {
       structuredOutputs: supported.includes("structured_outputs"),
       jsonMode: supported.includes("response_format"),
     },
+    ...(version === undefined ? {} : { version }),
+    ...(typeof isModerated === "boolean" ? { isModerated } : {}),
   };
 }
 
@@ -231,51 +237,71 @@ function providerTools(tools: readonly Tool<never>[] | undefined, maxToolCalls: 
   );
 }
 
-function trackingFetch(fetcher: typeof fetch, onFinishReason: (reason: unknown) => void): typeof fetch {
+interface ResponseWatcher {
+  onFinishReason: (reason: unknown) => void;
+  onCost?: (dollars: number) => void;
+}
+
+/** Reads a chat answer, or one event of a streamed one, for what the SDK does not pass on for every answer. */
+function watchAnswer(json: string, { onFinishReason, onCost }: ResponseWatcher): void {
+  let value: Record<string, unknown> | undefined;
+  try {
+    value = asRecord(JSON.parse(json));
+  } catch {
+    // The SDK remains responsible for malformed answers, and a stream ends with `[DONE]`, which is not JSON.
+    return;
+  }
+  const reason = asRecord(Array.isArray(value?.choices) ? value.choices[0] : undefined)?.finish_reason;
+  if (reason !== undefined && reason !== null) {
+    onFinishReason(reason);
+  }
+  const cost = asRecord(value?.usage)?.cost;
+  if (typeof cost === "number" && Number.isFinite(cost) && cost >= 0) {
+    onCost?.(cost);
+  }
+}
+
+function watchingFetch(fetcher: typeof fetch, watcher: ResponseWatcher): typeof fetch {
   return async (input, init) => {
     const response = await fetcher(input, init);
-    if (!String(input).endsWith("/chat/completions") || !response.body) {
+    if (!String(input).endsWith("/chat/completions") || !response.ok || !response.body) {
       return response;
+    }
+    const { status, statusText, headers } = response;
+    if (!headers.get("content-type")?.includes("text/event-stream")) {
+      const text = await response.text();
+      watchAnswer(text, watcher);
+      return new Response(text, { status, statusText, headers });
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    const watchLines = (lines: readonly string[]) => {
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          watchAnswer(line.slice(6), watcher);
+        }
+      }
+    };
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
         const next = await reader.read();
         if (next.done) {
-          buffer += decoder.decode();
+          watchLines([buffer + decoder.decode()]);
           controller.close();
           return;
         }
         buffer += decoder.decode(next.value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) {
-            continue;
-          }
-          try {
-            const value = JSON.parse(line.slice(6)) as { choices?: Array<{ finish_reason?: unknown }> };
-            const reason = value.choices?.[0]?.finish_reason;
-            if (reason !== undefined && reason !== null) {
-              onFinishReason(reason);
-            }
-          } catch {
-            // The SDK remains responsible for parsing malformed stream data.
-          }
-        }
+        watchLines(lines);
         controller.enqueue(next.value);
       },
       cancel(reason) {
         return reader.cancel(reason);
       },
     });
-    return new Response(stream, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers,
-    });
+    return new Response(stream, { status, statusText, headers });
   };
 }
 
@@ -289,12 +315,12 @@ export function createOpenRouterProvider(options: {
   appUrl?: string;
 }): TextProvider {
   const fetcher = options.fetch ?? globalThis.fetch;
-  const makeProvider = async () => {
+  const makeProvider = async (watched: typeof fetch) => {
     const key = await options.getKey();
     if (!key) {
       throw new ProviderError({ provider: "openrouter", kind: "auth" });
     }
-    return createOpenRouter({ apiKey: key, appName: "Racter", appUrl: options.appUrl, fetch: fetcher });
+    return createOpenRouter({ apiKey: key, appName: "Racter", appUrl: options.appUrl, fetch: watched });
   };
   const requestJson = async (
     url: string,
@@ -315,7 +341,7 @@ export function createOpenRouterProvider(options: {
         throw Object.assign(new Error("OpenRouter HTTP error"), {
           status: response.status,
           responseHeaders: response.headers,
-          data: asRecord(errorBody)?.metadata,
+          data: errorBody,
           code: asRecord(errorBody)?.code,
         });
       }
@@ -409,8 +435,11 @@ export function createOpenRouterProvider(options: {
             apiKey: requestKey,
             appName: "Racter",
             appUrl: options.appUrl,
-            fetch: trackingFetch(fetcher, (reason) => {
-              rawFinishReason = reason;
+            fetch: watchingFetch(fetcher, {
+              onFinishReason: (reason) => {
+                rawFinishReason = reason;
+              },
+              onCost: request.onCost,
             }),
           });
           const result = streamText({
@@ -452,7 +481,6 @@ export function createOpenRouterProvider(options: {
       if (request.signal?.aborted) {
         throw new ProviderError({ provider: "openrouter", kind: "aborted" });
       }
-      const provider = await makeProvider();
       const schema = toJsonSchema(request.schema);
       const maxToolCalls = request.maxToolCalls ?? 3;
       const tools = request.model.supports.tools ? providerTools(request.tools, maxToolCalls) : {};
@@ -460,6 +488,15 @@ export function createOpenRouterProvider(options: {
       const answerInstruction = JSON.stringify(schema);
       let previous = "";
       let failure = "";
+      let finishReason: unknown;
+      const provider = await makeProvider(
+        watchingFetch(fetcher, {
+          onFinishReason: (reason) => {
+            finishReason = reason;
+          },
+          onCost: request.onCost,
+        }),
+      );
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           // The request's own instructions and messages go first, unchanged, so every step of a reply starts
@@ -538,7 +575,7 @@ export function createOpenRouterProvider(options: {
           }
         }
       }
-      throw invalidOutput(failure);
+      throw invalidOutput(failure, mapFinishReason(finishReason) === "content-filter");
     },
   };
 }

@@ -36,10 +36,35 @@ function jsonResponse(body: unknown, status = 200, headers?: HeadersInit): Respo
   });
 }
 
+const MODERATION = {
+  error: {
+    code: 403,
+    message: "Input was flagged",
+    metadata: { reasons: ["violence"], flagged_input: PROMPT, provider_name: "Test", model_slug: "test/model" },
+  },
+};
+
 function streamResponse(parts: readonly unknown[]): Response {
   return new Response([...parts.map((part) => `data: ${JSON.stringify(part)}`), "data: [DONE]", ""].join("\n\n"), {
     headers: { "content-type": "text/event-stream" },
   });
+}
+
+/** The same answer as `chatResponse`, with what OpenRouter says it cost. */
+function pricedResponse(content: string, cost: unknown): Response {
+  return jsonResponse({
+    id: "response",
+    choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2, cost },
+  });
+}
+
+function pricedStream(cost: unknown): Response {
+  return streamResponse([
+    { choices: [{ delta: { content: "ok" }, finish_reason: null }] },
+    { choices: [{ delta: {}, finish_reason: "stop" }] },
+    { choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2, cost } },
+  ]);
 }
 
 function chatResponse(content: string, finishReason = "stop", toolCalls?: unknown[]): Response {
@@ -239,6 +264,31 @@ function createOpenRouterHarness() {
       name: "answer",
       schema: answerSchema,
     });
+  const streamCosts = async () => {
+    const costs: number[] = [];
+    await consume(objectProvider([pricedStream(0.25)]), {
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      onCost: (dollars) => costs.push(dollars),
+    });
+    return costs;
+  };
+  const retryCosts = async () => {
+    const costs: number[] = [];
+    await objectProvider([
+      pricedResponse(JSON.stringify({ answer: 1 }), 0.25),
+      pricedResponse(JSON.stringify({ answer: "valid" }), 0.5),
+    ]).generateObject({
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+      onCost: (dollars) => costs.push(dollars),
+    });
+    return costs;
+  };
   const tools = {
     async run() {
       let offered = false;
@@ -317,6 +367,9 @@ function createOpenRouterHarness() {
     validObject,
     retryObject,
     invalidObjectTwice,
+    streamCosts,
+    retryCosts,
+    blockedRequest: streamFailure(jsonResponse(MODERATION, 403)),
     tools,
   };
 }
@@ -644,5 +697,149 @@ describe("the model list", () => {
     const models = await provider.listModels();
 
     expect(models.map(({ id }) => id)).toEqual([baseModel.id, "test/chat"]);
+  });
+});
+
+describe("what the list says about a model", () => {
+  async function listed(entry: Record<string, unknown>): Promise<ModelInfo | undefined> {
+    const provider = createOpenRouterProvider({
+      getKey: async () => WORKING_KEY,
+      fetch: async () => jsonResponse({ data: [{ ...baseModel, ...entry }] }),
+    });
+    return (await provider.listModels())[0];
+  }
+
+  it("gives the exact version and whether the provider filters it", async () => {
+    await expect(
+      listed({ canonical_slug: "test/model-20260101", top_provider: { is_moderated: true } }),
+    ).resolves.toMatchObject({ version: "test/model-20260101", isModerated: true });
+    await expect(listed({ top_provider: { is_moderated: false } })).resolves.toMatchObject({ isModerated: false });
+  });
+
+  it.each([
+    ["nothing", {}],
+    ["values of the wrong type", { canonical_slug: 7, top_provider: { is_moderated: "no" } }],
+    ["a provider that is not an object", { canonical_slug: " ", top_provider: null }],
+  ])("leaves both out when it says %s", async (_, entry) => {
+    const model = await listed(entry);
+    expect(model).toBeDefined();
+    expect(model).not.toHaveProperty("version");
+    expect(model).not.toHaveProperty("isModerated");
+  });
+});
+
+describe("what a request cost", () => {
+  async function costsOf(response: Response): Promise<number[]> {
+    const costs: number[] = [];
+    await consume(objectProvider([response]), {
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      onCost: (dollars) => costs.push(dollars),
+    });
+    return costs;
+  }
+
+  it("reports a free request as costing nothing", async () => {
+    await expect(costsOf(pricedStream(0))).resolves.toEqual([0]);
+  });
+
+  it.each([[undefined], [-1]])("reports nothing when the provider says %s", async (cost) => {
+    await expect(costsOf(pricedStream(cost))).resolves.toEqual([]);
+  });
+
+  it("reads a cost that arrives in pieces, in a last line with no line break", async () => {
+    const encoder = new TextEncoder();
+    const text = `data: ${JSON.stringify({ choices: [{ delta: { content: "é" }, finish_reason: "stop" }] })}\n\ndata: ${JSON.stringify({ choices: [], usage: { cost: 0.25 } })}`;
+    const bytes = encoder.encode(text);
+    const response = new Response(
+      new ReadableStream({
+        start(controller) {
+          for (let index = 0; index < bytes.length; index += 7) {
+            controller.enqueue(bytes.slice(index, index + 7));
+          }
+          controller.close();
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+    await expect(costsOf(response)).resolves.toEqual([0.25]);
+  });
+
+  it("reports every step of an answer that used a tool", async () => {
+    const costs: number[] = [];
+    const lookup: Tool<never> = {
+      name: "lookup",
+      description: "Look up a value",
+      input: object({ value: string() }) as unknown as Tool<never>["input"],
+      execute: async () => "looked up",
+    };
+    const call = [{ id: "call", type: "function", function: { name: "lookup", arguments: '{"value":"one"}' } }];
+    await objectProvider([
+      jsonResponse({
+        id: "response",
+        choices: [{ message: { role: "assistant", content: "", tool_calls: call }, finish_reason: "tool_calls" }],
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2, cost: 0.25 },
+      }),
+      pricedResponse(JSON.stringify({ answer: "valid" }), 0.5),
+    ]).generateObject({
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+      tools: [lookup],
+      onCost: (dollars) => costs.push(dollars),
+    });
+    expect(costs).toEqual([0.25, 0.5]);
+  });
+});
+
+describe("a request the provider's filter turned away", () => {
+  const structured = (reply: Response) => () =>
+    objectProvider([reply.clone(), reply.clone()]).generateObject({
+      model: allModel,
+      instructions: PROMPT,
+      messages: [{ role: "user", content: PROMPT }],
+      name: "answer",
+      schema: answerSchema,
+    });
+
+  it.each([
+    ["a structured answer", structured(jsonResponse(MODERATION, 403))],
+    ["a stream already under way", streamFailure(streamResponse([MODERATION]))],
+  ])("is known for %s", async (_, run) => {
+    await expect(run()).rejects.toMatchObject({ kind: "invalid-request", isBlocked: true });
+  });
+
+  it("is not mistaken for a spent budget, which has the same status", async () => {
+    const budget = { error: { code: 403, message: "Budget", metadata: { limit_usd: 50, spend_usd: 52 } } };
+    await expect(structured(jsonResponse(budget, 403))()).rejects.toMatchObject({ isBlocked: false });
+    await expect(streamFailure(jsonResponse(budget, 403))()).rejects.toMatchObject({ isBlocked: false });
+  });
+
+  it("is not assumed when a 403 gives no reason, which means the key may not do this", async () => {
+    const forbidden = { error: { code: 403, message: "Forbidden" } };
+    for (const run of [
+      structured(jsonResponse(forbidden, 403)),
+      streamFailure(jsonResponse(forbidden, 403)),
+      streamFailure(streamResponse([forbidden])),
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one failure at a time, so a miss names its own case
+      await expect(run()).rejects.toMatchObject({ kind: "auth", isBlocked: false });
+    }
+  });
+
+  it("keeps the text it flagged out of the failure", async () => {
+    const error = await structured(jsonResponse(MODERATION, 403))().catch((caught: unknown) => caught);
+    expect(JSON.stringify((error as Error).cause)).not.toContain(PROMPT);
+  });
+
+  it("is known when the filter ended a structured answer both times", async () => {
+    await expect(structured(chatResponse("", "content_filter"))()).rejects.toMatchObject({
+      kind: "invalid-output",
+      isBlocked: true,
+    });
+    await expect(structured(chatResponse("no"))()).rejects.toMatchObject({ kind: "invalid-output", isBlocked: false });
   });
 });
