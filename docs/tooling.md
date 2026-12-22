@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-11-09
+last_updated: 2026-12-19
 scope: Setup, how the root scripts are implemented, the TypeScript and Vitest configuration, narrowing a run, and adding a package.
 ---
 
@@ -40,6 +40,9 @@ Setup needs pnpm 10 or later on the `PATH`, installed apart from Node.js, with t
 | `pnpm build`         | `pnpm -r --if-present run build`. A package without a `build` script is skipped.            |
 | `pnpm verify`        | The checks above in the order [Workspace](workspace.md#root-scripts) gives.                 |
 | `pnpm prepare`       | `git config core.hooksPath .githooks`, reporting rather than failing when git cannot.       |
+| `pnpm assets`        | `node scripts/assets.ts`, which writes the brand files.                                     |
+| `pnpm test:browser`  | `pnpm -r --if-present run test:browser`: each package's Vitest browser suite.               |
+| `pnpm eval`          | `node apps/eval/start.ts`, the evaluation's command line, below.                            |
 
 ## TypeScript and Vitest
 
@@ -49,10 +52,6 @@ Setup needs pnpm 10 or later on the `PATH`, installed apart from Node.js, with t
 | `tsconfig.json`      | The solution `tsc -b` builds. It lists projects and holds no files.                                                                                                                                                                                                                                   |
 | `tsconfig.root.json` | The project for code outside the packages: root config files such as `vitest.config.ts`, and `scripts/`, in `.ts` or `.mjs`. Node.js runs these directly, so it checks them by Node's rules: Node.js types, NodeNext resolution, and relative imports with the file's own extension, `.ts` or `.mjs`. |
 | `vitest.config.ts`   | The Vitest projects: the root project for the `.ts` and `.mjs` tests in `scripts/`, and every package and app with a `vitest.config.ts`.                                                                                                                                                              |
-
-### The empty workspace
-
-`apps/` and `packages/` hold only a `.gitkeep` until the first package arrives, so the workspace globs and the Vitest and coverage globs point at real directories. With no packages, every script still does real work: `typecheck` checks `vitest.config.ts` through `tsconfig.root.json`, `test` loads the Vitest configuration and runs the root project, and `build` runs pnpm across the workspace and finds nothing to build. Vitest refuses a configuration whose project list matches nothing, which is the other reason the root project exists; `passWithNoTests` keeps a workspace with no tests yet from failing. Delete a `.gitkeep` once its directory has a package.
 
 ## Narrowing a run
 
@@ -71,6 +70,29 @@ pnpm --filter @<scope>/<name> run build
 ```
 
 oxlint and oxfmt take paths: `pnpm exec oxlint packages/<directory>` and `pnpm exec oxfmt --check packages/<directory>`.
+
+## Browser tests
+
+`pnpm verify` does not run the browser suites. The app's own suite, `pnpm test:browser`, is Vitest's browser mode with Playwright, one project per engine (`app-chromium`, `app-firefox`, `app-webkit`), headless, and retried once in CI as [stack tests](specs/stack-tests.md#browser-suites) requires. Install the engines once with `pnpm --filter @racter/app exec playwright install --with-deps chromium firefox webkit`; [CI](ci.md) does the same.
+
+The web app's smoke test is a Playwright suite of its own, `pnpm --filter @racter/web test:e2e`. It builds the app, serves it with `vite preview` on a fixed local port, and answers every OpenRouter request with a stub.
+
+## The embedding model
+
+The embedding model's files are downloaded by `node scripts/models.ts` into `.cache/models/`, as [Architecture](architecture.md#embeddings) records. The web build and dev server run it themselves; run it by hand before a test that needs the real model, which otherwise skips. It checks every file against its pinned hash and downloads only what is missing, so running it twice costs nothing. CI keeps the folder between runs, keyed on a hash of `packages/app/src/memory/model.json`, as [CI](ci.md#toolchain) records.
+
+## The evaluation
+
+`pnpm eval` has four commands, and [Evaluation](specs/evaluation.md) says what each decides:
+
+| Command                                                                | Does                                                                               |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `pnpm eval run --config <file> [--budget <usd>]`                       | Estimates, asks to confirm (`--yes` skips it), plays, judges, and writes a report. |
+| `pnpm eval calibrate --judge <model> (--pairs <file> \| --run <slug>)` | Records the maintainer's blind choices against the judge's, for a judge model.     |
+| `pnpm eval draft --plan <file> --model <model>`                        | Drafts a transcript from a plan, for the maintainer to read and approve.           |
+| `pnpm eval clean`                                                      | Removes every cached memory snapshot.                                              |
+
+The paid commands read the key from `OPENROUTER_API_KEY`, never from a file or an argument. Nothing in `pnpm verify` or CI runs them; the evaluation's own tests use the scripted provider. Its output goes to `apps/eval/.out/`, which git ignores, except the reports in `apps/eval/reports/`, which are committed.
 
 ## Adding a package
 

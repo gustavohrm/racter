@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-03
+last_updated: 2026-12-19
 scope: The root script names and what each guarantees, the shared tool configurations, the pinned toolchain, install rules, and how dependency versions are declared.
 ---
 
@@ -10,26 +10,28 @@ This document is the workspace's contract: the names of the root scripts and wha
 
 ## Root scripts
 
-| Script               | Guarantees                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check`  | Every file is formatted: code, JSON and YAML by oxfmt, Markdown by Prettier. Reports, writes nothing.                                                             |
-| `pnpm format:fix`    | The same two formatters, rewriting files.                                                                                                                         |
-| `pnpm lint:check`    | oxlint passes over the repository, with warnings treated as errors.                                                                                               |
-| `pnpm lint:fix`      | oxlint, applying its safe fixes.                                                                                                                                  |
-| `pnpm typecheck`     | Every package and the repository's own TypeScript type-check.                                                                                                     |
-| `pnpm test`          | Every package's and app's unit and integration suites pass.                                                                                                       |
-| `pnpm test:watch`    | The same, in watch mode.                                                                                                                                          |
-| `pnpm test:coverage` | The same, with a coverage report in `coverage/`.                                                                                                                  |
-| `pnpm build`         | Every package that produces output builds, in dependency order.                                                                                                   |
-| `pnpm verify`        | `format:check`, `lint:check`, `build`, `typecheck` and `test`, in that order, then any check the project adds, stopping at the first failure.                     |
-| `pnpm prepare`       | Runs on install: points git at the committed hooks in `.githooks/`.                                                                                               |
-| `pnpm assets`        | Rewrites the logo, icon, and favicon files from `scripts/logo.ts`, as [Brand](guidelines/brand.md#files) lists. Run it after changing the logo or a brand colour. |
+| Script               | Guarantees                                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`  | Every file is formatted: code, JSON and YAML by oxfmt, Markdown by Prettier. Reports, writes nothing.                                                                     |
+| `pnpm format:fix`    | The same two formatters, rewriting files.                                                                                                                                 |
+| `pnpm lint:check`    | oxlint passes over the repository, with warnings treated as errors.                                                                                                       |
+| `pnpm lint:fix`      | oxlint, applying its safe fixes.                                                                                                                                          |
+| `pnpm typecheck`     | Every package and the repository's own TypeScript type-check.                                                                                                             |
+| `pnpm test`          | Every package's and app's unit and integration suites pass.                                                                                                               |
+| `pnpm test:watch`    | The same, in watch mode.                                                                                                                                                  |
+| `pnpm test:coverage` | The same, with a coverage report in `coverage/`.                                                                                                                          |
+| `pnpm build`         | Every package that produces output builds, in dependency order.                                                                                                           |
+| `pnpm verify`        | `format:check`, `lint:check`, `build`, `typecheck` and `test`, in that order, then any check the project adds, stopping at the first failure.                             |
+| `pnpm prepare`       | Runs on install: points git at the committed hooks in `.githooks/`.                                                                                                       |
+| `pnpm assets`        | Rewrites the logo, icon, and favicon files from `scripts/logo.ts`, as [Brand](guidelines/brand.md#files) lists. Run it after changing the logo or a brand colour.         |
+| `pnpm test:browser`  | Every package's browser suite passes in real browsers. It is not part of `verify`, so the loop stays fast and needs no browser installed; CI runs it as a job of its own. |
+| `pnpm eval`          | Runs the reply evaluation, as [Evaluation](specs/evaluation.md) describes. It calls real models and costs money, so no check runs it.                                     |
 
 `pnpm verify` is what CI runs ([CI](ci.md)), so a green local `verify` predicts a green run. The order puts the cheapest checks first, so a formatting slip is reported in a second instead of after the tests. The build comes before type checking and tests because a package that imports another workspace package resolves it through that package's `exports`, which for a built package point at `dist/`: on a fresh clone, as in CI, a type check or a test run before the build cannot resolve the import and fails.
 
 Keep these names as they are: CI, the git hooks and the agent instructions call them by name. There is no plain `format` script on purpose: when a name matches no script, pnpm runs the program of that name from `PATH` instead, and on Windows `format` is the system disk formatter. The explicit `format:check` and `format:fix` names avoid that. A script that only some projects need, such as `dev` or an end-to-end suite, is the project's to add.
 
-This project adds no root scripts. The app's own scripts, `dev`, `preview`, `preview:worker`, `deploy`, and `deploy:check`, live in `apps/web/package.json` and run with `pnpm --filter @racter/web <script>`; the [web app's README](../apps/web/README.md) says what each does.
+The web app's own scripts, `dev`, `preview`, `preview:worker`, `deploy`, `deploy:check`, and `test:e2e`, live in `apps/web/package.json` and run with `pnpm --filter @racter/web <script>`; the [web app's README](../apps/web/README.md) says what each does.
 
 ## Configuration
 

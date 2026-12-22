@@ -125,7 +125,7 @@ One of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `rever
 
 The area the change lands in, and optional. In a workspace, each member the project declares is an area: its scope is the member's name without a namespace such as an npm scope, and for a member nested a level deeper than its kind, such as `packages/plugins/vite`, the path below that level, as in `plugins/vite`. Repository-level areas use their own name, such as `ci`, `deps`, or `docs`. Leave it out when the change spans several.
 
-The scopes in use are `app` (`packages/app`) and `web` (`apps/web`), plus the repository-level ones.
+The scopes in use are `app` (`packages/app`), `web` (`apps/web`), and `eval` (`apps/eval`), plus the repository-level ones.
 
 ### Subject
 

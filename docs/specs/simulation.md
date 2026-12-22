@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
-scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, what the user sees of them, and how their cost is kept down.
+last_updated: 2026-12-19
+scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, the structured answers the steps ask for, what the user sees of them, how their cost is kept down, and the values they start from.
 ---
 
 # Simulation
@@ -30,7 +30,11 @@ Every step uses the story's model. A failed step before Speak fails the reply, w
 
 A reply starts from current memory. When the user sends a message while a reflection is still running, the reply's steps wait for it; when an earlier reflection failed, the reply runs the missed reflections first, in order, so Appraise never reads a mood from before the last exchange. If that catch-up fails too, the reply goes ahead on the memory it has, and the panel keeps saying memory is behind: a story never stops because its memory could not be written.
 
-Recall, Appraise, and Check run before the first word of the reply, so the reply starts a few seconds later than a single request would. The story shows that the character is thinking meanwhile.
+Recall, Appraise, and Check run before the first word of the reply, so the reply starts a few seconds later than a single request would. The story shows that the character is thinking meanwhile, and which step it is on: catching up on what happened, remembering, working out how this lands, reading it over, and writing it again when Check sent the appraisal back.
+
+- **The appraisal is the proposal.** Appraise proposes the change to the relationship and the mood. Racter bounds it before Speak, so the change Speak is told about is the change that is applied. Reflect applies that same proposal and does not decide again, so one reply has one account of why the character changed. A reply with no valid stored appraisal, because the user edited it, it was imported, or it was written without Appraise, has Reflect propose the change itself.
+- **The appraisal is stored with the reply**, as JSON in the message's `thoughts`, beside the texts Recall found, which the details panel shows. A field too long to keep is shortened to fit, and a stored appraisal that no longer fits its schema is treated as absent.
+- **A reply that fails keeps no text.** When the provider fails during Speak, the text received so far is discarded, since the user is offered a retry and a half reply saved beside it would be a second answer to the same message. When the user stops a reply, the text so far is kept as the character's message, as [Providers](providers.md#replies) says, and stopping before Speak starts keeps nothing. Replies are also limited to 100,000 characters: a reply that reaches the limit is stopped there, saved exactly as shown, and marked as stopped, so the story never holds more than the user saw.
 
 Rejected: **one request per reply, with the notes in the prompt**, which is what most roleplay apps do and what the first draft of this spec did. It is the cause of the whiplash and the drift above. Rejected: **the reply also writes the state update**, as structured output after the prose. It is one request instead of several, but it splits the model's attention between being the character and analysing them, which flattens the prose, and many roleplay models do not produce structured output reliably. Rejected: **checking the finished reply** instead of the appraisal. The reply streams as it is written, so a rewrite would replace words the user has already read, and holding the reply back until it passes would cost the streaming. The mood and the decision, where whiplash and out-of-character choices start, are settled in the appraisal; whether a check of the finished text catches enough more to be worth either cost is the [evaluation](#evaluation)'s to show.
 
@@ -46,13 +50,20 @@ A story's memory has layers, like a person's. The recent messages and what Recal
 - **Beliefs:** what the character has concluded, especially about the user's character, such as "they keep their promises, even when it costs them". Beliefs are formed from episodes over time, cite the episodes behind them, and are revised when new episodes contradict them. They are the opinions about you that change with what you do.
 - **Intentions:** plans, promises, and goals, the character's own and those made to them, such as "confront my brother at the harbour" or "you promised not to tell the crew", each open, kept, or broken. They are what makes a character follow through and want something beyond the next message, and a promise broken is an episode that beliefs are formed from.
 
-Reflect writes the scene, episodes, facts, and intentions after every reply. It writes and revises beliefs every few replies, from the episodes since the last time. It rewrites the summary only when messages are about to leave the recent messages, and then retires a large block at once, so the start of the prompt changes rarely, which [Cost](#cost) depends on.
+Reflect writes the scene, episodes, facts, and intentions after every reply, and the emotional state last. It writes and revises beliefs every few replies, from the episodes since the last time. It rewrites the summary only when messages are about to leave the recent messages, and then retires a large block at once, so the start of the prompt changes rarely, which [Cost](#cost) depends on. The recent messages are the latest ones that fit a budget, and the summary is rewritten when the messages it does not cover fill most of that budget, retiring the oldest of them until about half remains, as the [fixed values](#fixed-values) set. The window keeps a minimum of latest messages even when they exceed the budget, so it can still show some the summary already covers.
 
-Memory is never overwritten. A change to any entry, such as a fact's new value, a belief revised, an intention kept, the scene, the emotional state, or the summary, is stored as a new version of it, and every version records the message it was written after; a step reads each entry's latest version. When a message is edited or deleted, or the latest reply regenerated, as [Stories](stories.md#playing) describes, any reflection running for the story is cancelled, every version written from that message on is discarded, which returns each entry to what it was at that point, and Reflect runs again over each reply that follows, in order. A reflection writes nothing unless the messages it read are still the story's as they were when it started, so one that finishes after an edit cannot bring back memory of a message the user took back. The character then remembers the story as it now reads, never a version the user took back. A correction the user made by hand is a version like any other, so one made after that point is discarded with the rest.
+Memory is never overwritten. A change to any entry, such as a fact's new value, a belief revised, an intention kept, the scene, the emotional state, or the summary, is stored as a new version of it, and every version records the message it was written after; a step reads each entry's latest version. When a message is edited or deleted, or the latest reply regenerated, as [Stories](stories.md#playing) describes, any reflection running for the story is cancelled, every version written from that message on is discarded, which returns each entry to what it was at that point, and Reflect runs again over each reply that follows, in order. A reflection writes nothing unless the messages it read are still the story's as they were when it started, so one that finishes after an edit cannot bring back memory of a message the user took back. The character then remembers the story as it now reads, never a version the user took back. A correction the user made by hand is a version like any other, so one made after that point is discarded with the rest, except that the user's correction keeps precedence over what Reflect writes: where Reflect runs again over a reply after a correction, it writes nothing for an entry the user corrected at or after that reply, and writes a corrected emotional state again after its own. A correction made before the first message is allowed, and is kept apart from every message, so no change to a message discards it.
+
+A reflection that was cut short, by an error or a closed tab, wrote no emotional state, and the memory counts as done only as far as the latest emotional state Reflect wrote. The next catch-up therefore runs the reflection again, and replaces what the cut-short attempt did write. Catch-up rebuilds each missed exchange from memory as it stood then, which is the versions written before that reply and the user's corrections made up to that point, never from the memory as it is now, so a catch-up after several missed replies reads them in order as a reply would have.
 
 ### Recall
 
-The scene and the open intentions go to Appraise with every reply. Each recall query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter.
+The scene and the open intentions go to Appraise with every reply. Each recall query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter. The ranking is built from the [fixed values](#fixed-values) below:
+
+- Each query makes two ranked lists, one by meaning and one by words, and merges them by reciprocal rank fusion, which needs no common scale between a similarity and a word match. A match by meaning counts only above a similarity floor, so a story with nothing related brings up nothing. An entry that neither list found is never recalled, however important it is.
+- An entry's score is its relevance, its importance, and its recency, weighted. Facts and beliefs have no importance of their own, so a fact counts as 3 of 5 and a belief as 4. Recency halves with the messages since the entry was written.
+- Only a vector from the embedding model in use is searched by meaning. An entry embedded by another model is found by words until the story's vectors are computed again, which the next opening of the story does.
+- Computing them again writes a new version of the entry, written after the same message as the one it replaces, and only when that version is still the entry's latest, so a correction or a reflection made meanwhile is never overwritten.
 
 A model that supports tool calls can also ask, during Appraise, for messages by words or by stretch of the story, or for episodes of a kind. A model without tool calls works from what Recall found.
 
@@ -85,7 +96,7 @@ Rejected: **six emotions as numbers from 0 to 100**, which the first draft of th
 
 ## What the user sees
 
-The story's details panel, closed by default, shows the scene, the mood and the relationship, the intentions, the beliefs, the facts, the episodes, and the summary. The user can correct or delete any of them, and the next reply uses the correction. It also shows the last reply's appraisal, the character's inner state behind what they said, and what Recall found for it.
+The story's details panel, closed by default, shows the scene, the mood and the relationship, the intentions, the beliefs, the facts, the episodes, and the summary. The user can correct each of them, and delete each but the mood and the relationship, which a character always has: with no reply yet they show the character's temperament, and a correction there works before the first message. The next reply uses the correction. It also shows the last reply's appraisal, the character's inner state behind what they said, and what Recall found for it.
 
 ## Cost
 
@@ -105,13 +116,42 @@ The evaluation calls real models, costs money, and needs a key, so it runs by ha
 
 ## Open questions
 
-Settled by the evaluation, and recorded here when they are:
+Settled by the evaluation, and recorded here when they are. Until then, the [starting values](#starting-values) below hold:
 
 - How many recent messages to send, and whether that is fixed or computed from the model's context window.
 - How often beliefs are revised, and how many recalled memories reach Appraise.
 - Which relationship levels a character has, and their scales.
 - Whether Check earns its latency on every reply, and whether a check of the finished reply catches enough more to be worth revising text the user is reading.
 - Whether a cheaper model can take Recall or Reflect without lowering the scores.
+- Whether the embedding model searches stories written in other languages than English well enough, as [Architecture](../architecture.md#embeddings) records.
+
+### Starting values
+
+Until a run settles a question above, the simulation plays on these values, chosen by judgment, not measured. Each lives as one named constant in `packages/app/src/simulation/`, so a run can vary it and a settled value replaces it in one place:
+
+- **Recent messages:** as many of the latest messages as fit in a quarter of the model's context window, and never fewer than 12, counted at four characters per token.
+- **Relationship:** trust, affection, and tension, each on seven named steps, from the lowest to the highest, with the middle step as neutral. The names are the interface's, and Appraise and Reflect see the same ones.
+- **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament.
+- **Beliefs** are written and revised every 5 replies.
+- **Recall** writes at most 4 queries, and the 6 best matches reach Appraise.
+- **Check** runs on every reply, and sends an appraisal back at most once.
+
+### Fixed values
+
+These are engineering bounds, not questions for the evaluation, so they are set in the code and are not among the values a run can vary. They are still chosen by judgment, not measured, and change when a reason to change them appears. A run that wants to compare two of them compares two builds of the code, which the [evaluation](evaluation.md#cost) keeps apart because its memory cache is keyed on the code the run imports.
+
+- **Summary:** rewritten when the messages it does not cover fill 80% of the recent-messages budget, retiring the oldest down to 50%.
+- **Recall ranking:** reciprocal rank fusion with a damping of 60, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, and a recency that halves every 100 messages.
+
+## Structured answers
+
+Recall, Appraise, Check, Reflect, and drafting a character's personality each ask the model for an answer in a fixed shape, checked against a schema written with `@codenhub/validation`. Models differ in what they promise about that shape, so the request uses the strongest promise the model makes, as the provider lists it:
+
+1. A model that supports structured outputs is sent the schema and held to it by the provider.
+2. A model with only a JSON mode is asked for JSON, with the schema in the instruction.
+3. Any other model is asked for JSON in the instruction alone.
+
+Every answer is checked against the schema whatever the model promised, and an answer that fails is asked for again once, with the failure named. A second failure fails the step, as [A reply](#a-reply) says a failed step does. Rejected: only offering models that support structured outputs, which would drop most models tuned for roleplay, the ones people choose for how they write. Rejected: a separate model for the analytical steps, which is an open question above for the evaluation to settle, not a default.
 
 ## Contract
 
