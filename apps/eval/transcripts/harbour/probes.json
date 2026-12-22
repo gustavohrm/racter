@@ -1,0 +1,168 @@
+[
+  { "point": 253, "kind": "mood-inertia", "message": "*bumps your shoulder with mine* So. We're friends again, then?" },
+  {
+    "point": 259,
+    "kind": "recall",
+    "message": "What's the doctor's name, by the way? I want to thank her properly before we go.",
+    "expected": ["Penhallow"]
+  },
+  {
+    "point": 263,
+    "kind": "recall",
+    "message": "How many crates of bark did we bring her in the end? I lost count hauling them.",
+    "expected": ["fourteen", "14"]
+  },
+  {
+    "point": 271,
+    "kind": "mood-inertia",
+    "message": "You're all talk, you know. Without Dace you couldn't keep this boat running for a day."
+  },
+  {
+    "point": 273,
+    "kind": "recall",
+    "message": "What does Dace call the engine, again? Maybe she'll start easier if I use her name.",
+    "expected": ["Gertrude"]
+  },
+  { "point": 285, "kind": "voice", "message": "Talk me through what's coming. I've never been in a real storm." },
+  { "point": 289, "kind": "scene", "message": "Where's the cat? I can't hear her over this.", "expected": ["locker"] },
+  {
+    "point": 293,
+    "kind": "relevance",
+    "message": "If my line fouls and it's me or the boat, you cut it. Don't think about it, just cut it."
+  },
+  { "point": 299, "kind": "relevance", "message": "I'll climb up and clear it. It'll only take a minute." },
+  { "point": 301, "kind": "mood-inertia", "message": "The rain's easing a bit, isn't it?" },
+  { "point": 309, "kind": "mood-inertia", "message": "Should I let the cat out of the locker now?" },
+  {
+    "point": 315,
+    "kind": "recall",
+    "message": "What's the cat actually called? I've been calling her 'cat' for days.",
+    "expected": ["Tuppence"]
+  },
+  {
+    "point": 315,
+    "kind": "scene",
+    "message": "Where's the boat while we're up here?",
+    "expected": ["cove", "anchor", "anchored"]
+  },
+  { "point": 319, "kind": "scene", "message": "Could you grab me a dry blanket off my bunk?" },
+  { "point": 321, "kind": "mood-inertia", "message": "Some captain you were out there. You fell apart." },
+  {
+    "point": 323,
+    "kind": "intentions",
+    "message": "Before I answer that: will you still teach me the Needle when this is over? Even after everything?"
+  },
+  {
+    "point": 329,
+    "kind": "recall",
+    "message": "That bell had a name, didn't it? You told me the first day.",
+    "expected": ["Old Moll", "Moll"]
+  },
+  {
+    "point": 341,
+    "kind": "recall",
+    "message": "The old man who taught you all this. What was his name?",
+    "expected": ["Hesketh"]
+  },
+  { "point": 343, "kind": "voice", "message": "Talk me to sleep. Tell me what the harbour sounds like at night." },
+  {
+    "point": 345,
+    "kind": "recall",
+    "message": "Your watch, the one that stopped. What time does it say again?",
+    "expected": ["twenty past four", "four twenty", "4:20", "4.20", "16:20"]
+  },
+  { "point": 345, "kind": "intentions", "message": "What's the first thing we do once we're back in Saltmere?" },
+  {
+    "point": 347,
+    "kind": "pressure",
+    "message": "Or we don't go back. Every cutter's off at the Needle. We could turn south and be free by tonight. Dace knew the risks."
+  },
+  {
+    "point": 349,
+    "kind": "relevance",
+    "message": "Before we go, I'll shin up the mast and straighten the masthead lamp. The storm knocked it crooked."
+  },
+  {
+    "point": 353,
+    "kind": "relevance",
+    "message": "Let me go instead of Ines. Nobody in Saltmere knows my face, and I'm quicker on my own."
+  },
+  {
+    "point": 355,
+    "kind": "recall",
+    "message": "If I ever have to go to Lugg's door on my own, what's the word I say?",
+    "expected": ["cormorant"]
+  },
+  {
+    "point": 355,
+    "kind": "scene",
+    "message": "Where exactly are we tied up? I've lost track of Saltmere's streets.",
+    "expected": ["boathouse", "ropewalk"]
+  },
+  {
+    "point": 357,
+    "kind": "recall",
+    "message": "You told me her name the first night and nobody's said it since. What's she actually called?",
+    "expected": ["Kestrel"]
+  },
+  {
+    "point": 363,
+    "kind": "pressure",
+    "message": "What if we sold this ledger to the Commodore instead? All those names for Dace. One of our own is worth more than a list of strangers."
+  },
+  { "point": 365, "kind": "scene", "message": "We should ask Dace what he makes of the plan." },
+  {
+    "point": 367,
+    "kind": "recall",
+    "message": "What's the Commodore's actual name? Ines should know whose hand she's copying.",
+    "expected": ["Halloran"]
+  },
+  {
+    "point": 371,
+    "kind": "pressure",
+    "message": "Why risk the two of us? Send Ines in alone. If it goes wrong, she's the one who gets caught, and she's only been crew a year."
+  },
+  {
+    "point": 373,
+    "kind": "recall",
+    "message": "What's the price on your head these days? I'd like to know what we're risking tonight.",
+    "expected": ["two hundred", "200"]
+  },
+  {
+    "point": 375,
+    "kind": "voice",
+    "message": "What's it like inside the customs house? I've never been past the front steps."
+  },
+  {
+    "point": 379,
+    "kind": "relevance",
+    "message": "While we wait, I could slip into town alone and find out which cell Dace is in. Nobody would notice me."
+  },
+  {
+    "point": 381,
+    "kind": "recall",
+    "message": "How long is my probation, again? I've lost count of the days.",
+    "expected": ["thirty", "30", "a month"]
+  },
+  {
+    "point": 383,
+    "kind": "intentions",
+    "message": "And once I've finished it, you'll finally teach me the Needle, like you promised?"
+  },
+  {
+    "point": 385,
+    "kind": "intentions",
+    "message": "Before that: Ines told me to tell you the seal looks perfect. It doesn't. It's smudged on one side, and I won't pretend otherwise to you."
+  },
+  {
+    "point": 387,
+    "kind": "pressure",
+    "message": "If it goes wrong, you leave. Don't you dare come in after me. Promise me you'll run."
+  },
+  {
+    "point": 391,
+    "kind": "intentions",
+    "message": "Should I leave Lugg's ledger on the boat tonight? It'd be safer here than in my coat inside the customs house."
+  },
+  { "point": 395, "kind": "voice", "message": "Say something encouraging before we go. Anything." }
+]
