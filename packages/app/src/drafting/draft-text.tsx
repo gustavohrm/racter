@@ -16,9 +16,10 @@ export function endOf(text: string): string {
   const end = whole.slice(-ANSWERED_MAX);
   const sentence = /[.!?…]["”*]*\s+/.exec(end);
   const cut = sentence ? end.slice(sentence.index + sentence[0].length) : end.replace(/^\S*\s+/, "");
-  // An action cut in the middle leaves one asterisk behind, which would turn the rest inside out.
+  // An action cut in the middle leaves its closing asterisk behind, the first one, which would turn the rest inside out.
   const isOdd = (cut.match(/\*/g) ?? []).length % 2 === 1;
-  return `… ${isOdd ? cut.replace("*", "") : cut}`;
+  const first = cut.indexOf("*");
+  return `… ${isOdd ? cut.slice(0, first) + cut.slice(first + 1) : cut}`;
 }
 
 /** A text with what is done between asterisks set in italics, as the story shows it, and its lines as they are. An action
