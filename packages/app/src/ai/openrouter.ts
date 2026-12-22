@@ -3,7 +3,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, isStepCount, NoObjectGeneratedError, Output, streamText, tool } from "ai";
 import type { ModelMessage, ToolSet } from "ai";
 
-import { streamErrorToProviderError, toProviderError } from "./errors";
+import { describeIssue, invalidOutput, streamErrorToProviderError, toProviderError } from "./errors";
 import type {
   FinishReason,
   KeyCheck,
@@ -486,7 +486,7 @@ export function createOpenRouterProvider(options: {
             return checked.value;
           }
           previous = typeof raw === "string" ? raw : JSON.stringify(raw);
-          failure = formatIssue(checked.error.issues[0]);
+          failure = describeIssue(checked.error.issues[0]);
         } catch (error) {
           if (error instanceof ProviderError) {
             throw error;
@@ -508,7 +508,7 @@ export function createOpenRouterProvider(options: {
               if (checked.ok) {
                 return checked.value;
               }
-              failure = formatIssue(checked.error.issues[0]);
+              failure = describeIssue(checked.error.issues[0]);
             } catch {
               failure = "The response could not be parsed";
             }
@@ -518,11 +518,7 @@ export function createOpenRouterProvider(options: {
           }
         }
       }
-      throw new ProviderError({
-        provider: "openrouter",
-        kind: "invalid-output",
-        cause: { providerMessage: "The model returned an invalid structured answer" },
-      });
+      throw invalidOutput(failure);
     },
   };
 }
