@@ -1,0 +1,19 @@
+name: Restore the embedding model
+description: Restores .cache/models from the cache, keyed on the pinned manifest, and downloads what it lacks.
+
+runs:
+  using: composite
+  steps:
+    # The files are pinned by revision and SHA-256 in model.json, so its hash is the whole key: a new pin downloads
+    # anew, and an unchanged one never asks Hugging Face again.
+    - name: Restore the model cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/models
+        key: models-${{ hashFiles('packages/app/src/memory/model.json') }}
+
+    # Checks every file against its pinned hash and downloads only what is missing, so a restored cache costs no
+    # request. The build would do the same; doing it here keeps a download failure out of the build's output.
+    - name: Download what the cache lacks
+      run: node scripts/models.ts
+      shell: bash
