@@ -93,11 +93,12 @@ Rejected: **writing in the field itself**, which the first version of this spec 
 
 ## Screens
 
-- **Around every screen:** the four places, Stories, Characters, Personas, and Settings. On a wide screen they are one list in a sidebar, under the name with the search and New story beside it, and over the eight stories played last, so changing stories is one press. The place the user is in is always marked, and a story that is not among those eight marks Stories; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
+- **Around every screen:** the five places, Stories, Characters, Personas, Models, and Settings. On a wide screen they are one list in a sidebar, under the name with the search and New story beside it, and over the eight stories played last, so changing stories is one press. The place the user is in is always marked, and a story that is not among those eight marks Stories; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
 - **Stories,** the first screen: stories, most recently played first, each with its title, the character's name and picture, and when it was last played. The latest one is large and quotes the message it stopped at. Opening one resumes it where it stopped. Empty, it shows what comes before a first story, in order, with what is done marked: connecting a key, making a character, starting the story. Each story can be deleted from its menu, after a confirmation that says its messages and everything the character remembered go with it, and that it cannot be undone.
 - **Characters:** every character, as portraits. Each has a page of its own, with who they are, their stories, their personality, and New story, and an editor behind Edit. The editor asks for a name and a description first; how stories start is optional, and stays folded until it is opened or has something in it.
 - **A story:** the conversation, with the details panel.
 - **Personas:** every persona, with how many stories it plays in, to create, edit, and delete, and to choose the default.
+- **Models:** the tested models first, then every other, with a page for each, as [Providers](providers.md#what-racter-knows-about-a-model) describes.
 - **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the account's credits at the provider, the light or dark theme as a picture of each, the default persona with a way to the others, and the notice about where everything is stored, which also says whether the browser agreed to keep it.
 
 Each screen and each story has its own path, so reloading or going back lands where the user was, as [Architecture](../architecture.md#routing) records.
@@ -116,11 +117,14 @@ Everything stays in the browser that created it. Racter has no server and no acc
 | Personas    | IndexedDB      | Name, description, picture, and whether it is the default.                                                               |
 | Stories     | IndexedDB      | Title, scenario, the character and persona it uses, the model, and when it was created and last played.                  |
 | Messages    | IndexedDB      | The story it belongs to, who wrote it, its text, and when.                                                               |
+| Model use   | IndexedDB      | For each reply, draft, and memory update: the model, when, what it cost, the story's id, and whether it was refused.     |
 | Memory      | IndexedDB      | Each story's memory and state, with their embeddings, as [Simulation](simulation.md#memory) describes.                   |
 | API key     | IndexedDB      | The provider's key and when it was added.                                                                                |
 | Preferences | `localStorage` | The model for the next new story and the favorite models, as [Architecture](../architecture.md#storage) records.         |
 
 A picture is scaled down in the browser before it is stored, because a phone photo is several megabytes and nobody needs that many pixels in a list.
+
+Model use is what [the Models page](providers.md#what-racter-knows-about-a-model) counts from. It holds no text, and names a story only by its id, so a story that is deleted takes its name with it: the counts and the spending stay, under "A deleted story". Rejected: deleting them with the story, which would make last month's spending shrink because a story was tidied away.
 
 The only data that leaves the browser is a request to the user's provider, sent with the key. What the provider keeps, logs, or trains on is between the user and the provider, under the provider's terms.
 
@@ -142,4 +146,5 @@ The storage contract, designed with the first story feature as [Architecture](..
 - Deleting a character deletes its stories first, each as above, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone. Deleting again finishes the job.
 - Deleting a persona that a story uses is refused.
 - Deleting a message deletes the memory versions written from it on, and leaves the story's other messages alone.
+- Deleting a story or a character leaves the record of what its models did.
 - Getting or deleting what does not exist is not an error.

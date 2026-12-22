@@ -47,15 +47,15 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
 
 ## Models
 
-- The model list comes from the provider (`TextProvider.listModels`) when a list of models first opens. Racter keeps no model list of its own, because it would be wrong by next Tuesday. Entries that only take batches of requests are left out, since they cannot answer in a chat.
+- The model list comes from the provider (`TextProvider.listModels`) when a list of models first opens. Which models exist, what they cost, and what they support is read live and never kept, because it would be wrong by next Tuesday. What Racter adds to it is in [What Racter knows about a model](#what-racter-knows-about-a-model). Entries that only take batches of requests are left out, since they cannot answer in a chat.
 - Wherever a model is chosen, its name is a button, and pressing it opens the list beside it. Each row shows the maker's logo or initial, the name, the maker, and how the price compares.
-- **Favorites:** a star on each row marks a model as a favorite, kept as the `favoriteModelIds` [preference](../architecture.md#storage). With at least one, the list opens on the favorites alone, and one press takes the filter off. The model in use is shown even when the filter leaves it out.
-- **Roleplay:** a model that OpenRouter lists in its roleplay category carries a Roleplay label, and the list opens on those while there are no favorites. The label is OpenRouter's judgment and not Racter's, and it is asked for without the key. When it cannot be fetched, the list works without it. Rejected: a list of good models kept by Racter, wrong by the same Tuesday.
+- **Favorites:** a star on each row marks a model as a favorite, kept as the `favoriteModelIds` [preference](../architecture.md#storage). With at least one, the list opens on the favorites alone, and one press takes the filter off. With none, it opens on the models Racter has tested. The model in use is shown even when the filter leaves it out.
+- **Roleplay:** a model that OpenRouter lists in its roleplay category carries a Roleplay label, and one press shows those alone. The label is OpenRouter's judgment and not Racter's, and it is asked for without the key. When it cannot be fetched, the list works without it. Until 2026-12-22 the list opened on these while there were no favorites; one of them, tested, forgot 30 of the 34 things it was asked.
 - A search looks through every model whatever the filter, and lists what the filter would hide after what it keeps, so a search never comes back empty because of a filter somebody forgot.
 - **Price:** each model shows one to four dollar signs, so the cheap ones can be told from the expensive ones by somebody who has never heard of a token. A free model says so, and one with no price of its own, such as a router, says that it varies.
   - The level comes from the provider's listed prices, weighed as a reply uses them: about 40 tokens read for each one written, which is what the evaluation's runs of the whole pipeline measured. The second level starts at $0.30 per million tokens at that mix, the third at $1.50, and the fourth at $5.
   - The exact prices, for reading and for writing, and the context window stand at the foot of the list, for the model that is pointed at or focused, and for the one in use otherwise.
-  - Racter never estimates what a reply or a story costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. The [roadmap](../roadmap.md#left-before-the-mvp-ships) records the calculator that will replace this.
+  - Racter never guesses what a reply costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Where it has measured one, it says so in replies for a dollar, as [What Racter knows about a model](#what-racter-knows-about-a-model) describes; every other model shows its level alone.
   - Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare. Rejected: the two prices on every row under the words In and Out, tried on 2026-12-22, which only told something to people who know how a model is billed.
 - Each story has its own model. A new story starts with the one the last story was created or switched to, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A preference that is missing or does not fit reads as no choice, so the first story asks the user to pick one.
 - The user can switch a story's model at any time, from the model's name under the message box or from the story's details:
@@ -66,6 +66,32 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
   - A failed reply whose message says to pick another model (`invalid-request`, `unavailable`, and `invalid-output`) has a "Pick another model" button, which opens the list of models.
 - Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The list does not filter on them: every listed model can play.
 - Apart from [reasoning](#replies), requests use the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
+
+## What Racter knows about a model
+
+Hundreds of models are listed, and nothing in the list says which of them remembers a story, refuses a scene, or lasts a month on five dollars. Racter says what it knows from three sources, and never mixes them, because each is true in a different way:
+
+| Source          | What it says                                                                                     | How long it stays true                                  |
+| --------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| From OpenRouter | The price, the context window, the exact version, and whether OpenRouter filters it.             | Read when the list loads.                               |
+| In our tests    | What it remembered, how long its replies are, and how many a dollar buys, for the tested models. | For that version, on that date. Both are always shown.  |
+| With you        | How many replies it wrote for this player, what they cost, and which it refused.                 | Kept in this browser only, and counted from 2026-12-22. |
+
+- **Models** is a place of its own in the sidebar, at `/models`, with a page for each model at `/models/<id>`. The list inside a story stays the quick way to switch.
+- A model nobody tested says "Not tested". Nothing about it is guessed from its name, its price, or its maker.
+- **Our tests** are the [evaluation](evaluation.md)'s runs: two stories of 400 messages, and 34 questions about small things said earlier in them, each with one right answer. The page shows every question as a mark, two of those that were missed, and the date. Two models a few answers apart are called too close to rank, because they are.
+- **Start with one of these** names three tested models, in the order to try them, each with one sentence saying why. The first is DeepSeek V4.1 Flash 1214, and not Muse Ember 1.1, which remembered three more things out of 34: that gap is small enough to be luck, and a filter that ends a scene is a bad first evening.
+- When OpenRouter moves a tested model's id to a newer version, the results stay and say that they are about an earlier one.
+- The results ship with the app, in `packages/app/src/models/test-results.ts`. Changing one takes a new run.
+- **With you** counts, for each model, the replies it wrote, what OpenRouter says its requests cost, and its refusals. A cost is counted when OpenRouter reports one: it reports none for a reply that was stopped, although it bills it, and the page says so. [Stories](stories.md#what-is-stored) records what is kept.
+- **Refusals** are of two kinds:
+  - The provider's filter ended the reply, or would not take the request. That is certain, so it is counted without asking.
+  - The model wrote that it would rather not. To Racter that is a reply like any other, so the player marks it, with a button on the message, and can take the mark back. Racter does not look for such replies itself: a character may refuse too, and a wrong count is worse than a missing one. A scene that a model quietly softens is not counted at all, and the interface does not claim otherwise.
+  - A count stands beside the number of replies it is out of, because two refusals mean one thing in ten replies and another in a thousand.
+
+This reverses two decisions this spec held until 2026-12-22. **"Racter keeps no model list of its own"** weighed only that such a list goes stale. It did not weigh that a new player faces hundreds of names with nothing to choose by, nor that a result with a date and an exact version does not go stale: it stays true of what was tested. **"Racter never estimates what a reply costs"** still holds for a guess, and a measured cost is not one.
+
+Rejected: **one overall score**, or a ranking. Memory, price, and refusals trade against each other differently for each player, and one number hides the trade. Rejected: **a score for writing**. People and the evaluation's judge disagree about which reply is better too often for a number to mean anything, as [Evaluation](evaluation.md#judging) records. Rejected: **changing the model by itself** after a refusal, which would bill the player for a model they did not pick. Rejected: **collecting refusals from everybody** to say how often a model refuses: it would send what happens in stories to a server, and there is none.
 
 ## Replies
 
@@ -96,11 +122,13 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 
 The provider contract, designed with the first story feature as [Architecture](../architecture.md#contracts) records, starts from these rules, and its conformance suite tests each one for every implementation:
 
-- `listModels` returns each model id once, each with a non-empty name, its listed prices, its context window, and what it supports.
+- `listModels` returns each model id once, each with a non-empty name, its listed prices, its context window, and what it supports, and, when the provider says so, its exact version and whether the provider filters it.
 - `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error, which includes OpenRouter answering with a server error (a 5xx status): the key was not judged, so it is neither saved nor reported as refused.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
 - A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.
+- A request given `onCost` calls it with what the provider says it cost, in US dollars, once for each request to the provider that reports a cost, whether or not the answer was of use. `generateObject` can make several. A cost that is not reported is not made up.
+- A failure because the provider's own filter would not take the request, or ended its answer, says so in `isBlocked`, whatever its kind.
 - Every failure is a `ProviderError` naming the provider, and no error ever contains the key or the request's messages, in its message, stack, or cause. The cause is built, not kept: it holds only the HTTP status, the provider's own error code with any key removed and cut to 300 characters, and a fixed message naming the status. The error the SDK threw, and the text the provider sent back, which can quote the request, are never kept.
 - `generateObject` returns only an answer its schema accepts. An answer that does not parse or fit is asked for once more, with the failure named, as [Simulation](simulation.md#structured-answers) records, and a second such answer fails as `invalid-output`. That error's cause names the second failure and the field it is about, such as `messages: Expected at most 20 items`, so the evaluation can say why a draft failed. The app still shows only the message in the table above.
 - `generateObject` offers the request's tools only to a model that supports tools, runs each call's input through the tool's schema before running it, and stops offering them after the request's limit of calls.

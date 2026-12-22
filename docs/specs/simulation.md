@@ -114,7 +114,7 @@ A reply is several requests instead of one, so the steps are built for prompt ca
 - What changes goes last: the scene, recalled memories and open intentions, the emotional state, the appraisal, and the step's own instruction.
 - The summary, which changes the start, is rewritten rarely and in large blocks, as [Memory](#memory) describes.
 
-Through OpenRouter, OpenAI, Google, and DeepSeek models cache on their own, and Anthropic models cache where the request marks it, which Racter does. A model served without caching costs the full price for each step. Racter shows no estimate of what a reply costs, as [Providers](providers.md#models) records.
+Through OpenRouter, OpenAI, Google, and DeepSeek models cache on their own, and Anthropic models cache where the request marks it, which Racter does. A model served without caching costs the full price for each step. Racter shows what a reply costs only where it was measured, as [Providers](providers.md#what-racter-knows-about-a-model) records.
 
 ## Evaluation
 
