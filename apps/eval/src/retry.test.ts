@@ -61,14 +61,14 @@ it.each([429, 503, 599, 0])("retries a real adapter request on HTTP or transport
   await expect(
     provider.generateObject({ ...request, messages: [{ role: "user", content: "line" }] }),
   ).rejects.toBeInstanceOf(ProviderError);
-  expect(calls).toBe(4);
+  expect(calls).toBe(7);
   calls = 0;
   await expect(
     collect(provider.streamText({ ...request, messages: [{ role: "user", content: "line" }] })),
   ).rejects.toBeInstanceOf(ProviderError);
-  expect(calls).toBe(4);
+  expect(calls).toBe(7);
 });
-it("retries rate limits, every 5xx and network errors with backoff up to three times", async () => {
+it("retries rate limits, every 5xx and network errors with doubling backoff", async () => {
   const waits = delays();
   const base = createScriptedProvider({ models });
   const errors = [failure(429), failure(599), failure(0)];
@@ -87,7 +87,7 @@ it("retries rate limits, every 5xx and network errors with backoff up to three t
   expect(await provider.listModels()).toEqual(models);
   expect(waits.values).toEqual([1500, 2000, 4000]);
 });
-it("stops after four attempts on persistent provider unavailability", async () => {
+it("stops after seven attempts on persistent provider unavailability", async () => {
   let calls = 0;
   const waits = delays();
   const provider = withRetries(
@@ -101,8 +101,8 @@ it("stops after four attempts on persistent provider unavailability", async () =
     waits,
   );
   await expect(provider.generateObject(request)).rejects.toMatchObject({ kind: "unavailable" });
-  expect(calls).toBe(4);
-  expect(waits.values).toEqual([1000, 2000, 4000]);
+  expect(calls).toBe(7);
+  expect(waits.values).toEqual([1000, 2000, 4000, 8000, 16000, 32000]);
 });
 it("does not retry permanent errors", async () => {
   const waits = delays();
@@ -135,7 +135,7 @@ it("does not send a queued summary after reflection exhausts its retries", async
     provider.generateObject({ ...request, name: "summary" }),
   ]);
   expect(outcomes.map((o) => o.status)).toEqual(["rejected", "rejected"]);
-  expect(names).toEqual(Array(4).fill("answer"));
+  expect(names).toEqual(Array(7).fill("answer"));
 });
 it("discards interrupted stream text and charges for each attempted prompt and partial answer", async () => {
   const source = createScriptedProvider({
