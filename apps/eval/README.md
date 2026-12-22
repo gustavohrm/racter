@@ -6,11 +6,12 @@ A real evaluation needs the embedding files from the web build in `.cache/models
 
 ```sh
 pnpm eval draft --plan apps/eval/plans/harbour.json --model vendor/strong
-pnpm eval calibrate --judge judge-vendor/model --pairs pairs.json
 pnpm eval run --config run.json --budget 25
+pnpm eval calibrate --judge judge-vendor/model --run SLUG
+pnpm eval run --resume SLUG
 ```
 
-Replace the example model IDs with listed OpenRouter IDs. **Draft and calibrate make paid calls when invoked.** Run shows a USD estimate and waits for `y` before generating anything. Pass `--yes` to skip confirmation. Paths supplied on the command line are relative to the current directory. The host reads UTF-8 JSON, up to 128 MiB per file.
+Replace the example model IDs with listed OpenRouter IDs. Review and approve the draft before running. **Draft and calibrate make paid calls when invoked.** Run and resume show a USD estimate and wait for `y` before generating anything. Pass `--yes` to skip confirmation. Paths supplied on the command line are relative to the current directory. The host reads UTF-8 JSON, up to 128 MiB per file.
 
 ## Draft and review
 
@@ -43,7 +44,11 @@ Set `approved` to `true` by hand only after reviewing the story and its probes. 
 
 ## Calibrate the judge
 
-For the first calibration, prepare a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `earlierEvents` (all manifest descriptions through this point in story order, or an empty array), `history` (one to twelve messages in transcript format), `message` (the new user line), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order. For later calibrations, use `pnpm eval calibrate --judge judge-vendor/model --run SLUG` where `SLUG` is a previous report's full filename without `.md`. This uses the recorded run seed to order the run's pairs round-robin across groups of story, model and probe kind. Only the sampler sees those labels.
+Use the first run's own replies for the first calibration. Start with `pnpm eval run --config run.json`. Include enough judged probes for at least 30 pairs. For example, ten voice probes on one story across three models give 30 full versus baseline pairs. Exact checks supply no blind pairs. Allow extra pairs in case many are ties.
+
+Without a passing calibration the run saves all replies, scores exact checks and writes a partial report. Follow its two commands, using the report filename without `.md` for `SLUG`. First, `pnpm eval calibrate --judge judge-vendor/model --run SLUG` uses the recorded seed to sample pairs round-robin across groups of story, model and probe kind. Only the sampler sees those labels. After a pass, `pnpm eval run --resume SLUG` judges the saved replies and replaces that report. With a current calibration a new run does both phases in one command.
+
+Alternatively, pass `--pairs pairs.json` instead of `--run SLUG` to supply a JSON array of at least 30 blind pairs. Each object has `character` (the character record), `earlierEvents` (all manifest descriptions through this point in story order, or an empty array), `history` (one to twelve messages in transcript format), `message` (the new user line), and `A` and `B` (the two replies as strings). Remove identifying labels and vary the order.
 
 Choose A, B or tie for the first 30 pairs, in file order for `--pairs`. When fewer than 20 of your answers prefer a reply, calibrate shows further pairs in the same order until 20 do. Only then does the judge see the pairs you answered. If the pairs run out first, calibration fails without calling the judge and keeps the previous result. Human ties drop out. A judge tie against a human preference counts as a disagreement. At least 20 human preferences and 80% agreement on them are required, since 80% of a handful is noise. The latest result, choices, judge ID, sampling seed for `--run` and prompt and input hashes stay in `.out/calibration/`. A different model, instruction, history window, input format, serialization or answer schema needs a new pass.
 
@@ -69,9 +74,15 @@ Include `baseline` and `full`. Optional versions are `without-recall`, `without-
 
 Choose three distinct panel models across price tiers and a judge from a different vendor prefix (before the slash) than all three. A missing price blocks the run. The optional unsigned 32-bit `seed` fixes A/B presentation order. The report records the generated seed if omitted. Provider replies can still vary.
 
-The budget is a positive USD amount. `--budget` overrides the file. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and judge calls. The baseline's notes count as everything the reflections before each probe may have written, up to the notes' budget. It includes requested ablations even if they later get skipped. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
+The budget is a positive USD amount. `--budget` overrides the file. A new run shares one budget across replies and judging. The preflight estimate uses listed input and output prices at four characters per token, the app's recent-message window, uncached transcript reflections, periodic beliefs and summaries, selected reply steps including possible revisions, probe reflections and, when calibrated, judge calls. The baseline's notes count as everything the reflections before each probe may have written, up to the notes' budget. The estimate includes all requested ablations. Prompt notes and ungenerated replies use character allowances in [cost.ts](src/cost.ts).
 
-The host checks both the running estimate and OpenRouter's reported spending. It reads the key's cumulative usage before paid work, between batches of 20 model requests and at the end of each command. The difference from the initial reading includes **all activity on that key**, so use a dedicated key for attributable results. The request count includes retries and tool exchanges. Draft and calibration print the measured cost. The run report records both figures.
+### Resume judging
+
+Once all replies are saved, you can also use `pnpm eval run --resume SLUG` after a budget stop or failure during judging. Keep the original config file in place. Resume takes no `--config` and refuses a changed config (including judge or seed), transcript, app source hash or embedding model. It requires a passing calibration, estimates only outstanding judge calls and saves each verdict before requesting the next one. A stop before all replies are ready requires a new run.
+
+Each resume starts a fresh budget for that invocation's judge calls only. It defaults to the original run's effective budget. For example, `pnpm eval run --resume SLUG --budget 2` authorizes up to another USD 2 for judging. The report totals estimated and measured reply and judge spending across attempts. Calibration is billed separately.
+
+The host checks both the running estimate and OpenRouter's reported spending. It reads the key's cumulative usage before paid work, between batches of 20 model requests and at the end of each phase. The difference from the initial reading includes **all activity on that key**, so use a dedicated key for attributable results. The request count includes retries and tool exchanges. Draft and calibration print the measured cost. The run report records both figures.
 
 A run stops when either figure reaches the budget. The estimate counts instructions, messages and returned text or structured answers at the listed rates. It cannot see hidden reasoning, internal retries, tool exchanges, schema overhead or cache discounts. If a usage check fails, the estimate remains in force and the report flags the gap. A missing initial or final reading leaves the real total unavailable. Requests between checks and delays in OpenRouter's usage updates can take spending past the budget. Use a provider-side limit for a hard cap.
 
@@ -89,6 +100,6 @@ Commit the Markdown report from `apps/eval/reports/<date>-<slug>.md` with any de
 
 The baseline's notes hold as much memory as fits a budget equal to the recent-message window's: the scene and mood, then facts and open intentions, beliefs and episodes, each kind newest first. The report states that budget in characters for each panel model. With today's million-token models the whole memory fits.
 
-Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates by story, model and probe kind with 95% Wilson intervals. A difference counts only when the interval excludes 50%. Ablations run against the same full replies only if full beats baseline over the complete pooled panel. The judge sees filtered and stopped replies exactly as saved, even if empty. The report counts each outcome by version and model.
+Wins score one and ties half. For exact probes, one correct answer beats an incorrect one and identical outcomes tie. The report includes exact accuracy and paired rates by story, model and probe kind with 95% Wilson intervals. A difference counts only when the interval excludes 50%. The reply phase pays for every requested ablation. Ablations are scored against the same full replies only if full beats baseline over the complete pooled panel. The judge sees filtered and stopped replies exactly as saved, even if empty. The report counts each outcome by version and model.
 
 Node strips TypeScript directly. [The launcher](start.ts) supplies missing TypeScript extensions and JSON import attributes only for the app's relative imports. The host uses Node-safe subpaths so loading the CLI does not load React or the app's test suites.

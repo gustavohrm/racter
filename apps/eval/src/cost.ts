@@ -10,7 +10,7 @@ import { planSummaryRetirement, recentMessageBudget, selectRecentMessages } from
 
 import type { Transcript } from "./data.ts";
 import { EvalError } from "./files.ts";
-import { contextFor, serializePair } from "./judge.ts";
+import { contextFor, serializePair, type Pair } from "./judge.ts";
 import { messagesFor, type Session } from "./memory.ts";
 
 export function price(model: ModelInfo, chars: { input: number; output: number }): number {
@@ -164,4 +164,8 @@ export function estimateJudgments(model: ModelInfo, transcript: Transcript): num
       const input = serializePair({ ...contextFor(transcript, probe), A: "", B: "" }).length + 2 * ANSWER + VERDICT;
       return sum + price(model, { input, output: VERDICT });
     }, 0);
+}
+
+export function estimateSavedPair(model: ModelInfo, pair: Pair) {
+  return price(model, { input: serializePair(pair).length + VERDICT, output: VERDICT });
 }
