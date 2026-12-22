@@ -5,6 +5,7 @@ import { ProviderError, type ModelInfo, type TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import { MemoryEntrySchema, SINGLE_ENTRY_IDS, type MemoryEntry, type MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
+import { createUseMeter, type UseMeter } from "../models/use-meter";
 import type { Storage } from "../storage/types";
 import type { Message } from "../stories/schema";
 import { STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
@@ -608,6 +609,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     const { storyId } = state;
     state.catchingUp++;
     publish(state);
+    let meter: UseMeter | undefined;
     try {
       const cast = await loadCast(storyId);
       // Resolved once a reflection is to run: opening a story whose memory is not behind asks for no model list.
@@ -626,12 +628,13 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         const read = messages.slice(0, messages.indexOf(reply) + 1);
         // oxlint-disable-next-line no-await-in-loop
         model ??= await resolveModel(cast.story.modelId, signal);
+        meter ??= createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
         const replyNumber = listReplies(read).length;
         const failedAt = failingSummary.get(storyId);
         // Each reflection reads the memory the one before it wrote, so they run in turn.
         // oxlint-disable-next-line no-await-in-loop
         const result = await workOutReflection(
-          { provider, embedder, ids, now },
+          { provider: meter.provider, embedder, ids, now },
           {
             cast,
             model,
@@ -669,6 +672,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         }
       }
     } finally {
+      await meter?.settle("memory");
       state.catchingUp--;
       publish(state);
     }
@@ -735,9 +739,11 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     state.isReplying = true;
     publish(state);
     let isMemoryBehind = false;
+    let meter: UseMeter | undefined;
     try {
       const cast = await loadCast(storyId);
       const model = await resolveModel(cast.story.modelId, signal);
+      meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
       const read = async () => {
         const [listed, stored] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
         return [messagesBefore(listed, before), memoryBefore(stored, before)] as const;
@@ -759,7 +765,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         isMemoryBehind = listUnreflectedReplies(messages, versions).length > 0;
       }
       const pipeline = runPipeline(
-        { provider, embedder, ids, now },
+        { provider: meter.provider, embedder, ids, now },
         {
           cast,
           model,
@@ -788,6 +794,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       }
       let { message } = step.value;
       if (message) {
+        const useId = message.id;
+        message = { ...message, useId };
         if (replacing) {
           // The old reply goes only now that there is text to take its place: its memory first, as an edit
           // does, then the new reply under its id in one write, so the story never shows both. A failure in
@@ -796,6 +804,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           message = { ...message, id: replacing.id };
         }
         await storage.messages.put(message);
+        await meter.record({ id: useId, kind: "reply", ...(message.isFiltered ? { refusal: "provider" } : {}) });
         await touchAfterSave(storyId);
       }
       yield { type: "done", message, isMemoryBehind };
@@ -805,11 +814,15 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         return;
       }
       if (isStoryFailure(error)) {
+        if (error instanceof ProviderError && error.isBlocked) {
+          await meter?.record({ id: ids(), kind: "reply", refusal: "provider" });
+        }
         yield { type: "failed", error, isMemoryBehind };
         return;
       }
       throw error;
     } finally {
+      await meter?.settle("unanswered");
       state.isReplying = false;
       publish(state);
     }

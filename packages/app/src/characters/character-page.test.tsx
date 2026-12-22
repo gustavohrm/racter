@@ -178,6 +178,26 @@ describe("drafting a personality", () => {
     await expect(services.storage.characters.list()).resolves.toEqual([]);
   });
 
+  it("records what the draft cost, with the attempt that did not fit", async () => {
+    const { services, ready } = setup({
+      objectReplies: [
+        { value: {}, cost: 0.25 },
+        { value: DRAFT, cost: 0.5 },
+      ],
+    });
+    await ready;
+    renderEditor(services);
+    await fillBasics();
+    await userEvent.click(screen.getByRole("button", { name: "Draft personality" }));
+    await screen.findByLabelText("Traits");
+
+    await waitFor(async () => {
+      expect(await services.storage.uses.list()).toEqual([
+        { id: expect.any(String), modelId: MODEL.id, kind: "draft", at: TEST_NOW, cost: 0.75 },
+      ]);
+    });
+  });
+
   it("keeps everything the author typed when the draft fails", async () => {
     const { services, ready } = setup({ objectReplies: [{ raw: "not json at all" }, { raw: "still not" }] });
     await ready;

@@ -83,7 +83,7 @@ describe("the frame", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
-  it("links to the stories, characters, personas, and settings", async () => {
+  it("links to the stories, characters, personas, models, and settings", async () => {
     renderAt("/");
     await screen.findByRole("heading", { name: "Stories" });
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
@@ -92,6 +92,7 @@ describe("the frame", () => {
       "Stories",
       "Characters",
       "Personas",
+      "Models",
       "Settings",
     ]);
   });

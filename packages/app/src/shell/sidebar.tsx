@@ -12,6 +12,7 @@ const LINKS = [
   { to: "/", icon: "ic-phosphor-books", label: "frame.nav.home" },
   { to: "/characters", icon: "ic-phosphor-users", label: "frame.nav.characters" },
   { to: "/personas", icon: "ic-phosphor-user-circle", label: "frame.nav.personas" },
+  { to: "/models", icon: "ic-phosphor-cpu", label: "frame.nav.models" },
   { to: "/settings", icon: "ic-phosphor-gear", label: "frame.nav.settings" },
 ] as const;
 
@@ -19,10 +20,10 @@ const LINKS = [
 const RECENT_MAX = 8;
 
 /**
- * The way around the app: the name with the search and a new story beside it, the four places, and the stories played
+ * The way around the app: the name with the search and a new story beside it, the five places, and the stories played
  * last.
  *
- * @remarks On a phone only the four places show, as a row of tabs under the thumb, and `styles/shell.css` hides
+ * @remarks On a phone only the five places show, as a row of tabs under the thumb, and `styles/shell.css` hides
  * them while a story plays.
  */
 export function Sidebar({ library, onSearch }: { library: Library | undefined; onSearch: () => void }) {
@@ -31,7 +32,7 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
   const recent = library?.stories.slice(0, RECENT_MAX) ?? [];
   const characters = new Map(library?.characters.map((character) => [character.id, character]));
 
-  // Every screen is part of one of the four places. A story is under Stories, unless its own row below says so.
+  // Every screen is part of one of the five places. A story is under Stories, unless its own row below says so.
   function isAt(to: string): boolean {
     if (to !== "/") {
       return pathname === to || pathname.startsWith(`${to}/`);

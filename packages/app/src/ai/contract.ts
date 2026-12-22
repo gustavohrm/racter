@@ -35,6 +35,12 @@ export interface ProviderContractHarness {
   validObject: () => Promise<unknown>;
   retryObject: ObjectRetryScenario;
   invalidObjectTwice: () => Promise<unknown>;
+  /** A streamed reply the provider says cost $0.25; resolves to what `onCost` was told. */
+  streamCosts: () => Promise<readonly number[]>;
+  /** A structured answer retried once, at $0.25 and then $0.5; resolves to what `onCost` was told. */
+  retryCosts: () => Promise<readonly number[]>;
+  /** A request the provider's own filter turns away. */
+  blockedRequest: () => Promise<unknown>;
   tools: ToolScenario;
 }
 
@@ -211,6 +217,21 @@ export function describeProviderContract(name: string, createHarness: HarnessFac
       const error = await harness.invalidObjectTwice().catch((caught: unknown) => caught);
       expect((error as Error).cause).toEqual({
         providerMessage: expect.stringMatching(/^The model returned an invalid structured answer: answer: \S/),
+      });
+    });
+
+    it("reports what each request cost, the retry's as well", async () => {
+      const harness = await createHarness();
+      await expect(harness.streamCosts()).resolves.toEqual([0.25]);
+      await expect(harness.retryCosts()).resolves.toEqual([0.25, 0.5]);
+    });
+
+    it("says which failures are the provider's filter turning a request away", async () => {
+      const harness = await createHarness();
+      await expect(harness.blockedRequest()).rejects.toMatchObject({ kind: "invalid-request", isBlocked: true });
+      await expect(harness.failurePaths["invalid-request"]()).rejects.toMatchObject({
+        kind: "invalid-request",
+        isBlocked: false,
       });
     });
 

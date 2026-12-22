@@ -1,5 +1,5 @@
 import type { MemoryVersion } from "../memory/schema";
-import type { Character, Message, Persona, Story } from "../stories/schema";
+import type { Character, Message, ModelUse, Persona, Story } from "../stories/schema";
 import type { SavedKey } from "./types";
 
 export function character(overrides: Partial<Character> = {}): Character {
@@ -72,6 +72,19 @@ export function version(overrides: Partial<MemoryVersion> = {}): MemoryVersion {
     createdAt: 5,
     entry: { kind: "fact", text: "The lamp is broken." },
     embedding: { model: "test/embedding", vector: [0.5, -0.5] },
+    ...overrides,
+  };
+}
+
+export function modelUse(overrides: Partial<ModelUse> = {}): ModelUse {
+  return {
+    id: "U2",
+    modelId: "test/model",
+    kind: "reply",
+    storyId: "A",
+    at: 6,
+    cost: 0.25,
+    refusal: "provider",
     ...overrides,
   };
 }

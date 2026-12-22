@@ -32,6 +32,18 @@ export interface MessageItemProps {
   onEdit: (text: string) => Promise<boolean>;
   onDelete: () => Promise<void>;
   onRegenerate: () => Promise<void>;
+  /** The record of the model that wrote it, or none when there is none to mark. */
+  refusal?: MessageRefusal;
+}
+
+/** Whether the player says a reply is the model refusing, and how often that model has. */
+export interface MessageRefusal {
+  isMarked: boolean;
+  /** The model's refusals and replies so far, with this one in both. */
+  refused: number;
+  replies: number;
+  onMark: (isRefusal: boolean) => void;
+  onTryAnother: () => void;
 }
 
 /** One message of the story: who wrote it, the text, how it ended if it did not end well, and what can be done to it. */
@@ -49,6 +61,7 @@ export function MessageItem({
   onEdit,
   onDelete,
   onRegenerate,
+  refusal,
 }: MessageItemProps) {
   const t = useT();
   const [draft, setDraft] = useState<string | undefined>(undefined);
@@ -182,6 +195,22 @@ export function MessageItem({
             {message.isStopped ? <p className="message-note">{t("story.message.stopped")}</p> : null}
             {message.isFiltered ? <p className="message-note">{t("story.message.filtered")}</p> : null}
           </div>
+          {refusal?.isMarked ? (
+            <div className="message-note refusal-note">
+              <output>{t("story.message.refused", { refused: refusal.refused, replies: refusal.replies })}</output>
+              <button type="button" onClick={refusal.onTryAnother}>
+                {t("story.message.another")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  refusal.onMark(false);
+                }}
+              >
+                {t("story.message.undo")}
+              </button>
+            </div>
+          ) : null}
           <div className="message-actions">
             {canRegenerate ? (
               <IconButton
@@ -201,6 +230,18 @@ export function MessageItem({
                 setDraft(message.text);
               }}
             />
+            {refusal ? (
+              <IconButton
+                icon={refusal.isMarked ? "ic-phosphor-fill-hand-palm" : "ic-phosphor-hand-palm"}
+                className="refusal-mark"
+                label={t("story.message.refusal")}
+                tip={t(refusal.isMarked ? "story.message.refusalUndo" : "story.message.refusal")}
+                aria-pressed={refusal.isMarked}
+                onClick={() => {
+                  refusal.onMark(!refusal.isMarked);
+                }}
+              />
+            ) : null}
             <IconButton
               icon="ic-phosphor-trash"
               label={t("story.message.deleteLabel", { name: authorName })}

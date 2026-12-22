@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Answered } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
-import { labelOf, ModelButton, useModels } from "../models";
+import { countUses, labelOf, markRefusal, ModelButton, useModels, useModelUses } from "../models";
 import { useServices } from "../services";
 import type { ThinkingStep } from "../simulation";
 import type { Character, Message, Persona, Story } from "../stories/schema";
@@ -19,6 +19,7 @@ import { DetailsPanel } from "./details-panel";
 import type { DetailsTab } from "./details-panel";
 import { buildMessageBrief } from "./message-brief";
 import { MessageItem } from "./message-item";
+import type { MessageRefusal } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
 import { StoryOpening } from "./story-opening";
 import { useFollowBottom } from "./use-follow-bottom";
@@ -60,7 +61,7 @@ export interface StoryScreenProps {
  */
 export function StoryScreen({ story: opened, character, persona, initialMessages }: StoryScreenProps) {
   const t = useT();
-  const { engine } = useServices();
+  const { engine, storage } = useServices();
   const [modelId, setModelId] = useState(opened.modelId);
   const story = modelId === opened.modelId ? opened : { ...opened, modelId };
   const session = useStorySession(story.id, initialMessages);
@@ -81,6 +82,11 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
   // The messages the story opened with stay still; the ones written since arrive.
   const [openedWith] = useState(() => new Set(initialMessages.map((message) => message.id)));
   const [models] = useModels();
+  const [uses, reloadUses] = useModelUses();
+  const record = useMemo(() => {
+    const all = uses.status === "ready" ? uses.value : [];
+    return { byId: new Map(all.map((use) => [use.id, use])), counts: countUses(all) };
+  }, [uses]);
   const isNarrow = useMediaQuery("(max-width: 79.99rem)");
   const { follow, isAway, jump } = useFollowBottom([messages, reply], scroll);
 
@@ -122,6 +128,9 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
       void modelSwitch.switchTo(id);
     },
   };
+
+  // Each reply leaves a record of the model that wrote it, which its refusal is marked in.
+  useEffect(reloadUses, [messages, reloadUses]);
 
   // A story reopened with its memory behind, or its search index stale, mends itself in the background.
   useEffect(() => {
@@ -261,6 +270,34 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
     await withComposerFocus(() => session.regenerate());
   }
 
+  async function mark(useId: string, isRefusal: boolean) {
+    setProblem(undefined);
+    try {
+      await markRefusal(storage, { useId, isRefusal });
+    } catch (error) {
+      setProblem(toAppError(error).message);
+    }
+    reloadUses();
+  }
+
+  /** What the player can say about the model that wrote a reply, unless the provider's filter has said it already. */
+  function refusalOf(message: Message): MessageRefusal | undefined {
+    const use = message.useId === undefined ? undefined : record.byId.get(message.useId);
+    const count = use && record.counts.get(use.modelId);
+    if (!use || !count || use.refusal === "provider") {
+      return undefined;
+    }
+    return {
+      isMarked: use.refusal === "player",
+      refused: count.refused,
+      replies: count.replies,
+      onMark: (isRefusal) => void mark(use.id, isRefusal),
+      onTryAnother: () => {
+        setIsModelOpen(true);
+      },
+    };
+  }
+
   async function catchUp() {
     setProblem(undefined);
     setIsCatchingUp(true);
@@ -343,6 +380,7 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
                 onEdit={(text) => edit(message, text)}
                 onDelete={() => remove(message)}
                 onRegenerate={() => regenerate(message)}
+                refusal={refusalOf(message)}
               />
             ))}
             {reply ? (

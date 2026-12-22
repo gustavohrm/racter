@@ -22,6 +22,13 @@ export interface ModelInfo {
   supports: ModelSupport;
   /** Whether the provider names the model among the ones people roleplay with. Left out when it does not say. */
   isForRoleplay?: boolean;
+  /**
+   * The exact version behind the id, such as `deepseek/deepseek-v4.1-flash-20261214`, which changes when the
+   * maker updates the model. Left out when the provider does not say.
+   */
+  version?: string;
+  /** Whether the provider puts a content filter in front of the model. Left out when it does not say. */
+  isModerated?: boolean;
 }
 
 /** What the provider lists a model as supporting, which decides how the pipeline asks it for things. */
@@ -54,6 +61,12 @@ export interface TextRequest {
   instructions: string;
   messages: readonly PromptMessage[];
   signal?: AbortSignal;
+  /**
+   * Told what each request to the provider cost, in US dollars, once per request that reports it. One call can
+   * make several: a structured answer that is asked for again, or that uses a tool. A request stopped partway
+   * reports nothing, though the provider may still charge for it.
+   */
+  onCost?: (dollars: number) => void;
 }
 
 /** Why a reply ended. `content-filter` means the provider's filter ended it. */
@@ -133,6 +146,8 @@ export interface ProviderErrorOptions {
   kind: ProviderErrorKind;
   /** How long the provider asked to wait, when it said. */
   retryAfterMs?: number;
+  /** Whether the provider's content filter is what stopped the request. */
+  isBlocked?: boolean;
   /** What was caught. Never anything that holds the key. */
   cause?: unknown;
 }
@@ -145,12 +160,15 @@ export class ProviderError extends Error {
   /** The code `@codenhub/error` maps to a message, such as `provider.rate-limit`. */
   readonly code: string;
   readonly retryAfterMs: number | undefined;
+  /** Whether the provider's content filter is what stopped the request, whatever the kind. */
+  readonly isBlocked: boolean;
 
-  constructor({ provider, kind, retryAfterMs, cause }: ProviderErrorOptions) {
+  constructor({ provider, kind, retryAfterMs, isBlocked = false, cause }: ProviderErrorOptions) {
     super(`The ${provider} request failed: ${kind}`, { cause });
     this.provider = provider;
     this.kind = kind;
     this.code = `provider.${kind}`;
     this.retryAfterMs = retryAfterMs;
+    this.isBlocked = isBlocked;
   }
 }

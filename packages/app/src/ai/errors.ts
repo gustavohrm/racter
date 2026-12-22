@@ -65,12 +65,14 @@ export function describeIssue(issue: ValidationIssue): string {
  * The error for a structured answer that failed validation twice. The cause names the last failure, so a
  * caller can say why. That wording describes the answer's shape; at most it quotes a short piece of it, such
  * as a key the schema does not know, and it stays within the length every provider message keeps.
+ * `isBlocked` says that the provider's filter is what ended the last answer.
  */
-export function invalidOutput(failure: string): ProviderError {
+export function invalidOutput(failure: string, isBlocked = false): ProviderError {
   const reason = failure ? `: ${failure}` : "";
   return new ProviderError({
     provider: "openrouter",
     kind: "invalid-output",
+    isBlocked,
     cause: {
       providerMessage: `The model returned an invalid structured answer${reason}`.slice(0, MAX_PROVIDER_MESSAGE_LENGTH),
     },
@@ -119,8 +121,7 @@ function statusKind(status: number | undefined, error: ErrorLike): ProviderError
     return "rate-limit";
   }
   if (status === 403) {
-    const metadata = error.data;
-    return metadata && typeof metadata === "object" ? "invalid-request" : "auth";
+    return metadataOf(error.data) ? "invalid-request" : "auth";
   }
   if (status === 400 || status === 404 || status === 413 || status === 422) {
     return "invalid-request";
@@ -129,6 +130,21 @@ function statusKind(status: number | undefined, error: ErrorLike): ProviderError
     return "unavailable";
   }
   return "unknown";
+}
+
+/** What OpenRouter says about a failure. The SDK hands over the whole body for a refused request, and only its `error` mid-stream. */
+function metadataOf(data: unknown): { reasons?: unknown } | undefined {
+  const body = data as { error?: { metadata?: unknown }; metadata?: unknown } | null | undefined;
+  const metadata = body?.error?.metadata ?? body?.metadata;
+  return typeof metadata === "object" && metadata !== null ? metadata : undefined;
+}
+
+/**
+ * Whether a 403 came from a content filter. OpenRouter answers a spent budget with the same status, so only the
+ * list of reasons it gives for flagging the input tells the two apart.
+ */
+function isModeration(status: number, data: unknown): boolean {
+  return status === 403 && Array.isArray(metadataOf(data)?.reasons);
 }
 
 function isAbortError(error: unknown, signal?: AbortSignal): boolean {
@@ -164,6 +180,7 @@ export function toProviderError(error: unknown, signal?: AbortSignal, secret?: s
       provider: "openrouter",
       kind,
       retryAfterMs,
+      isBlocked: isModeration(status, source.data),
       cause: sanitizeProviderCause(error, status, secret),
     });
   }
@@ -191,6 +208,7 @@ export function streamErrorToProviderError(error: unknown, signal?: AbortSignal,
       error?: unknown;
       code?: unknown;
       message?: unknown;
+      data?: unknown;
       metadata?: unknown;
       status?: unknown;
       statusCode?: unknown;
@@ -201,6 +219,7 @@ export function streamErrorToProviderError(error: unknown, signal?: AbortSignal,
         ? (outer.error as {
             code?: unknown;
             message?: unknown;
+            data?: unknown;
             metadata?: unknown;
             status?: unknown;
             statusCode?: unknown;
@@ -214,7 +233,7 @@ export function streamErrorToProviderError(error: unknown, signal?: AbortSignal,
           status,
           code: value.code,
           message: value.message,
-          data: value.metadata,
+          data: value.data ?? { metadata: value.metadata },
           responseHeaders: value.responseHeaders,
         },
         signal,

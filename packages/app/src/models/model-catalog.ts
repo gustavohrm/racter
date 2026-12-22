@@ -7,8 +7,8 @@ export interface ModelCatalog {
    *
    * @remarks
    * The first call asks the provider and every later one answers from memory. A failed load is not kept, so
-   * the next call asks again. Nothing is written to the browser: docs/specs/providers.md keeps no model list
-   * of its own, because it would be wrong by next Tuesday.
+   * the next call asks again. Nothing is written to the browser: docs/specs/providers.md reads which
+   * models exist and what they cost live, because a kept list would be wrong by next Tuesday.
    *
    * @throws The provider's `ProviderError`, as {@link TextProvider.listModels} does.
    */

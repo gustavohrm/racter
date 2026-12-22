@@ -5,6 +5,8 @@ import { createCharacterTask, DraftArea, DraftFromIdea, MissingWriterNote, useWr
 import type { DraftBrief, MissingWriter } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
+import { createUseMeter } from "../models/use-meter";
+import type { UseMeter } from "../models/use-meter";
 import { PicturePicker } from "../pictures";
 import { useServices } from "../services";
 import { LONG_TEXT_MAX, NAME_MAX, PERSONALITY_TEXT_MAX, RELATIONSHIP_LEVELS } from "../stories/schema";
@@ -102,14 +104,16 @@ export function CharacterEditor({ character }: { character: Character | undefine
     const { signal } = controller;
     setMissing(undefined);
     setIsDrafting(true);
+    let meter: UseMeter | undefined;
     try {
       const model = await findWriter(chosenId);
       if (typeof model === "string") {
         setMissing(model);
         return;
       }
+      meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id });
       const result = await draftPersonality({
-        provider,
+        provider: meter.provider,
         model,
         name: basics.name.trim(),
         description: basics.description,
@@ -124,6 +128,7 @@ export function CharacterEditor({ character }: { character: Character | undefine
       }
     } finally {
       setIsDrafting(false);
+      await meter?.settle("draft");
     }
   }
 

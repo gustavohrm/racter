@@ -69,7 +69,7 @@ Using a ChatGPT or Claude plan instead of an API key is planned for the desktop 
 
 ## Storage
 
-Everything Racter keeps goes through `@codenhub/store`: characters, personas, stories, messages, memory, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
+Everything Racter keeps goes through `@codenhub/store`: characters, personas, stories, messages, memory, the record of what each model did, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
 
 | Key                   | Holds                                                                                                             | Owner                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -83,7 +83,7 @@ Why IndexedDB for stories: a long roleplay is megabytes of text and embeddings, 
 
 The store is key-value, with no indexes and no transactions across keys, so the layout does without both:
 
-- Characters, personas, stories, and the key are stored one record per id. A story's messages and its memory versions are stored under prefixes of their own per story, one record each, with a key that sorts in the order they were written. Listing them lists the keys under the prefix and reads them together, which stands in for an index.
+- Characters, personas, stories, the uses of a model, and the key are stored one record per id. A use is written once per reply, draft, or memory update rather than added to a running total, so two tabs never overwrite each other's count. A story's messages and its memory versions are stored under prefixes of their own per story, one record each, with a key that sorts in the order they were written. Listing them lists the keys under the prefix and reads them together, which stands in for an index.
 - Deleting a story deletes the story's own record first and its messages and memory after. A failure in between leaves records that no story points to, which the interface never shows and a later cleanup finds by their prefix, never a story with parts missing. That stands in for the transaction. Deleting a character deletes its stories first, each the same way, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone.
 - Writes to the same key from two tabs overwrite each other, and the last one wins. With one record per message and per memory entry, that reaches only records that are rewritten whole, such as a story's own record. Memory is stored as versions that are added, never rewritten, as [Simulation](specs/simulation.md#memory) records.
 - Changes to one story are made one at a time across tabs, under a browser lock named for the story (the Web Locks API). This covers a reply, a regeneration, an edit, a delete, a memory correction, a reflection, a re-embedding, and a change of the story's model. Without the lock, a tab that read the story before another tab changed it writes from what it read, which restores a deleted story, a deleted fact, or memory of a message the user edited away. A send made while another tab holds the lock waits and shows as thinking. Within one tab the changes queue in the order they were made, and the browser lock is taken after that, so a tab never waits on itself. A browser without the API falls back to the queue within the tab. Rejected: one tab per story, with a takeover screen in the others, which adds a screen state and a takeover flow to prevent what the lock already prevents.
@@ -156,6 +156,7 @@ The app routes in the browser with React Router, in its declarative mode, from t
 | `/stories/new`, `/stories/:storyId`                                                           | Starting a story, and playing one.                         |
 | `/characters`, `/characters/new`, `/characters/:characterId`, `/characters/:characterId/edit` | The characters, creating one, one's page, and editing one. |
 | `/personas`                                                                                   | The personas.                                              |
+| `/models`, `/models/<model id>`                                                               | The models, and one's page. A model id contains a slash.   |
 | `/settings`                                                                                   | Settings.                                                  |
 | `/connect/openrouter`                                                                         | Where OpenRouter's sign-in sends the user back to.         |
 | Any other path                                                                                | A page that says it was not found.                         |
