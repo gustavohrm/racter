@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
 ---
 
@@ -23,7 +23,7 @@ The Chat mode is designed in [Stories](specs/stories.md) and [Simulation](specs/
 
 The Chat mode, finished, text only, that someone can open at `racter.coden.dev`, connect a key, and play a story in, with a character who stays the same someone for a thousand messages. Not a plain chat with the person added later: a character without memory and personality is the text box the section above describes, and shipping that first would be shipping what Racter exists to replace. Done when all of this works:
 
-- **The evaluation:** long scripted stories with probes, scored by a judge model, so that every part of the simulation is measured rather than argued, as [Evaluation](specs/evaluation.md) describes. The MVP ships with the harness built and tested, one approved transcript, a calibrated judge, and a first run in which the full pipeline beats the baseline. The rest of the transcripts, the ablations, and the open questions in [Simulation](specs/simulation.md#open-questions) are settled after it, one run at a time, and until then the simulation plays on the starting values Simulation records. Measuring everything before the release would hold it behind days of reading 300-message transcripts, while the run that matters most, whether the whole design beats what other apps do, still comes first.
+- **The evaluation:** long scripted stories with probes, scored by a judge model, so that every part of the simulation is measured rather than argued, as [Evaluation](specs/evaluation.md) describes. The MVP ships with the harness built and tested, one approved transcript, and [a first run](../apps/eval/reports/2026-12-20-harbour-7b367e5e.md) of the full pipeline against the baseline. In that run the full pipeline answered more questions about earlier events right on two of the three models and matched the baseline on the third, a lead one transcript is too small to count as a difference. Its judged half is unscored, since the judge is not calibrated yet. The rest of the transcripts, the ablations, and the open questions in [Simulation](specs/simulation.md#open-questions) are settled after it, one run at a time, and until then the simulation plays on the starting values Simulation records. Measuring everything before the release would hold it behind days of reading 300-message transcripts, while the run that matters most, whether the whole design beats what other apps do, still comes first.
 - **Stories:** characters, personas, and stories, created, played, listed, resumed, and deleted, as [Stories](specs/stories.md) describes.
 - **The person simulation:** the reply pipeline, memory, personality, and emotions, as [Simulation](specs/simulation.md) describes.
 - **OpenRouter:** connecting a key, the model list with prices, and streamed replies, as [Providers](specs/providers.md) describes. One OpenRouter key reaches most models.
@@ -38,6 +38,7 @@ The MVP is a preview. These land before anything is called stable:
 
 - **Direct providers:** OpenAI, Anthropic, and Google, behind the same contract as OpenRouter.
 - **Humour, and the rest of the person:** the modules [Simulation](specs/simulation.md) does not cover yet, each with its own spec, and each measured by the evaluation.
+- **A judge that agrees with people:** calibration asks a person and the judge which reply does better at what each probe checks, and needs them to agree on 80% of pairs. The first try reached 59%, on a story its reader did not enjoy: on most pairs they split, the judge followed the check and the reader followed taste in length and humour. Readers who enjoy the story, more than one of them, or checks that leave less room for taste come first, along with enough transcripts for a lead like the first run's to count.
 - **The Lore mode:** one to many, with a universe, a cast, and a story written around the user.
 - **Images:** pictures of scenes and characters, inline in the story, with the user's image provider and key.
 - **Voice:** characters read aloud on request, with the user's speech provider and key, and voice settings that stick.
