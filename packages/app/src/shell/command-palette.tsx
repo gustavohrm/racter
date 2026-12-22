@@ -19,7 +19,7 @@ interface Command {
   /** What else it answers to, and what tells it apart from another with the same label. */
   detail?: string;
   icon?: string;
-  picture?: { name: string; src: string | undefined };
+  picture?: { name: string; src: string | undefined; hue: number | undefined };
   run: () => void;
 }
 
@@ -76,7 +76,7 @@ export function CommandPalette({ library, onClose }: { library: Library | undefi
           group: "stories",
           label: story.title || name,
           detail: story.title ? name : undefined,
-          picture: { name, src: character?.picture },
+          picture: { name, src: character?.picture, hue: character?.hue },
           run: open(`/stories/${story.id}`),
         };
       }),
@@ -84,7 +84,7 @@ export function CommandPalette({ library, onClose }: { library: Library | undefi
         id: `character-${character.id}`,
         group: "characters",
         label: character.name,
-        picture: { name: character.name, src: character.picture },
+        picture: { name: character.name, src: character.picture, hue: character.hue },
         run: open(`/characters/${character.id}`),
       })),
       { id: "new-story", icon: "ic-phosphor-plus", label: t("home.new"), run: open("/stories/new") },
@@ -196,7 +196,12 @@ export function CommandPalette({ library, onClose }: { library: Library | undefi
                   }}
                 >
                   {command.picture ? (
-                    <Avatar picture={command.picture.src} name={command.picture.name} size="xs" />
+                    <Avatar
+                      picture={command.picture.src}
+                      hue={command.picture.hue}
+                      name={command.picture.name}
+                      size="xs"
+                    />
                   ) : (
                     <i className={command.icon} aria-hidden="true" />
                   )}

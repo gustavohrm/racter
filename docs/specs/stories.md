@@ -26,10 +26,12 @@ A character holds:
 | Description      | Yes      | Free text: who they are, their past, how they come across. What the author writes.                                                                       |
 | Personality      | Yes      | The structured profile [Simulation](simulation.md#personality) reads: traits, values, fears, wants, voice, limits, reactions to stress, and temperament. |
 | Picture          | No       | Shown in lists and beside the character's messages.                                                                                                      |
+| Color            | No       | The hue, in whole degrees from 0 to 359, that tints their initial and the light behind their stories. Left out, it comes from the name.                  |
 | Default scenario | No       | Where and when a new story starts, and what is going on. A new story copies it and can change it.                                                        |
 | Opening message  | No       | What the character says first. A new story copies it and can change it.                                                                                  |
 | Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                                          |
 
+- A character can start from an idea: a sentence from the author, from which the model writes the name, the description, the scenario, the opening message, and the example dialogue, and then the personality. What the author has already filled in stays as it is. [Drafting](#drafting) has the rest.
 - The personality is drafted by the model from the description when the character is saved, and shown for the author to correct. Writing a character stays writing a description; the structure is there for the model, and the author has the last word on it. Drafting it needs a connected key, so creating a character does too, as playing does; without one, the editor points to Settings. It runs on the model a new story would start with, as [Providers](providers.md#models) describes; with none chosen yet, the editor asks for one first, and that choice is then the model the next new story starts with. Rejected: a model of Racter's choosing, which would bill the user for a model they never picked.
 - Editing a character reaches every story that uses it, from the next reply. What happened inside a story is that story's memory, so an edit fixes who the character is without rewriting anyone's history.
 - Deleting a character deletes every story that uses it, after one confirmation that names the character and says how many stories go with it. It cannot be undone.
@@ -38,7 +40,7 @@ Rejected: **a copy of the character in each story**, which the first version of 
 
 ## Personas
 
-A persona holds a name, a description, and an optional picture. You can keep several, and one is the default for new stories. The first persona saved is the default, since a story needs one and nobody has chosen yet; any other can be made the default when it is saved. Personas are managed on their own screen.
+A persona holds a name, a description, an optional picture, and an optional color, as a character does. You can keep several, and one is the default for new stories. The first persona saved is the default, since a story needs one and nobody has chosen yet; any other can be made the default when it is saved. Personas are managed on their own screen.
 
 - A story's persona is chosen when it starts and does not change. Who you are is part of what happened; to change details, edit the persona.
 - Editing a persona reaches every story that uses it, from the next reply.
@@ -62,19 +64,33 @@ A story holds its character, its persona, a title, a scenario, the model it play
   - A link opens in a new tab, with `rel="noopener noreferrer"`, and an address with a scheme the renderer does not know, such as `javascript:`, is removed, so the link shows as its text.
   - An image is never loaded, since fetching it would send the user's address to whoever the model named. It shows as its description.
 - The composer sends with Enter on a device with a keyboard, and Shift+Enter starts a new line. On a touch screen, Enter starts a new line and the Send button sends, because there is no Shift to reach for on a phone keyboard. Enter does not send while a text is being composed with an input method.
+- The model's name stands under the message box and opens the list of models right there, so changing the model takes no trip to the details panel. The Story tab opens the same list, as [Providers](providers.md#models) describes.
 - Sending a message runs the reply pipeline [Simulation](simulation.md#a-reply) describes, and streams the character's reply as [Providers](providers.md#replies) describes, including stopping a reply and retrying a failed one. While the steps before the reply run, the story shows that the character is thinking.
 - Any message can be edited or deleted, and the latest reply regenerated, which replaces it. Deleting always asks first, since it cannot be undone. The character's memory is then rebuilt from that message on, as [Simulation](simulation.md#memory) describes, so the character remembers the story as it now reads. Rebuilding runs a reflection for each reply after the change, which costs requests on a change far back in a long story, so a change with replies after it first says how many replies will be reflected again, and a delete with none after it says only that the message goes.
 - The story's details panel, closed by default, has four tabs, because one list of everything put the scene and the mood, which change with each reply, a long scroll away from the facts:
   - **Now:** the mood and the relationship, the scene, and the open intentions.
   - **Memory:** the facts, the beliefs, the episodes, newest first, and the summary, with a search by words once there are more than a dozen.
   - **Thoughts:** the last reply's appraisal and what was recalled for it.
-  - **Story:** the model the story plays on, which can be changed there, as [Providers](providers.md#models) describes, the scenario, and the persona. The model's name under the message box leads there too.
+  - **Story:** the model the story plays on, the scenario, and the persona.
 - Each entry of the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes, has its correction and, where it can be removed, its delete. The panel says that an entry is used from the next reply on, and that a correction does not change a reply already written.
 - When a reflection did not finish, the story says that the character's memory is behind and offers to catch up, which costs requests. When the embedding model cannot be loaded, it says that recall falls back to matching words, as [Simulation](simulation.md#recall) describes. When the model could not update the summary of the story so far, it says so, and that the summary is tried again in a few replies, as [Simulation](simulation.md#memory) describes.
 
+## Drafting
+
+Knowing what a scene or a person should be is one skill, and describing it well is another, and good replies depend on the second. So the model can write every long text in the app: a character's description, scenario, opening message, example dialogue, and each part of the personality; a persona's description; a new story's scenario and opening message; and the player's own next message.
+
+- **From what:** an empty field offers Draft, which writes from the rest of the form. A field with text in it offers Improve, which takes that text as the author's notes, keeps every fact in them, and writes in the language they are in.
+- **Where:** in the field itself, as the text arrives. The author reads it where it will be used, and there is no second window to copy from.
+- **After it:** Undo puts back what was there before the first draft, Shorter and a change in the author's own words write it again, Another take starts over from the same notes, and Keep closes the choices. Stop keeps the text received so far. A draft that fails puts back what was there and says why.
+- **Nothing is sent or saved by a draft.** The player presses Send, and the author presses Save.
+- **The player's message** is drafted from what the player can see: the two descriptions, the scenario, and the last 30 messages, each cut to its last 2,000 characters. It follows the way the player's earlier messages are written. What the character remembers, feels, and thinks is left out, because a draft that used it would give it away.
+- **Which model:** in a story, the one the story plays on; anywhere else, the one the next new story starts with. With none chosen yet, the field asks for one, as the personality does. Rejected: a model for drafts alone, a second choice to explain before the first draft.
+- A draft is one request, billed by the provider like a reply. The interface says so where a story starts.
+- The prompts ask for no kind of content and against none, as [Content](content.md#your-provider-your-rules) says of every prompt.
+
 ## Screens
 
-- **Around every screen:** the four places, Stories, Characters, Personas, and Settings. On a wide screen they are one list in a sidebar, under the name with the search and New story beside it, and over the eight stories played last, so changing stories is one press; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
+- **Around every screen:** the four places, Stories, Characters, Personas, and Settings. On a wide screen they are one list in a sidebar, under the name with the search and New story beside it, and over the eight stories played last, so changing stories is one press. The place the user is in is always marked, and a story that is not among those eight marks Stories; on a phone they are tabs at the bottom, which leave while a story plays. Ctrl+K, or Command+K on a Mac, opens a search that goes to any story, character, or screen.
 - **Stories,** the first screen: stories, most recently played first, each with its title, the character's name and picture, and when it was last played. The latest one is large and quotes the message it stopped at. Opening one resumes it where it stopped. Empty, it shows what comes before a first story, in order, with what is done marked: connecting a key, making a character, starting the story. Each story can be deleted from its menu, after a confirmation that says its messages and everything the character remembered go with it, and that it cannot be undone.
 - **Characters:** every character, as portraits. Each has a page of its own, with who they are, their stories, their personality, and New story, and an editor behind Edit. The editor asks for a name and a description first; how stories start is optional, and stays folded until it is opened or has something in it.
 - **A story:** the conversation, with the details panel.
@@ -91,21 +107,23 @@ For each reply, the model is sent the character, the persona, which it MUST NOT 
 
 Everything stays in the browser that created it. Racter has no server and no account, so nothing is synced, backed up, or recoverable anywhere else.
 
-| What        | Where          | Contains                                                                                                                               |
-| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Characters  | IndexedDB      | Every field above, the picture as an image of at most 512 pixels on its longer side, and when it was created and edited.               |
-| Personas    | IndexedDB      | Name, description, picture, and whether it is the default.                                                                             |
-| Stories     | IndexedDB      | Title, scenario, the character and persona it uses, the model, and when it was created and last played.                                |
-| Messages    | IndexedDB      | The story it belongs to, who wrote it, its text, and when.                                                                             |
-| Memory      | IndexedDB      | Each story's memory and state, with their embeddings, as [Simulation](simulation.md#memory) describes.                                 |
-| API key     | IndexedDB      | The provider's key and when it was added.                                                                                              |
-| Preferences | `localStorage` | The model for the next new story, and whether the storage notice was dismissed, as [Architecture](../architecture.md#storage) records. |
+| What        | Where          | Contains                                                                                                                 |
+| ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Characters  | IndexedDB      | Every field above, the picture as an image of at most 512 pixels on its longer side, and when it was created and edited. |
+| Personas    | IndexedDB      | Name, description, picture, and whether it is the default.                                                               |
+| Stories     | IndexedDB      | Title, scenario, the character and persona it uses, the model, and when it was created and last played.                  |
+| Messages    | IndexedDB      | The story it belongs to, who wrote it, its text, and when.                                                               |
+| Memory      | IndexedDB      | Each story's memory and state, with their embeddings, as [Simulation](simulation.md#memory) describes.                   |
+| API key     | IndexedDB      | The provider's key and when it was added.                                                                                |
+| Preferences | `localStorage` | The model for the next new story and the favorite models, as [Architecture](../architecture.md#storage) records.         |
 
 A picture is scaled down in the browser before it is stored, because a phone photo is several megabytes and nobody needs that many pixels in a list.
 
 The only data that leaves the browser is a request to the user's provider, sent with the key. What the provider keeps, logs, or trains on is between the user and the provider, under the provider's terms.
 
-The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so where it matters, in plain words, in a notice that says where the data lives, that there is no server to restore it from, and that clearing site data deletes it all. The notice shows in Settings always, when starting the first story, and in a story while the user has one story at most, until the user dismisses it there. The dismissal is a preference, in `localStorage`, so it is kept for the browser and not for the story. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
+The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so in plain words in two places: always in Settings, with where the data lives and that there is no server to restore it from, and in one line under Start on the first new story. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
+
+Until 2026-12-22 the notice was also a card inside the first story, shown until it was dismissed. It stood between the player and the scene at the moment the story had to win them over, and said again what the page before it had just said.
 
 Exporting and importing is planned, as the [roadmap](../roadmap.md) records. Until then, a story lives exactly as long as the browser's storage does.
 

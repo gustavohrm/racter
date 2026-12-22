@@ -51,7 +51,12 @@ export function CharactersPage() {
             <li key={character.id}>
               <Link className="wall-card" to={`/characters/${character.id}`}>
                 <span className="wall-frame">
-                  <Portrait picture={character.picture} name={character.name} characterId={character.id} />
+                  <Portrait
+                    picture={character.picture}
+                    hue={character.hue}
+                    name={character.name}
+                    characterId={character.id}
+                  />
                 </span>
                 <strong className="wall-name">{character.name}</strong>
                 <span className="wall-text">{excerpt(character.description, SUMMARY_MAX)}</span>

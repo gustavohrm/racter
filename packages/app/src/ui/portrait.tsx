@@ -10,11 +10,14 @@ import { hueOf, initialOf } from "./tint";
  */
 export function Portrait({
   picture,
+  hue,
   name,
   characterId,
   isSubject = false,
 }: {
   picture: string | undefined;
+  /** The colour chosen for them, or `undefined` for the one their name gives. */
+  hue?: number;
   name: string;
   characterId?: string;
   isSubject?: boolean;
@@ -27,7 +30,7 @@ export function Portrait({
     <span
       aria-hidden="true"
       className="portrait plate"
-      style={{ "--tint-hue": hueOf(name) } as CSSProperties}
+      style={{ "--tint-hue": hue ?? hueOf(name) } as CSSProperties}
       {...marks}
     >
       <span>{initialOf(name)}</span>

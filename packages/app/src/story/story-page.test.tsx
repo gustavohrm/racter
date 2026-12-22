@@ -219,7 +219,7 @@ describe("sending a message", () => {
     const { services } = await setup();
     renderStory(services);
 
-    expect(await screen.findByText(/provider bills each reply/)).toBeVisible();
+    expect(await screen.findByText(/provider bills each reply and draft/)).toBeVisible();
   });
 
   it("keeps the words written so far when stopped, and marks the reply as stopped", async () => {
@@ -562,39 +562,51 @@ describe("what the character remembers", () => {
   });
 });
 
-describe("the storage notice", () => {
-  it("shows on the first story until it is dismissed, and then never again", async () => {
-    const { services } = await setup();
-    const first = renderStory(services);
+describe("drafting the player's message", () => {
+  async function setupWithKey(options: Options = {}) {
+    const made = await setup(options);
+    // Obviously not a key any provider issued.
+    await made.services.storage.keys.put({ provider: "openrouter", key: "fake-key-for-tests-0000", addedAt: 1 });
+    return made;
+  }
 
-    expect(await screen.findByRole("heading", { name: "Your data" })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Got it" }));
-    expect(screen.queryByRole("heading", { name: "Your data" })).not.toBeInTheDocument();
-    first.unmount();
+  it("writes in the box from the story so far, and sends nothing until the player does", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING, QUESTION, ANSWER] });
+    provider.stream({ chunks: ["*squints* ", "Whose boat?"] });
     renderStory(services);
 
-    await screen.findByRole("heading", { level: 1, name: "Landfall" });
-    expect(screen.queryByRole("heading", { name: "Your data" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Draft: Your message" }));
+
+    await screen.findByRole("button", { name: "Keep" });
+    expect(screen.getByRole("textbox", { name: "Your message" })).toHaveValue("*squints* Whose boat?");
+    expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
+    const drafts = provider.requests.filter(({ operation }) => operation === "stream");
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.messages[0]!.content).toContain("A fishing boat.");
   });
 
-  it("shows the first sentence, and keeps the rest behind More until it is opened", async () => {
-    const { services } = await setup();
+  it("asks for the draft again on Enter in the change, and does not send the message", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING, QUESTION, ANSWER] });
+    provider.stream({ chunks: ["Whose boat?"] }, { chunks: ["Whose is it?"] });
     renderStory(services);
+    await userEvent.click(await screen.findByRole("button", { name: "Draft: Your message" }));
 
-    expect(await screen.findByText(/kept in this browser, and nowhere else/)).toBeVisible();
-    const rest = screen.getByText(/deletes all of it for good/);
-    expect(rest).not.toBeVisible();
-    await userEvent.click(screen.getByText("More"));
-    expect(rest).toBeVisible();
-    expect(screen.getByText(/Clearing this site.s data/)).toBeVisible();
+    await userEvent.type(await screen.findByLabelText("What should change?"), "Softer{Enter}");
+
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Your message" })).toHaveValue("Whose is it?");
+    });
+    expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
   });
 
-  it("does not show once the user has more than one story", async () => {
-    const { services } = await setup();
-    await services.storage.stories.put(story({ id: "B", title: "Another" }));
+  it("waits while a reply is being written", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING] });
+    const held = provider.hold("appraisal");
     renderStory(services);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
+    await held.reached;
 
-    await screen.findByRole("heading", { level: 1, name: "Landfall" });
-    expect(screen.queryByRole("heading", { name: "Your data" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Your message$/ })).toBeDisabled();
+    held.release();
   });
 });

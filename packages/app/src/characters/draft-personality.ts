@@ -14,13 +14,19 @@ import type { PersonalityDraftInput } from "./personality-prompt";
 export async function draftPersonality({
   provider,
   model,
+  signal,
   ...character
-}: PersonalityDraftInput & { provider: Pick<TextProvider, "generateObject">; model: ModelInfo }): Promise<Personality> {
+}: PersonalityDraftInput & {
+  provider: Pick<TextProvider, "generateObject">;
+  model: ModelInfo;
+  signal?: AbortSignal;
+}): Promise<Personality> {
   return provider.generateObject({
     model,
     instructions: PERSONALITY_INSTRUCTIONS,
     messages: [{ role: "user", content: buildPersonalityMessage(character) }],
     name: "personality",
     schema: PersonalitySchema,
+    signal,
   });
 }

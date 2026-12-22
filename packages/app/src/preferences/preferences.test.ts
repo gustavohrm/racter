@@ -48,33 +48,24 @@ describe("the model for the next new story", () => {
   });
 });
 
-describe("the storage notice", () => {
-  const NOTICE_KEY = "racter:preferences:storageNoticeDismissed";
+describe("the favorite models", () => {
+  const FAVORITES_KEY = "racter:preferences:favoriteModelIds";
 
-  it("is not dismissed on a first visit", async () => {
-    expect(await createPreferences({ driver: memoryDriver() }).isStorageNoticeDismissed()).toBe(false);
+  it("are none on a first visit", async () => {
+    expect(await createPreferences({ driver: memoryDriver() }).getFavoriteModelIds()).toEqual([]);
   });
 
-  it("stays dismissed for a new instance on the same driver", async () => {
+  it("come back in the order they were marked, also for a new instance on the same driver", async () => {
     const driver = memoryDriver();
-    await createPreferences({ driver }).dismissStorageNotice();
+    await createPreferences({ driver }).setFavoriteModelIds(["test/b", "test/a"]);
 
-    expect(await createPreferences({ driver }).isStorageNoticeDismissed()).toBe(true);
+    expect(await createPreferences({ driver }).getFavoriteModelIds()).toEqual(["test/b", "test/a"]);
   });
 
-  it("reads as not dismissed when what is stored is not a yes or no", async () => {
+  it.each(['"test/a"', "{", '[""]', "[1]"])("read as none when what is stored is %s", async (stored) => {
     const driver = memoryDriver();
-    await driver.set(NOTICE_KEY, JSON.stringify("sure"));
+    await driver.set(FAVORITES_KEY, stored);
 
-    expect(await createPreferences({ driver }).isStorageNoticeDismissed()).toBe(false);
-  });
-
-  it("is kept beside the model preference without touching it", async () => {
-    const driver = memoryDriver();
-    const preferences = createPreferences({ driver });
-    await preferences.setNextModelId("test/model");
-    await preferences.dismissStorageNotice();
-
-    expect(await preferences.getNextModelId()).toBe("test/model");
+    expect(await createPreferences({ driver }).getFavoriteModelIds()).toEqual([]);
   });
 });

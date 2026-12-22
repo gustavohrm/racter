@@ -36,9 +36,9 @@ export function StoryCard({
   return (
     <li className={isLatest ? "story-card is-latest" : "story-card"}>
       <Link className="story-link" to={`/stories/${story.id}`} aria-label={isLatest ? undefined : label}>
-        {isLatest ? <Ambient picture={character?.picture} name={name} /> : null}
+        {isLatest ? <Ambient picture={character?.picture} hue={character?.hue} name={name} /> : null}
         <span className="story-frame">
-          <Portrait picture={character?.picture} name={name} characterId={character?.id} />
+          <Portrait picture={character?.picture} hue={character?.hue} name={name} characterId={character?.id} />
         </span>
         <span className="story-text">
           <span className="story-title">{label}</span>

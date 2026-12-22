@@ -10,11 +10,14 @@ import { hueOf, initialOf } from "./tint";
  */
 export function Avatar({
   picture,
+  hue,
   name,
   size = "md",
   characterId,
 }: {
   picture?: string;
+  /** The colour chosen for them, or `undefined` for the one their name gives. */
+  hue?: number;
   name: string;
   size?: "xs" | "sm" | "md" | "lg";
   /** The character's id, on the one avatar of a screen that a portrait can turn into, as `ui/go.ts` describes. */
@@ -27,7 +30,7 @@ export function Avatar({
     <span
       aria-hidden="true"
       className={`avatar avatar-${size} plate`}
-      style={{ "--tint-hue": hueOf(name) } as CSSProperties}
+      style={{ "--tint-hue": hue ?? hueOf(name) } as CSSProperties}
       data-portrait={characterId}
     >
       {initialOf(name)}

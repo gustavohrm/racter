@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router";
+import { useLocation } from "react-router";
 
 import { Lockup } from "../brand/lockup";
 import { useT } from "../i18n";
@@ -28,7 +28,18 @@ const RECENT_MAX = 8;
 export function Sidebar({ library, onSearch }: { library: Library | undefined; onSearch: () => void }) {
   const t = useT();
   const { pathname } = useLocation();
+  const recent = library?.stories.slice(0, RECENT_MAX) ?? [];
   const characters = new Map(library?.characters.map((character) => [character.id, character]));
+
+  // Every screen is part of one of the four places. A story is under Stories, unless its own row below says so.
+  function isAt(to: string): boolean {
+    if (to !== "/") {
+      return pathname === to || pathname.startsWith(`${to}/`);
+    }
+    return (
+      pathname === "/" || (pathname.startsWith("/stories/") && !recent.some(({ id }) => pathname === `/stories/${id}`))
+    );
+  }
 
   return (
     <header className="sidebar">
@@ -42,7 +53,7 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
           tip={`${t("frame.search")} ${shortcutLabel()}`}
           onClick={onSearch}
         />
-        <Link to="/stories/new" className="icon-btn side-new" aria-label={t("home.new")} data-tip={t("home.new")}>
+        <Link to="/stories/new" className="icon-btn" aria-label={t("home.new")} data-tip={t("home.new")}>
           <i className="ic-phosphor-note-pencil" aria-hidden="true" />
         </Link>
       </div>
@@ -50,28 +61,28 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
         <ul>
           {LINKS.map(({ to, icon, label }) => (
             <li key={to}>
-              <NavLink to={to} end={to === "/"} className="side-row">
+              <Link to={to} className="side-row" aria-current={isAt(to) ? "page" : undefined}>
                 <i className={icon} aria-hidden="true" />
                 <span>{t(label)}</span>
-              </NavLink>
+              </Link>
             </li>
           ))}
         </ul>
       </nav>
-      {library && library.stories.length > 0 ? (
+      {recent.length > 0 ? (
         <section className="sidebar-recent" aria-labelledby="recent-heading">
           <h2 id="recent-heading" className="side-caption">
             {t("frame.recent")}
           </h2>
           <ul>
-            {library.stories.slice(0, RECENT_MAX).map((story) => {
+            {recent.map((story) => {
               const character = characters.get(story.characterId);
               const name = character?.name ?? t("home.unknownCharacter");
               const to = `/stories/${story.id}`;
               return (
                 <li key={story.id}>
                   <Link to={to} className="side-row" aria-current={pathname === to ? "page" : undefined}>
-                    <Avatar picture={character?.picture} name={name} size="xs" />
+                    <Avatar picture={character?.picture} hue={character?.hue} name={name} size="xs" />
                     <span className="side-label">{story.title || name}</span>
                   </Link>
                 </li>

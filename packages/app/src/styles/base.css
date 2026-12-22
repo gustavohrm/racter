@@ -369,8 +369,7 @@ fieldset {
 
 .look:has(:focus-visible) .look-view,
 .chip:has(:focus-visible),
-.cast-card:has(:focus-visible) .cast-frame,
-.model-row:has(:focus-visible) {
+.cast-card:has(:focus-visible) .cast-frame {
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }

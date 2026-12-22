@@ -13,21 +13,19 @@ import { StoryScreen } from "./story-screen";
 export function StoryPage() {
   const t = useT();
   const { storyId = "" } = useParams();
-  const { storage, preferences } = useServices();
+  const { storage } = useServices();
   const load = useCallback(async () => {
     const story = await storage.stories.get(storyId);
     if (!story) {
       return undefined;
     }
-    const [character, persona, messages, stories, isDismissed] = await Promise.all([
+    const [character, persona, messages] = await Promise.all([
       storage.characters.get(story.characterId),
       storage.personas.get(story.personaId),
       storage.messages.list(story.id),
-      storage.stories.list(),
-      preferences.isStorageNoticeDismissed(),
     ]);
-    return { story, character, persona, messages, showStorageNotice: !isDismissed && stories.length <= 1 };
-  }, [storage, preferences, storyId]);
+    return { story, character, persona, messages };
+  }, [storage, storyId]);
   const [data, reload] = useResource(load);
 
   if (data.status === "loading") {
@@ -54,15 +52,8 @@ export function StoryPage() {
       </div>
     );
   }
-  const { story, character, persona, messages, showStorageNotice } = data.value;
+  const { story, character, persona, messages } = data.value;
   return (
-    <StoryScreen
-      key={story.id}
-      story={story}
-      character={character}
-      persona={persona}
-      initialMessages={messages}
-      showStorageNotice={showStorageNotice}
-    />
+    <StoryScreen key={story.id} story={story} character={character} persona={persona} initialMessages={messages} />
   );
 }

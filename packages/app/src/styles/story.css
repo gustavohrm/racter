@@ -317,14 +317,6 @@
   background: var(--color-hover);
   font-size: 0.9375rem;
 }
-.notice {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem 1.125rem;
-  border-radius: 1rem;
-  background: var(--color-hover);
-  font-size: 0.9375rem;
-}
 
 /* The box a message is written in floats at the foot of the story, and the words pass out of sight behind it. */
 .story-foot {
@@ -422,9 +414,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   min-height: 2rem;
-  padding-inline: 1rem 0.25rem;
+  padding: 0.25rem 0.25rem 0;
   color: var(--color-quiet);
   font-size: 0.75rem;
 }
@@ -444,39 +436,10 @@
     opacity: 0.25;
   }
 }
-.model-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  max-width: 45%;
-  min-height: 1.625rem;
-  padding: 0 0.5rem;
-  border-radius: 0.5rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
-}
-.model-chip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (hover: hover) {
-  .model-chip:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
-  }
-}
 @media (pointer: coarse) {
   .story-with {
     padding-block: 0.75rem;
     margin-block: -0.75rem;
-  }
-  .model-chip {
-    min-height: 2.75rem;
   }
   .composer-send,
   .composer-input {
@@ -805,16 +768,14 @@
   .story-layout > .ambient {
     position: fixed;
   }
-  /* The model is one tap away in the details; the line under the box has room for one thing on a phone. */
-  .composer-foot {
-    justify-content: center;
-    min-height: 1.5rem;
-    padding: 0.25rem 0 0;
-    text-align: center;
-    text-wrap: balance;
+  /* The line has room for the two things that can be pressed. What a reply costs is said in the model menu too. */
+  .composer-hint:not(:has(.composer-background)) {
+    position: absolute;
+    clip-path: inset(50%);
   }
-  .model-chip {
-    display: none;
+  .composer-foot {
+    gap: 0.5rem;
+    padding: 0.25rem 0 0;
   }
 }
 @media (max-width: 79.99rem) {

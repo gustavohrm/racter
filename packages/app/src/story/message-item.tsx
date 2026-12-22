@@ -13,6 +13,8 @@ export interface MessageItemProps {
   /** Who wrote it, as the story shows them: the persona's name, or the character's. */
   authorName: string;
   authorPicture: string | undefined;
+  /** The colour chosen for the author, for when there is no picture. */
+  authorHue: number | undefined;
   /** Whether this is the latest reply, the only one that can be written again. */
   canRegenerate: boolean;
   /** Whether a reply is on its way, which holds every change until it ends. */
@@ -33,6 +35,7 @@ export function MessageItem({
   message,
   authorName,
   authorPicture,
+  authorHue,
   canRegenerate,
   isBusy,
   isNew,
@@ -100,7 +103,7 @@ export function MessageItem({
         <span className="visually-hidden">{authorName}</span>
       ) : (
         <div className="message-author">
-          <Avatar picture={authorPicture} name={authorName} size="sm" />
+          <Avatar picture={authorPicture} hue={authorHue} name={authorName} size="sm" />
           <strong>{authorName}</strong>
         </div>
       )}

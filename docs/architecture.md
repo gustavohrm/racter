@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-19
+last_updated: 2026-12-22
 scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, and the desktop host.
 ---
 
@@ -71,11 +71,11 @@ Using a ChatGPT or Claude plan instead of an API key is planned for the desktop 
 
 Everything Racter keeps goes through `@codenhub/store`: characters, personas, stories, messages, memory, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
 
-| Key                   | Holds                                                                                                                             | Owner                                                                               |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                                  | `acceptance`, one record.                                                           |
-| `racter:preferences:` | The model the next new story starts with (`nextModelId`) and whether the storage notice was dismissed (`storageNoticeDismissed`). | [Providers](specs/providers.md#models), [Stories](specs/stories.md#what-is-stored). |
-| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                                    | [Shared presentation](#shared-presentation).                                        |
+| Key                   | Holds                                                                                                             | Owner                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                  | `acceptance`, one record.                    |
+| `racter:preferences:` | The model the next new story starts with (`nextModelId`) and the models marked as favorites (`favoriteModelIds`). | [Providers](specs/providers.md#models).      |
+| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                    | [Shared presentation](#shared-presentation). |
 
 A preference that is missing, unreadable, or fails its schema reads as not chosen, never as an error: the interface falls back to its default.
 
@@ -166,7 +166,7 @@ Rejected: keeping the current screen in component state, which loses it on every
 
 ## Shared presentation
 
-The app's stylesheet, `@racter/app/style.css`, imports `@codenhub/styles/tw`, which brings Tailwind CSS v4 with CodenHub's tokens, reset, layout helpers, and component classes. The stylesheet MUST NOT also import `tailwindcss`, which would emit Tailwind's base styles twice. It declares its own folder with `@source`, because a host reaches the package through `node_modules`, where Tailwind does not scan on its own. Brand logos are not in the icons a project gets by default, so the stylesheet asks for the `simple-icons` family by name, and the build emits only the one the app uses.
+The app's stylesheet, `@racter/app/style.css`, imports `@codenhub/styles/tw`, which brings Tailwind CSS v4 with CodenHub's tokens, reset, layout helpers, and component classes. The stylesheet MUST NOT also import `tailwindcss`, which would emit Tailwind's base styles twice. It declares its own folder with `@source`, because a host reaches the package through `node_modules`, where Tailwind does not scan on its own. Brand logos are not in the icons a project gets by default, so the stylesheet asks for the `simple-icons` family by name, and the build emits only the ones the app uses: OpenRouter's, and those of the makers of models that `models/makers.ts` names. A maker without a logo there shows its initial.
 
 Components use the `@codenhub/styles` component classes (`.btn`, `.card`, `.ipt`, and the rest) wherever one fits, and Tailwind utilities for layout. Further CodenHub packages arrive with the first feature that needs them: `@codenhub/theme` for light and dark, `@codenhub/toaster` for toasts and confirmations, `@codenhub/icons` for icons, and `@codenhub/i18n` for interface text.
 

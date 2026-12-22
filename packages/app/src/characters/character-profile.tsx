@@ -58,10 +58,16 @@ export function CharacterProfile({ character }: { character: Character }) {
   return (
     <div className="page profile">
       <title>{`${character.name} · ${t("brand.name")}`}</title>
-      <Ambient picture={character.picture} name={character.name} />
+      <Ambient picture={character.picture} hue={character.hue} name={character.name} />
       <header className="profile-head">
         <div className="profile-frame">
-          <Portrait picture={character.picture} name={character.name} characterId={character.id} isSubject />
+          <Portrait
+            picture={character.picture}
+            hue={character.hue}
+            name={character.name}
+            characterId={character.id}
+            isSubject
+          />
         </div>
         <div className="profile-text">
           <h1 className="profile-name">{character.name}</h1>

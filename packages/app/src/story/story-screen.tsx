@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
-import { useModels } from "../models";
+import { labelOf, ModelButton, useModels } from "../models";
 import { useServices } from "../services";
-import { SimulationError } from "../simulation";
 import type { ThinkingStep } from "../simulation";
 import type { Character, Message, Persona, Story } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
@@ -17,11 +16,12 @@ import { useMediaQuery } from "../ui/use-media-query";
 import { Composer, type ComposerHandle } from "./composer";
 import { DetailsPanel } from "./details-panel";
 import type { DetailsTab } from "./details-panel";
+import { buildMessageBrief } from "./message-brief";
 import { MessageItem } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
-import { StoryNotices } from "./story-notices";
 import { StoryOpening } from "./story-opening";
 import { useFollowBottom } from "./use-follow-bottom";
+import { useModelSwitch } from "./use-model-switch";
 import { useStorySession } from "./use-story-session";
 
 /** The failures whose message tells the user to pick another model, so the card offers the picker. */
@@ -46,8 +46,6 @@ export interface StoryScreenProps {
   /** `undefined` when the persona was deleted after the story began. */
   persona: Persona | undefined;
   initialMessages: Message[];
-  /** Whether to show the storage notice, which the page decides from how many stories exist and what was dismissed. */
-  showStorageNotice: boolean;
 }
 
 /**
@@ -59,15 +57,9 @@ export interface StoryScreenProps {
  * story left behind by a failed reflection mends itself without the user asking. Everything that changes
  * messages goes through the engine, which rebuilds the memory the change affects.
  */
-export function StoryScreen({
-  story: opened,
-  character,
-  persona,
-  initialMessages,
-  showStorageNotice,
-}: StoryScreenProps) {
+export function StoryScreen({ story: opened, character, persona, initialMessages }: StoryScreenProps) {
   const t = useT();
-  const { engine, preferences, storage } = useServices();
+  const { engine } = useServices();
   const [modelId, setModelId] = useState(opened.modelId);
   const story = modelId === opened.modelId ? opened : { ...opened, modelId };
   const session = useStorySession(story.id, initialMessages);
@@ -77,7 +69,6 @@ export function StoryScreen({
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [detailsNotice, setDetailsNotice] = useState("");
-  const [isNoticeShown, setIsNoticeShown] = useState(showStorageNotice);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const composer = useRef<ComposerHandle>(null);
   const detailsHeading = useRef<HTMLHeadingElement>(null);
@@ -96,12 +87,25 @@ export function StoryScreen({
   const personaName = persona?.name ?? t("story.unknownPersona");
   const heading = story.title || characterName;
   const isReplying = reply !== undefined;
-  const announcement = isReplying ? t("story.writing", { name: characterName }) : detailsNotice;
   const last = messages.at(-1);
   const lastReply = messages.findLast((message) => message.author === "character");
   const canReply = character !== undefined;
-  const modelName =
-    (models.status === "ready" ? models.value.find((model) => model.id === modelId)?.name : undefined) ?? modelId;
+  const modelSwitch = useModelSwitch({ storyId: story.id, modelId, onSwitched: setModelId, onProblem: setProblem });
+  const nameModel = (id: string) => {
+    const listed = models.status === "ready" ? models.value.find((model) => model.id === id) : undefined;
+    return labelOf(listed ?? { id, name: id }).name;
+  };
+  const switched = modelSwitch.doneId ? t("story.model.done", { name: nameModel(modelSwitch.doneId) }) : "";
+  const announcement = isReplying ? t("story.writing", { name: characterName }) : detailsNotice || switched;
+  const model = {
+    value: modelSwitch.pendingId ?? modelId,
+    isBusy: modelSwitch.pendingId !== undefined,
+    note: isReplying ? t("story.model.waiting", { name: nameModel(modelId) }) : undefined,
+    onChange: (id: string) => {
+      setDetailsNotice("");
+      void modelSwitch.switchTo(id);
+    },
+  };
 
   // A story reopened with its memory behind, or its search index stale, mends itself in the background.
   useEffect(() => {
@@ -127,14 +131,14 @@ export function StoryScreen({
   // Focus moves into the panel when it opens, and back to the button that opened it when it closes.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (isDetailsOpen && !wasOpen.current && !isModelOpen) {
+    if (isDetailsOpen && !wasOpen.current) {
       detailsHeading.current?.focus();
     }
     if (!isDetailsOpen && wasOpen.current) {
       detailsToggle.current?.focus();
     }
     wasOpen.current = isDetailsOpen;
-  }, [isDetailsOpen, isModelOpen]);
+  }, [isDetailsOpen]);
 
   useEffect(() => {
     if (!isDetailsOpen) {
@@ -241,20 +245,6 @@ export function StoryScreen({
     await withComposerFocus(() => session.regenerate());
   }
 
-  function pickModel() {
-    setDetailsTab("story");
-    setIsDetailsOpen(true);
-    setIsModelOpen(true);
-  }
-
-  async function readModel() {
-    const stored = await storage.stories.get(story.id);
-    if (!stored) {
-      throw new SimulationError("simulation.story-missing");
-    }
-    setModelId(stored.modelId);
-  }
-
   async function catchUp() {
     setProblem(undefined);
     setIsCatchingUp(true);
@@ -269,15 +259,6 @@ export function StoryScreen({
     }
   }
 
-  async function dismissNotice() {
-    setIsNoticeShown(false);
-    try {
-      await preferences.dismissStorageNotice();
-    } catch {
-      // It shows again next time, which is a nuisance and not a loss.
-    }
-  }
-
   const isMemoryBehind = status?.isMemoryBehind === true && !isReplying;
   const isWorking = isCatchingUp || status?.activity === "reflecting";
   const disabledNote = canReply ? undefined : t("story.composer.noCharacter");
@@ -287,13 +268,19 @@ export function StoryScreen({
   return (
     <div className="story-layout" data-details={isDetailsOpen ? "" : undefined}>
       <title>{`${heading} · ${t("brand.name")}`}</title>
-      <Ambient picture={character?.picture} name={characterName} isWorking={isReplying} />
+      <Ambient picture={character?.picture} hue={character?.hue} name={characterName} isWorking={isReplying} />
       <div className="story-main" ref={scroll} inert={panelIsSheet}>
         <header className="story-header">
           <Link to="/" className="icon-btn story-back" aria-label={t("story.back")}>
             <i className="ic-phosphor-caret-left" aria-hidden="true" />
           </Link>
-          <Avatar picture={character?.picture} name={characterName} size="sm" characterId={character?.id} />
+          <Avatar
+            picture={character?.picture}
+            hue={character?.hue}
+            name={characterName}
+            size="sm"
+            characterId={character?.id}
+          />
           <div className="story-heading">
             <h1>{heading}</h1>
             {story.title && character ? (
@@ -317,7 +304,6 @@ export function StoryScreen({
 
         <div className="story-column">
           <StoryOpening story={story} character={character} name={characterName} />
-          {isNoticeShown ? <StoryNotices onDismiss={() => void dismissNotice()} /> : null}
           {persona === undefined ? <p className="hint">{t("story.composer.noPersona")}</p> : null}
 
           <ol className="story-log" role="log" aria-label={t("story.log")}>
@@ -327,6 +313,7 @@ export function StoryScreen({
                 message={message}
                 authorName={message.author === "user" ? personaName : characterName}
                 authorPicture={message.author === "user" ? persona?.picture : character?.picture}
+                authorHue={message.author === "user" ? persona?.hue : character?.hue}
                 canRegenerate={canReply && message.id === lastReply?.id && message.id === last?.id}
                 isBusy={isReplying}
                 isPicked={message.id === pickedId}
@@ -342,7 +329,7 @@ export function StoryScreen({
             {reply ? (
               <li className="message message-character" data-new="" aria-hidden="true">
                 <div className="message-author">
-                  <Avatar picture={character?.picture} name={characterName} size="sm" />
+                  <Avatar picture={character?.picture} hue={character?.hue} name={characterName} size="sm" />
                   <strong>{characterName}</strong>
                 </div>
                 <div className="message-body">
@@ -372,7 +359,14 @@ export function StoryScreen({
               message={failure}
               onRetry={needsRetry ? () => void session.retry() : undefined}
               action={
-                MODEL_FAILURES.has(failureCode) ? { label: t("story.model.pick"), onClick: pickModel } : undefined
+                MODEL_FAILURES.has(failureCode)
+                  ? {
+                      label: t("story.model.pick"),
+                      onClick: () => {
+                        setIsModelOpen(true);
+                      },
+                    }
+                  : undefined
               }
             />
           ) : null}
@@ -418,21 +412,13 @@ export function StoryScreen({
             storyId={story.id}
             personaName={personaName}
             background={isWorking && !isReplying ? t("story.behind.working") : undefined}
-            aside={
-              <button
-                type="button"
-                className="model-chip"
-                aria-label={t("story.model.chip", { name: modelName })}
-                onClick={pickModel}
-              >
-                <span>{modelName}</span>
-                <i className="ic-phosphor-caret-down" aria-hidden="true" />
-              </button>
-            }
+            aside={<ModelButton look="chip" {...model} isOpen={isModelOpen} onOpenChange={setIsModelOpen} />}
             isReplying={isReplying}
             disabledNote={disabledNote}
             onSend={(text, restore) => void send(text, restore)}
             onStop={session.stop}
+            modelId={modelId}
+            getBrief={() => buildMessageBrief({ story, character, persona, personaName, characterName, messages })}
           />
         </div>
       </div>
@@ -473,10 +459,16 @@ export function StoryScreen({
               onChanged={(done) => {
                 setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
               }}
-              isReplying={isReplying}
-              isModelOpen={isModelOpen}
-              onModelOpenChange={setIsModelOpen}
-              onModelSwitched={readModel}
+              model={
+                <>
+                  <ModelButton look="field" {...model} />
+                  {model.isBusy || switched ? (
+                    <p className="hint">
+                      {model.isBusy ? t("story.model.waiting", { name: nameModel(modelId) }) : switched}
+                    </p>
+                  ) : null}
+                </>
+              }
             />
           </aside>
         </>

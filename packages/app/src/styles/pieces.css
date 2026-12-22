@@ -47,8 +47,7 @@
   padding: 1rem;
 }
 .sheet > * + .sheet-row,
-.sheet > li + li,
-.sheet-more > .sheet-row {
+.sheet > li + li {
   border-block-start: 1px solid var(--color-hairline);
 }
 .sheet-row {
@@ -135,14 +134,6 @@
   flex: none;
   margin-block-start: 0.125rem;
   font-size: 0.875rem;
-}
-.sheet-more > summary {
-  padding: 0.625rem 1rem;
-  border-block-start: 1px solid var(--color-hairline);
-  color: var(--color-quiet);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
 }
 summary.sheet-row {
   list-style: none;

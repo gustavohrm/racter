@@ -2,12 +2,12 @@ import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
+import { DraftArea } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
-import { ModelChoice } from "../models";
+import { ModelButton } from "../models";
 import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { StorageNotice } from "../settings/storage-notice";
 import { LONG_TEXT_MAX, TITLE_MAX } from "../stories/schema";
 import type { Character, Persona } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
@@ -17,7 +17,6 @@ import { ErrorAlert } from "../ui/error-alert";
 import { useGo } from "../ui/go";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
-import { TextArea } from "../ui/text-area";
 import { CharacterWall } from "./character-wall";
 import { PersonaChoice } from "./persona-choice";
 import type { NewPersona } from "./persona-choice";
@@ -103,6 +102,14 @@ function NewStoryForm({
   const [saving, setSaving] = useState(false);
   const character = characters.find((candidate) => candidate.id === characterId);
 
+  const persona = personas.length === 0 ? newPersona : personas.find((candidate) => candidate.id === personaId);
+  /** Who a drafted scene or first line is about. */
+  const cast = [
+    { label: "The character", text: character && `${character.name}\n${character.description}` },
+    { label: "How the character talks", text: character?.personality.voice },
+    { label: "The player's character", text: persona?.name.trim() && `${persona.name}\n${persona.description}` },
+  ];
+
   function chooseCharacter(id: string) {
     setCharacterId(id);
     const chosen = characters.find((candidate) => candidate.id === id);
@@ -169,27 +176,34 @@ function NewStoryForm({
 
   return (
     <form className="setup-form" noValidate onSubmit={(event) => void submit(event)}>
-      {character ? <Ambient key={character.id} picture={character.picture} name={character.name} /> : null}
+      {character ? (
+        <Ambient key={character.id} picture={character.picture} hue={character.hue} name={character.name} />
+      ) : null}
       <CharacterWall characters={characters} value={characterId} onChange={chooseCharacter} />
 
       {character ? (
         <div className="setup-body">
           <div className="setup-scene">
-            <TextArea
+            <DraftArea
               id="story-scenario"
               label={t("newStory.scenario")}
               value={scenario}
               rows={4}
               max={LONG_TEXT_MAX}
+              placeholder={t("drafting.placeholder")}
+              modelId={modelId}
+              getBrief={() => ({ kind: "scenario", facts: [...cast, { label: "Opening message", text: opening }] })}
               onChange={setScenario}
             />
-            <TextArea
+            <DraftArea
               id="story-opening"
               label={t("newStory.opening")}
               hint={t("newStory.openingHint", { name: character.name })}
               value={opening}
               rows={4}
               max={LONG_TEXT_MAX}
+              modelId={modelId}
+              getBrief={() => ({ kind: "opening", facts: [...cast, { label: "Scenario", text: scenario }] })}
               onChange={setOpening}
             />
           </div>
@@ -200,8 +214,9 @@ function NewStoryForm({
               onChange={setPersonaId}
               created={newPersona}
               onCreate={setNewPersona}
+              modelId={modelId}
             />
-            <ModelChoice value={modelId} onChange={setModelId} />
+            <ModelButton look="field" value={modelId} onChange={setModelId} />
             <div className="field">
               <label className="label" htmlFor="story-title">
                 {t("newStory.storyTitle")}
@@ -228,12 +243,12 @@ function NewStoryForm({
             <button type="submit" className="btn primary" disabled={saving}>
               {t("newStory.start")}
             </button>
+            {isFirst ? <p className="hint">{t("newStory.kept")}</p> : null}
           </div>
         </div>
       ) : (
         <p className="first-lead">{t("newStory.chooseCharacter")}</p>
       )}
-      {isFirst ? <StorageNotice isCompact /> : null}
     </form>
   );
 }

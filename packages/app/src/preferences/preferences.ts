@@ -1,10 +1,13 @@
 import { createStore, StoreError } from "@codenhub/store";
 import type { StoreDriver } from "@codenhub/store";
-import { boolean, string } from "@codenhub/validation";
+import { array, string } from "@codenhub/validation";
 
 const NEXT_MODEL_KEY = "nextModelId";
 const ModelIdSchema = string({ min: 1, max: 200 });
-const STORAGE_NOTICE_KEY = "storageNoticeDismissed";
+const FAVORITES_KEY = "favoriteModelIds";
+/** More favorites than anybody keeps, and few enough to read at once. */
+export const FAVORITES_MAX = 200;
+const FavoritesSchema = array(ModelIdSchema, { max: FAVORITES_MAX });
 
 /** What Racter remembers between visits that is not a story: docs/specs/stories.md#what-is-stored lists it. */
 export interface Preferences {
@@ -17,13 +20,13 @@ export interface Preferences {
   /** Remembers the model the next new story starts with. Rejects with a `StoreError` when the browser refuses it. */
   setNextModelId(modelId: string): Promise<void>;
   /**
-   * Whether the user dismissed the notice a first story shows about where it is stored.
+   * The models the user marked as favorites, which the model picker shows first.
    *
-   * @returns False until it is dismissed, and also when what is stored is not a yes.
+   * @returns Their ids in the order they were marked. Empty when none is, and when what is stored is not a list of ids.
    */
-  isStorageNoticeDismissed(): Promise<boolean>;
-  /** Remembers that the user dismissed the storage notice. Rejects with a `StoreError` when the browser refuses it. */
-  dismissStorageNotice(): Promise<void>;
+  getFavoriteModelIds(): Promise<string[]>;
+  /** Replaces the favorites. Rejects with a `StoreError` when the browser refuses it, or there are too many. */
+  setFavoriteModelIds(modelIds: readonly string[]): Promise<void>;
 }
 
 /**
@@ -35,7 +38,7 @@ export interface Preferences {
  */
 export function createPreferences({ driver }: { driver: StoreDriver }): Preferences {
   const store = createStore({ driver, prefix: "racter:preferences:", schema: ModelIdSchema });
-  const flags = createStore({ driver, prefix: "racter:preferences:", schema: boolean() });
+  const lists = createStore({ driver, prefix: "racter:preferences:", schema: FavoritesSchema });
 
   return {
     async getNextModelId() {
@@ -51,18 +54,18 @@ export function createPreferences({ driver }: { driver: StoreDriver }): Preferen
     async setNextModelId(modelId) {
       await store.set(NEXT_MODEL_KEY, modelId);
     },
-    async isStorageNoticeDismissed() {
+    async getFavoriteModelIds() {
       try {
-        return (await flags.get(STORAGE_NOTICE_KEY)) === true;
+        return (await lists.get(FAVORITES_KEY)) ?? [];
       } catch (error) {
         if (error instanceof StoreError) {
-          return false;
+          return [];
         }
         throw error;
       }
     },
-    async dismissStorageNotice() {
-      await flags.set(STORAGE_NOTICE_KEY, true);
+    async setFavoriteModelIds(modelIds) {
+      await lists.set(FAVORITES_KEY, [...modelIds]);
     },
   };
 }

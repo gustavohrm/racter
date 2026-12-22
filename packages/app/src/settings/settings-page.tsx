@@ -76,7 +76,7 @@ function DefaultPersona() {
   return (
     <Link className="sheet-row" to="/personas">
       {current ? (
-        <Avatar picture={current.picture} name={current.name} size="sm" />
+        <Avatar picture={current.picture} hue={current.hue} name={current.name} size="sm" />
       ) : (
         <Glyph icon="ic-phosphor-duotone-user-circle" hue={HUES.self} />
       )}

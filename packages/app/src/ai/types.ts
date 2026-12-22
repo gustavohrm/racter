@@ -20,6 +20,8 @@ export interface ModelInfo {
   /** US dollars per million tokens, as listed; `null` when the provider lists none, such as for a router. */
   pricing: { input: number | null; output: number | null };
   supports: ModelSupport;
+  /** Whether the provider names the model among the ones people roleplay with. Left out when it does not say. */
+  isForRoleplay?: boolean;
 }
 
 /** What the provider lists a model as supporting, which decides how the pipeline asks it for things. */

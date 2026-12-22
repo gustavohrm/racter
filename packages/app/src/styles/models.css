@@ -1,0 +1,427 @@
+/* The model in use, wherever it can be changed, and the menu that changes it. */
+
+/* Who made it: their logo where there is one, a letter on a plate of its own where there is not. */
+.maker {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-hover);
+  font-size: 1rem;
+}
+/* These makers draw their logo in black, which a dark plate would swallow. */
+.maker > :is(.ic-simple-icons-anthropic, .ic-simple-icons-moonshotai, .ic-simple-icons-zdotai) {
+  background-color: currentColor;
+}
+.maker.plate {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+/* As a field of a form. */
+.model-field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.625rem;
+  border-radius: 0.75rem;
+  background: var(--color-raised);
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.model-field > .maker {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.125rem;
+}
+.model-field > .ic-phosphor-caret-up-down {
+  flex: none;
+  color: var(--color-quiet);
+}
+.model-field-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.model-field-name {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As a word beside something else, such as the box a message is written in. */
+.model-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 55%;
+  min-height: 1.75rem;
+  margin-inline-start: auto;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.model-chip > .maker {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 0.3125rem;
+  background: none;
+  font-size: 0.875rem;
+}
+.model-chip > .maker.plate {
+  background: linear-gradient(
+    160deg in oklab,
+    light-dark(oklch(56% 0.07 var(--tint-hue)), oklch(42% 0.055 var(--tint-hue))),
+    light-dark(oklch(44% 0.07 var(--tint-hue)), oklch(28% 0.04 var(--tint-hue)))
+  );
+  font-size: 0.6875rem;
+}
+.model-chip .model-field-name {
+  font-size: inherit;
+}
+.model-chip > .ic-phosphor-caret-down {
+  flex: none;
+  transition: rotate 0.24s var(--ease-out);
+}
+.model-chip[aria-expanded="true"] {
+  background: var(--color-chosen);
+  color: var(--color-text);
+}
+.model-chip[aria-expanded="true"] > .ic-phosphor-caret-down {
+  rotate: 180deg;
+}
+.model-field[aria-expanded="true"] {
+  background: var(--color-hover);
+}
+:is(.model-chip, .model-field)[aria-busy="true"] .maker {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@media (hover: hover) {
+  .model-chip:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+  .model-field:hover {
+    background: var(--color-hover);
+  }
+}
+@media (pointer: coarse) {
+  .model-chip {
+    min-height: 2.75rem;
+  }
+}
+
+/* The menu. It unfolds from what opened it, and the page behind stays as it was. */
+.model-menu {
+  position: fixed;
+  inset: var(--menu-top) auto var(--menu-bottom) var(--menu-left);
+  width: var(--menu-width);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--color-raised);
+  color: var(--color-text);
+  box-shadow:
+    var(--shadow-float),
+    0 32px 64px -24px #0006;
+  transform-origin: var(--menu-origin);
+  animation: unfold 0.2s var(--ease-out);
+}
+.model-menu::backdrop {
+  background: none;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.model-menu-box {
+  display: flex;
+  flex-direction: column;
+  max-height: min(34rem, var(--menu-room));
+}
+.model-menu-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.375rem 0 1rem;
+  color: var(--color-quiet);
+}
+.model-menu-search > input {
+  flex: 1;
+  min-width: 0;
+  height: 2.875rem;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+}
+.model-menu-search > input::placeholder {
+  color: var(--color-quiet);
+}
+.model-menu-close {
+  display: none;
+}
+.model-menu-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.75rem 0.625rem;
+  border-block-end: 1px solid var(--color-hairline);
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s,
+    transform 0.12s var(--ease-out);
+}
+.filter-chip:active {
+  transform: scale(0.97);
+}
+.filter-chip[aria-pressed="true"] {
+  background: var(--color-text);
+  box-shadow: none;
+  color: var(--color-background);
+}
+.filter-chip > .ic-phosphor-x {
+  font-size: 0.75rem;
+}
+.filter-count {
+  font-variant-numeric: tabular-nums;
+}
+.model-menu-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.375rem;
+  scrollbar-width: thin;
+}
+.model-menu-list .side-caption {
+  padding: 0.5rem 0.625rem 0.25rem;
+}
+.model-menu-state {
+  padding: 1.25rem 1rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.model-menu-all {
+  width: 100%;
+  min-height: 2.5rem;
+  margin-block-start: 0.25rem;
+  border-radius: 0.625rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.model-menu-foot {
+  flex: none;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 1rem 0.625rem;
+  border-block-start: 1px solid var(--color-hairline);
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+}
+.model-menu-foot > strong {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.model-menu-list > section:first-child:not(:only-child) {
+  padding-block-end: 0.375rem;
+  margin-block-end: 0.375rem;
+  border-block-end: 1px solid var(--color-hairline);
+}
+
+/* A row is two buttons: the model, and the star beside it. */
+.model-row {
+  display: flex;
+  align-items: center;
+  border-radius: 0.625rem;
+}
+.model-row[data-chosen] {
+  background: var(--color-chosen);
+}
+.model-pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.375rem 0 0.375rem 0.625rem;
+  border-radius: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.model-pick:focus-visible,
+.model-star:focus-visible,
+.model-menu-all:focus-visible {
+  outline-offset: -2px;
+}
+.model-text {
+  flex: 1;
+  display: grid;
+  gap: 0.0625rem;
+  min-width: 0;
+}
+/* A name can run to a second line, since two versions of a model often differ only in how it ends. */
+.model-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.model-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: light-dark(oklch(48% 0.13 300), oklch(80% 0.09 300));
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.model-detail {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-prices {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, 3.25rem);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+/* Over the rows' own prices, which end where the star begins. */
+.model-prices.is-head {
+  margin-inline: auto 1.875rem;
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+}
+.model-star {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  color: var(--color-quiet);
+  cursor: pointer;
+}
+.model-star[aria-pressed="true"] {
+  color: light-dark(oklch(62% 0.15 75), oklch(82% 0.14 85));
+}
+.model-star[aria-pressed="true"] > i {
+  animation: pop 0.3s var(--ease-spring);
+}
+@media (hover: hover) {
+  .model-row:not([data-chosen]):hover,
+  .model-menu-all:hover {
+    background: var(--color-hover);
+  }
+  .model-star:hover {
+    color: var(--color-text);
+  }
+}
+@media (pointer: coarse) {
+  .filter-chip {
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+  }
+  .model-star {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .model-prices.is-head {
+    margin-inline-end: 2.375rem;
+  }
+  .model-menu-all {
+    min-height: 2.75rem;
+  }
+}
+
+/* On a phone it comes up from the foot of the screen, under the thumb. */
+@media (max-width: 47.99rem) {
+  .model-menu {
+    inset: auto 0 0;
+    width: 100%;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    animation-name: from-foot;
+    animation-duration: 0.32s;
+  }
+  .model-menu::backdrop {
+    background: light-dark(oklch(30% 0 none / 0.24), oklch(5% 0 none / 0.55));
+    animation: appear 0.2s;
+  }
+  .model-menu-box {
+    height: 82dvh;
+    max-height: none;
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+  .model-menu-search > input {
+    height: 3.25rem;
+    font-size: 1rem;
+  }
+  .model-menu-close {
+    display: grid;
+  }
+  .model-menu-search > input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .model-name {
+    font-size: 0.9375rem;
+  }
+  .model-prices {
+    grid-template-columns: repeat(2, 3.125rem);
+  }
+}
+@keyframes from-foot {
+  from {
+    transform: translateY(100%);
+  }
+}

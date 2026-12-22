@@ -44,7 +44,7 @@ export function CharacterWall({
               }}
             />
             <span className="cast-frame">
-              <Portrait picture={character.picture} name={character.name} />
+              <Portrait picture={character.picture} hue={character.hue} name={character.name} />
             </span>
             <span className="cast-name">{character.name}</span>
           </label>

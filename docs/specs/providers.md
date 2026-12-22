@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-20
+last_updated: 2026-12-22
 scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -47,16 +47,20 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
 
 ## Models
 
-- The model list comes from the provider (`TextProvider.listModels`) when the model picker opens, and can be searched. Racter keeps no model list of its own, because it would be wrong by next Tuesday.
-- Each model shows its price as the provider lists it, per million tokens of input and of output. Racter shows those prices and never estimates what a reply or a story costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Details such as the context window show once a model is picked. Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare.
+- The model list comes from the provider (`TextProvider.listModels`) when a list of models first opens. Racter keeps no model list of its own, because it would be wrong by next Tuesday. Entries that only take batches of requests are left out, since they cannot answer in a chat.
+- Wherever a model is chosen, its name is a button, and pressing it opens the list beside it. Each row shows the maker's logo or initial, the name, and the prices.
+- **Favorites:** a star on each row marks a model as a favorite, kept as the `favoriteModelIds` [preference](../architecture.md#storage). With at least one, the list opens on the favorites alone, and one press takes the filter off. The model in use is shown even when the filter leaves it out.
+- **Roleplay:** a model that OpenRouter lists in its roleplay category carries a Roleplay label, and the list opens on those while there are no favorites. The label is OpenRouter's judgment and not Racter's, and it is asked for without the key. When it cannot be fetched, the list works without it. Rejected: a list of good models kept by Racter, wrong by the same Tuesday.
+- A search looks through every model whatever the filter, and lists what the filter would hide after what it keeps, so a search never comes back empty because of a filter somebody forgot.
+- Each model shows its price as the provider lists it, per million tokens of input and of output. Racter shows those prices and never estimates what a reply or a story costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare.
 - Each story has its own model. A new story starts with the one the last story was created or switched to, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A preference that is missing or does not fit reads as no choice, so the first story asks the user to pick one.
-- The user can switch a story's model at any time, from the story's details, as [Stories](stories.md#playing) says where:
-  - "Change model" opens the picker on the story's model, and "Use this model" makes the change. Choosing in the picker changes nothing by itself, because the arrow keys move a radio group's choice, and a key press must not move a story to a model that bills differently. The panel says the provider bills the new model's prices.
+- The user can switch a story's model at any time, from the model's name under the message box or from the story's details:
+  - Pressing a model switches to it at once. The arrow keys only move through the list, because a key press must not move a story to a model that bills differently. The prices stand on every row, and choosing the old model again undoes the switch. Until 2026-12-22 a choice was confirmed with "Use this model": that button guarded against the arrow keys, which now change nothing.
   - The next reply, and each reflection after it, comes from the new model, and the story so far goes along unchanged. Nothing already written is changed, and the story's place in the list of recently played stories does not move.
-  - A switch made while a reply is being written waits for it, and that reply finishes on the model it began with. The wait shows as busy, not as blocked, and can be given up with Cancel, which leaves the story on its model.
+  - A switch made while a reply is being written waits for it, and that reply finishes on the model it began with. The wait shows as busy and says which model finishes the reply. Choosing the story's own model again gives the switch up, and choosing a third replaces it.
   - A story is changed one at a time across tabs, as [Architecture](../architecture.md#storage) records, so a switch also waits for another tab's reply, and fails as `simulation.story-missing` if the story was deleted meanwhile.
-  - A failed reply whose message says to pick another model (`invalid-request`, `unavailable`, and `invalid-output`) has a "Pick another model" button, which opens the details with the picker.
-- Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The picker does not filter on them: every listed model can play.
+  - A failed reply whose message says to pick another model (`invalid-request`, `unavailable`, and `invalid-output`) has a "Pick another model" button, which opens the list of models.
+- Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The list does not filter on them: every listed model can play.
 - Apart from [reasoning](#replies), requests use the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
 
 ## Replies

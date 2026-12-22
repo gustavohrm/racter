@@ -16,7 +16,6 @@ import { ErrorAlert } from "../ui/error-alert";
 import { SheetRow } from "../ui/sheet";
 import { Tabs } from "../ui/tabs";
 import { MemoryEntryRow } from "./memory-entry";
-import { ModelSwitcher } from "./model-switcher";
 
 /** What the panel is divided into: how things stand, what is remembered, the last reply's reasons, and the setup. */
 export type DetailsTab = "now" | "memory" | "thoughts" | "story";
@@ -43,13 +42,8 @@ export interface DetailsPanelProps {
   onTabChange: (tab: DetailsTab) => void;
   /** Called with what the panel did, for the screen to announce. */
   onChanged: (done: "saved" | "deleted") => void;
-  /** Whether a reply is being written, which a change of model waits for. */
-  isReplying: boolean;
-  /** Whether the model picker is open, which the screen sets so the error card can open it. */
-  isModelOpen: boolean;
-  onModelOpenChange: (isOpen: boolean) => void;
-  /** Called once the story's model changed, for the screen to read the story again. */
-  onModelSwitched: () => Promise<void>;
+  /** The story's model and the way to change it, which the screen shares with the box messages are written in. */
+  model: ReactNode;
 }
 
 /**
@@ -67,10 +61,7 @@ export function DetailsPanel({
   tab,
   onTabChange,
   onChanged,
-  isReplying,
-  isModelOpen,
-  onModelOpenChange,
-  onModelSwitched,
+  model,
 }: DetailsPanelProps) {
   const t = useT();
   const { engine } = useServices();
@@ -328,17 +319,7 @@ export function DetailsPanel({
 
         {tab === "story" ? (
           <>
-            <Section title={t("story.details.model")}>
-              <div className="sheet sheet-pad">
-                <ModelSwitcher
-                  story={story}
-                  isReplying={isReplying}
-                  isOpen={isModelOpen}
-                  onOpenChange={onModelOpenChange}
-                  onSwitched={onModelSwitched}
-                />
-              </div>
-            </Section>
+            <div className="details-section">{model}</div>
             <Section title={t("story.details.scenario")}>
               <p className="sheet sheet-pad details-prose">{story.scenario || t("story.details.noScenario")}</p>
             </Section>
@@ -346,7 +327,7 @@ export function DetailsPanel({
               <Section title={t("story.details.persona")}>
                 <div className="sheet">
                   <SheetRow
-                    lead={<Avatar picture={persona.picture} name={persona.name} size="sm" />}
+                    lead={<Avatar picture={persona.picture} hue={persona.hue} name={persona.name} size="sm" />}
                     name={persona.name}
                     note={persona.description}
                   />

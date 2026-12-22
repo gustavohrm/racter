@@ -20,6 +20,8 @@ const LONG_TEXT = string({ max: LONG_TEXT_MAX });
 const PERSONALITY_TEXT = string({ max: PERSONALITY_TEXT_MAX });
 /** A picture is a data URL of an image scaled to at most 512 pixels on its longer side; a megabyte is ample. */
 const PICTURE = string({ min: 1, max: 1_000_000 });
+/** A colour somebody chose for a character or persona, in degrees around the colour wheel. */
+const HUE = number({ int: true, min: 0, max: 359 });
 const TIME = number({ int: true, min: 0 });
 
 /** The relationship levels docs/specs/simulation.md#starting-values names. */
@@ -59,6 +61,8 @@ export const CharacterSchema = object({
   description: LONG_TEXT,
   personality: PersonalitySchema,
   picture: optional(PICTURE),
+  /** Left out, the colour comes from the name. */
+  hue: optional(HUE),
   scenario: optional(LONG_TEXT),
   openingMessage: optional(LONG_TEXT),
   exampleDialogue: optional(LONG_TEXT),
@@ -72,6 +76,8 @@ export const PersonaSchema = object({
   name: NAME,
   description: LONG_TEXT,
   picture: optional(PICTURE),
+  /** Left out, the colour comes from the name. */
+  hue: optional(HUE),
   isDefault: boolean(),
   createdAt: TIME,
   updatedAt: TIME,

@@ -80,6 +80,79 @@ async function fillBasics() {
   await userEvent.type(screen.getByLabelText("Scenario"), "A storm is coming.");
 }
 
+const SKETCH = {
+  name: "Oriel",
+  description: "Runs a flower shop.",
+  scenario: "Ten minutes before closing.",
+  openingMessage: "We're closing.",
+  exampleDialogue: "You: Roses?",
+};
+
+describe("starting from an idea", () => {
+  it("writes the whole character and their personality, and saves nothing by itself", async () => {
+    const { services, ready } = setup({ objectReplies: [SKETCH, DRAFT] });
+    await ready;
+    renderEditor(services);
+    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler");
+
+    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+
+    expect(await screen.findByLabelText("Traits")).toHaveValue("Patient and dry");
+    expect(screen.getByLabelText("Name")).toHaveValue("Oriel");
+    expect(screen.getByLabelText("Description")).toHaveValue("Runs a flower shop.");
+    expect(screen.getByLabelText("Opening message")).toHaveValue("We're closing.");
+    await expect(services.storage.characters.list()).resolves.toEqual([]);
+  });
+
+  it("leaves what the author has already written as it is", async () => {
+    const { services, ready } = setup({ objectReplies: [SKETCH, DRAFT] });
+    await ready;
+    renderEditor(services);
+    await fillBasics();
+    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler");
+
+    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+
+    await screen.findByLabelText("Traits");
+    expect(screen.getByLabelText("Name")).toHaveValue("Keeper");
+    expect(screen.getByLabelText("Description")).toHaveValue("Keeps the lighthouse.");
+    expect(screen.getByLabelText("Scenario")).toHaveValue("A storm is coming.");
+    expect(screen.getByLabelText("Example dialogue")).toHaveValue("You: Roses?");
+  });
+
+  it("asks for the idea before it asks the provider for anything", async () => {
+    const { services, ready } = setup();
+    await ready;
+    renderEditor(services);
+
+    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Write the idea first.");
+  });
+});
+
+it("saves the color chosen for a character, and goes back to the one their name gives", async () => {
+  const { services, ready } = setup();
+  await ready;
+  await services.storage.characters.put(character({ id: "c1" }));
+  const first = renderEditor(services, "/characters/c1/edit");
+  await userEvent.click(await screen.findByRole("radio", { name: "Teal" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+  await waitFor(async () => {
+    expect((await services.storage.characters.get("c1"))?.hue).toBe(190);
+  });
+  first.unmount();
+
+  renderEditor(services, "/characters/c1/edit");
+  expect(await screen.findByRole("radio", { name: "Teal" })).toBeChecked();
+  await userEvent.click(screen.getByRole("radio", { name: "Automatic, from the name" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+
+  await waitFor(async () => {
+    expect((await services.storage.characters.get("c1"))?.hue).toBeUndefined();
+  });
+});
+
 describe("drafting a personality", () => {
   it("drafts on the next-new-story model and shows the draft to correct before saving", async () => {
     const { services, ready } = setup({ objectReplies: [DRAFT] });
@@ -121,18 +194,18 @@ describe("drafting a personality", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Keeper");
   });
 
-  it("asks for a model first when none is chosen, and remembers the choice for the next story", async () => {
+  it("asks for a model first when none is chosen, then drafts with it and remembers the choice for the next story", async () => {
     const { services, ready } = setup({ objectReplies: [DRAFT] }, { withModel: false });
     await ready;
     renderEditor(services);
     await fillBasics();
     await userEvent.click(screen.getByRole("button", { name: "Draft personality" }));
-    await userEvent.click(await screen.findByRole("radio", { name: /Acme Haiku/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Choose a model" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Acme Haiku[^:]*$/ }));
 
     await waitFor(async () => {
       await expect(services.preferences.getNextModelId()).resolves.toBe("acme/haiku");
     });
-    await userEvent.click(screen.getByRole("button", { name: "Draft personality" }));
     expect(await screen.findByLabelText("Traits")).toBeInTheDocument();
   });
 

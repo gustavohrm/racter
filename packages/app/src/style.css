@@ -6,7 +6,7 @@
 /* Icons come through the Tailwind source, so the build emits only the ones the app names, as
    docs/architecture.md#shared-presentation requires. Phosphor, regular weight, is the brand's. */
 @import "@codenhub/icons/tw";
-/* One logo, OpenRouter's, where the app says what it connects to. Brand icons have to be asked for by family. */
+/* OpenRouter's logo where the app says what it connects to, and the logos of the makers of models. Brand icons have to be asked for by family. */
 @plugin "@codenhub/icons/tailwind" {
   families: simple-icons;
 }
@@ -18,6 +18,8 @@
 @import "./styles/pieces.css";
 @import "./styles/screens.css";
 @import "./styles/story.css";
+@import "./styles/models.css";
+@import "./styles/drafting.css";
 
 /* Tailwind generates the classes it finds in the files it scans. The app's live in this package, which a host
    reaches through node_modules, where Tailwind does not look on its own. */

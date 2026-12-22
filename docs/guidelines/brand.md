@@ -223,7 +223,7 @@ Where an icon says what a group, a row, or a part of a character is about, it is
 
 Until 2026-12-22 every icon was in the text colour, which left Settings and the age gate as pages of paragraphs that had to be read to know what they were about. Rejected: tiles on navigation and buttons, where the colour would compete with the choice that is marked.
 
-Another product's logo appears only where Racter connects to it, in that product's own shape and colour, as OpenRouter's does in Settings.
+Another product's logo appears only where Racter connects to it or lists what it makes, in that product's own shape and colour: OpenRouter's in Settings, and the maker's beside each model. A logo drawn in black takes the text colour, which a dark theme would otherwise swallow.
 
 ## Surfaces
 

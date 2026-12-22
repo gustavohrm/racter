@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 
 import { useT } from "../i18n";
 import { Portrait } from "../ui/portrait";
+import { ColorPicker } from "./color-picker";
 import { PictureError, scalePicture } from "./scale-picture";
 import type { PictureProblem } from "./scale-picture";
 
@@ -12,18 +13,24 @@ const PROBLEM_TEXT = {
 } as const satisfies Record<PictureProblem, string>;
 
 /**
- * Chooses a picture from a file, scales it, and hands back a data URL, or nothing when removed.
+ * How somebody looks: a picture from a file, scaled and handed back as a data URL, or nothing when removed, and the
+ * colour that stands in for it.
  *
- * @param props - The picture now, what to call it in labels, the name beside it, and what changed it.
+ * @param props - The picture and colour now, the name they belong to, and what changing each does.
  */
 export function PicturePicker({
   value,
+  hue,
   name,
   onChange,
+  onHueChange,
 }: {
   value: string | undefined;
+  /** The colour chosen for them, which shows until there is a picture. */
+  hue: number | undefined;
   name: string;
   onChange: (picture: string | undefined) => void;
+  onHueChange: (hue: number | undefined) => void;
 }) {
   const t = useT();
   const inputId = useId();
@@ -79,7 +86,7 @@ export function PicturePicker({
           void choose(event.dataTransfer.files[0]);
         }}
       >
-        <Portrait picture={value} name={name || "?"} isSubject />
+        <Portrait picture={value} hue={hue} name={name || "?"} isSubject />
         <span className="picture-call">
           <i className="ic-phosphor-image-square" aria-hidden="true" />
           {value ? t("pictures.replace") : t("pictures.label")}
@@ -106,6 +113,7 @@ export function PicturePicker({
           {problem}
         </p>
       ) : null}
+      <ColorPicker value={hue} name={name} onChange={onHueChange} />
     </div>
   );
 }

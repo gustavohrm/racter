@@ -14,7 +14,7 @@ export function StoryOpening({
   return (
     <div className="opening">
       <div className="opening-frame">
-        <Portrait picture={character?.picture} name={name} characterId={character?.id} />
+        <Portrait picture={character?.picture} hue={character?.hue} name={name} characterId={character?.id} />
       </div>
       {/* The heading above the story already says it; this is how the page looks, not another heading. */}
       <p className="opening-title" aria-hidden="true">

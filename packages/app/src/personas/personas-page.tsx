@@ -130,7 +130,7 @@ export function PersonasPage() {
                 form(persona)
               ) : (
                 <div className="person">
-                  <Avatar picture={persona.picture} name={persona.name} size="lg" />
+                  <Avatar picture={persona.picture} hue={persona.hue} name={persona.name} size="lg" />
                   <div className="person-text">
                     <h2 className="person-name">
                       <span className="wrap-anywhere">{persona.name}</span>

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
+import { DraftArea } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { PicturePicker } from "../pictures";
 import { useServices } from "../services";
 import { LONG_TEXT_MAX, NAME_MAX } from "../stories/schema";
 import type { Persona } from "../stories/schema";
-import { TextArea } from "../ui/text-area";
 
 /** The form for one persona, new or saved. */
 export function PersonaForm({
@@ -29,6 +29,7 @@ export function PersonaForm({
   const [name, setName] = useState(persona?.name ?? "");
   const [description, setDescription] = useState(persona?.description ?? "");
   const [picture, setPicture] = useState(persona?.picture);
+  const [hue, setHue] = useState(persona?.hue);
   // The first persona is the default, because a story needs one and nobody has chosen yet.
   const [isDefault, setIsDefault] = useState(persona?.isDefault ?? isFirst);
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -50,6 +51,7 @@ export function PersonaForm({
         name: trimmed,
         description,
         picture,
+        hue,
         isDefault,
         createdAt: persona?.createdAt ?? moment,
         updatedAt: moment,
@@ -68,7 +70,7 @@ export function PersonaForm({
       aria-labelledby="persona-form-title"
       onSubmit={(event) => void submit(event)}
     >
-      <PicturePicker value={picture} name={name} onChange={setPicture} />
+      <PicturePicker value={picture} hue={hue} name={name} onChange={setPicture} onHueChange={setHue} />
       <div className="stack">
         <h2 id="persona-form-title" className="section-title">
           {persona ? t("personas.editTitle", { name: persona.name }) : t("personas.newTitle")}
@@ -91,13 +93,15 @@ export function PersonaForm({
             }}
           />
         </div>
-        <TextArea
+        <DraftArea
           id="persona-description"
           label={t("personas.descriptionLabel")}
           hint={t("personas.descriptionHint")}
           value={description}
           rows={3}
           max={LONG_TEXT_MAX}
+          placeholder={t("drafting.placeholder")}
+          getBrief={() => ({ kind: "persona", facts: [{ label: "Name", text: name }] })}
           onChange={setDescription}
         />
         <label className="cluster tight">
