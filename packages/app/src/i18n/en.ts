@@ -412,7 +412,7 @@ export const en = {
     working: "Scaling the picture.",
     color: {
       legend: "Color",
-      hint: "Colors their initial and the light behind their stories.",
+      hint: "Colors the initial, and the light behind a character's stories.",
       auto: "Automatic, from the name",
       rose: "Rose",
       copper: "Copper",

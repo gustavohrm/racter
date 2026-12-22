@@ -20,16 +20,16 @@ The mode is called Chat; the thing you open, play, and resume is a story, in thi
 
 A character holds:
 
-| Field            | Required | What it is                                                                                                                                               |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name             | Yes      | What the character is called.                                                                                                                            |
-| Description      | Yes      | Free text: who they are, their past, how they come across. What the author writes.                                                                       |
-| Personality      | Yes      | The structured profile [Simulation](simulation.md#personality) reads: traits, values, fears, wants, voice, limits, reactions to stress, and temperament. |
-| Picture          | No       | Shown in lists and beside the character's messages.                                                                                                      |
-| Color            | No       | The hue, in whole degrees from 0 to 359, that tints their initial and the light behind their stories. Left out, it comes from the name.                  |
-| Default scenario | No       | Where and when a new story starts, and what is going on. A new story copies it and can change it.                                                        |
-| Opening message  | No       | What the character says first. A new story copies it and can change it.                                                                                  |
-| Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                                          |
+| Field            | Required | What it is                                                                                                                                                                                                 |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name             | Yes      | What the character is called.                                                                                                                                                                              |
+| Description      | Yes      | Free text: who they are, their past, how they come across. What the author writes.                                                                                                                         |
+| Personality      | Yes      | The structured profile [Simulation](simulation.md#personality) reads: traits, values, fears, wants, voice, limits, reactions to stress, and temperament.                                                   |
+| Picture          | No       | Shown in lists and beside the character's messages.                                                                                                                                                        |
+| Color            | No       | The hue, in whole degrees from 0 to 359, that tints their initial and the light behind their stories. Left out, the initial's color comes from the name, and the light from the picture when there is one. |
+| Default scenario | No       | Where and when a new story starts, and what is going on. A new story copies it and can change it.                                                                                                          |
+| Opening message  | No       | What the character says first. A new story copies it and can change it.                                                                                                                                    |
+| Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                                                                                            |
 
 - A character can start from an idea: a sentence from the author, from which the model writes the name, the description, the scenario, the opening message, and the example dialogue, and then the personality. What the author has already filled in stays as it is. [Drafting](#drafting) has the rest.
 - The personality is drafted by the model from the description when the character is saved, and shown for the author to correct. Writing a character stays writing a description; the structure is there for the model, and the author has the last word on it. Drafting it needs a connected key, so creating a character does too, as playing does; without one, the editor points to Settings. It runs on the model a new story would start with, as [Providers](providers.md#models) describes; with none chosen yet, the editor asks for one first, and that choice is then the model the next new story starts with. Rejected: a model of Racter's choosing, which would bill the user for a model they never picked.

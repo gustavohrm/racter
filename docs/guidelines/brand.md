@@ -118,11 +118,11 @@ What has presence is the character. Portraits are large, the words are set as pr
 
 ### The light
 
-A screen about a character, their page, a new story with them, and the story itself, takes its light from their picture: the picture blurred past recognition behind the top of the page. It is theirs, so every story has its own weather and the neutrals stay neutral. A character with no picture gets a plate with their initial, in a muted hue that is always the same for the same name, and the light comes from that.
+A screen about a character, their page, a new story with them, and the story itself, takes its light from their picture: the picture blurred past recognition behind the top of the page. It is theirs, so every story has its own weather and the neutrals stay neutral. A character with no picture gets a plate with their initial, in a muted hue that is always the same for the same name, and the light comes from that. The author can choose the hue instead, and a chosen one is also the light when there is a picture.
 
 While the model is at work the light breathes, slowly. It is the only thing on the screen that moves by itself besides the cursor, and both mean the same: something is being written.
 
-Until 2026-12-22 this section said that nothing glows, which kept the app from looking like its category and also kept it from looking like anything. The rule it protected still holds: no light of the brand's own, no glow on a control, and none behind the mark, which [Misuse](#misuse) still forbids. Rejected: a colour picked per character, which is a setting nobody asked for, and a colour extracted from the picture, which reduces a face to one swatch.
+Until 2026-12-22 this section said that nothing glows, which kept the app from looking like its category and also kept it from looking like anything. The rule it protected still holds: no light of the brand's own, no glow on a control, and none behind the mark, which [Misuse](#misuse) still forbids. Rejected: a colour extracted from the picture, which reduces a face to one swatch. A colour picked per character was rejected here too, as a setting nobody asked for, until the maintainer asked for it: an initial's colour is how a character with no picture is recognised, and the name alone gives no say in it.
 
 ### The idea
 

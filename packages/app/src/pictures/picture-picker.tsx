@@ -26,7 +26,7 @@ export function PicturePicker({
   onHueChange,
 }: {
   value: string | undefined;
-  /** The colour chosen for them, which shows until there is a picture. */
+  /** The colour chosen for them, or `undefined` for the one their name gives. */
   hue: number | undefined;
   name: string;
   onChange: (picture: string | undefined) => void;
