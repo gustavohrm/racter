@@ -5,6 +5,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ai/openrouter": "./src/ai/openrouter.ts",
+    "./ai/scripted": "./src/ai/scripted.ts",
+    "./ai/types": "./src/ai/types.ts",
+    "./ids": "./src/ids.ts",
+    "./memory/fake": "./src/memory/fake.ts",
+    "./memory/schema": "./src/memory/schema.ts",
+    "./memory/transformers": "./src/memory/transformers.ts",
+    "./memory/types": "./src/memory/types.ts",
+    "./simulation": "./src/simulation/index.ts",
+    "./simulation/window": "./src/simulation/window.ts",
+    "./storage": "./src/storage/store.ts",
+    "./stories/schema": "./src/stories/schema.ts",
     "./style.css": "./src/style.css",
     "./theme-options": "./src/shell/theme-options.ts"
   },

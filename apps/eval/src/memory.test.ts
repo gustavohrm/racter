@@ -1,0 +1,162 @@
+import { copyFile, mkdir, writeFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+
+import { createScriptedProvider } from "@racter/app/ai/scripted";
+import { createFakeEmbedder } from "@racter/app/memory/fake";
+import { expect, it } from "vitest";
+
+import { loadTranscript } from "./data.ts";
+import { models, temporary, reflection } from "./fixtures.ts";
+import { buildMemory, cacheFile, probeReply, readCache, appSourceHash, cleanCache } from "./memory.ts";
+
+async function importGraph() {
+  const root = await temporary();
+  const entry = join(root, "cli.ts");
+  const pkg = join(root, "node_modules", "@racter", "app");
+  const dir = join(pkg, "src");
+  await mkdir(join(dir, "simulation"), { recursive: true });
+  const exports = {
+    "./simulation": "./src/simulation/index.ts",
+    "./memory": "./src/model.ts",
+    "./ai": "./src/provider.ts",
+    "./ui": "./src/ui.ts",
+  };
+  await Promise.all([
+    writeFile(join(pkg, "package.json"), JSON.stringify({ name: "@racter/app", type: "module", exports })),
+    writeFile(entry, 'import "./run.ts"; void import("@racter/app/ai");'),
+    writeFile(join(root, "run.ts"), 'import { play } from "@racter/app/simulation";'),
+    writeFile(join(root, "run.test.ts"), 'import "@racter/app/ui";'),
+    writeFile(join(dir, "simulation", "index.ts"), 'export { play } from "./engine";'),
+    writeFile(join(dir, "simulation", "engine.ts"), 'import "@racter/app/memory"; export function play() {}'),
+    writeFile(join(dir, "model.ts"), 'import manifest from "./model.json"; import "./simulation/index";'),
+    writeFile(join(dir, "model.json"), '{"revision":1}'),
+    writeFile(join(dir, "provider.ts"), "export const version=1;"),
+    writeFile(join(dir, "ui.ts"), 'export const label="first";'),
+  ]);
+  async function key() {
+    const source = await appSourceHash(dir, entry);
+    return cacheFile(root, {
+      source,
+      transcript: "abc",
+      version: "full",
+      options: {},
+      model: "a/cheap",
+      embedder: "mini",
+    });
+  }
+  return { dir, entry, key };
+}
+
+it("keeps cached memory when only UI code, tests or host text change", async () => {
+  const { dir, entry, key } = await importGraph();
+  const original = await key();
+  await Promise.all([
+    writeFile(join(dir, "ui.ts"), 'export const label="changed";'),
+    writeFile(join(dir, "model.test.ts"), "export {};"),
+    writeFile(entry, 'import "./run.ts"; void import("@racter/app/ai"); // import "@racter/app/ui";'),
+  ]);
+  expect(await key()).toBe(original);
+});
+it.each([
+  ["simulation/engine.ts", 'import "@racter/app/memory"; export function play(){return 1;}'],
+  ["provider.ts", "export const version=2;"],
+  ["model.json", '{"revision":2}'],
+])("invalidates memory when a transitive app import changes in %s", async (file, change) => {
+  const { dir, key } = await importGraph();
+  const original = await key();
+  await writeFile(join(dir, file), change);
+  expect(await key()).not.toBe(original);
+});
+it("cleans only generated memory files including caches no longer in any run", async () => {
+  const root = await temporary();
+  expect(await cleanCache(root)).toBe(0);
+  const dir = join(root, ".out", "cache");
+  await mkdir(dir, { recursive: true });
+  const file = "a".repeat(64) + ".json";
+  await Promise.all([
+    writeFile(join(dir, file), "{}"),
+    writeFile(join(dir, "notes.json"), "{}"),
+    writeFile(join(root, ".out", file), "{}"),
+  ]);
+  expect(await cleanCache(root)).toBe(1);
+  expect(await readdir(dir)).toEqual(["notes.json"]);
+  expect(await readdir(join(root, ".out"))).toContain(file);
+});
+
+it("changes cache identity for every input to memory", async () => {
+  const key = {
+    transcript: "abc",
+    version: "baseline" as const,
+    options: {},
+    model: "a/cheap",
+    source: await appSourceHash(),
+    embedder: "mini",
+  };
+  const variants = [
+    key,
+    { ...key, transcript: "def" },
+    { ...key, version: "full" as const },
+    { ...key, options: { values: { minRecentMessages: 7 } } },
+    { ...key, model: "b/mid" },
+    { ...key, source: "changed" },
+    { ...key, embedder: "other" },
+  ];
+  expect(new Set(variants.map((item) => cacheFile("root", item))).size).toBe(7);
+});
+it("restores the early snapshot from disk without future facts, messages or another probe", async () => {
+  const root = await temporary();
+  const transcript = await loadTranscript(root, "harbour");
+  const provider = createScriptedProvider({
+    objects: [
+      reflection,
+      { ...reflection, facts: [{ ref: "", text: "Future fact" }] },
+      reflection,
+      reflection,
+      reflection,
+    ],
+    streams: [{ chunks: ["First probe reply"] }, { chunks: ["Second reply"] }, { chunks: ["Late reply"] }],
+  });
+  const prompts: string[] = [];
+  const session = {
+    transcript,
+    model: models[0]!,
+    options: { design: "baseline" as const },
+    embedder: createFakeEmbedder(),
+    provider: {
+      ...provider,
+      streamText(request: Parameters<typeof provider.streamText>[0]) {
+        prompts.push(JSON.stringify(request.messages));
+        return provider.streamText(request);
+      },
+    },
+  };
+  const file = cacheFile(root, {
+    transcript: transcript.hash,
+    model: session.model.id,
+    options: session.options,
+    version: "baseline",
+    source: "code",
+    embedder: session.embedder.model,
+  });
+  expect(await readCache(file, transcript)).toBeUndefined();
+  await buildMemory(session, file);
+  const wrongFile = join(root, "different-model.json");
+  await copyFile(file, wrongFile);
+  expect(await readCache(wrongFile, transcript)).toBeUndefined();
+  const memory = await readCache(file, transcript);
+  expect(memory).toBeDefined();
+  const run = { ...session, memory: memory! };
+  expect(await probeReply(run, transcript.probes[0]!)).toEqual({
+    text: "First probe reply",
+    isFiltered: false,
+    isStopped: false,
+  });
+  await probeReply(run, transcript.probes[0]!);
+  await probeReply(run, transcript.probes[1]!);
+  expect(prompts[0]).toContain("Kestrel");
+  expect(prompts[0]).not.toMatch(/Future fact|shipwreck/);
+  expect(prompts[1]).not.toContain("First probe reply");
+  expect(prompts[2]).toContain("Future fact");
+  expect(prompts[2]).toContain("shipwreck");
+  expect(provider.log.filter((x) => x.operation === "generateObject")).toHaveLength(5);
+});

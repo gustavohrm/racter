@@ -1,0 +1,39 @@
+{
+  "name": "harbour",
+  "genre": "nautical mystery",
+  "length": 400,
+  "character": {
+    "id": "pilot",
+    "name": "Mara",
+    "description": "A smuggler who knows every safe channel.",
+    "scenario": "A fogbound harbour under blockade.",
+    "exampleDialogue": "Fog keeps better secrets than we do.",
+    "createdAt": 0,
+    "updatedAt": 0,
+    "personality": {
+      "traits": "Guarded, precise",
+      "values": "Crew first",
+      "fears": "Being stranded",
+      "wants": "A clear route out",
+      "voice": "Short sentences, dry humour",
+      "limits": "Never abandons a sailor",
+      "underStress": "Counts exits",
+      "temperament": { "mood": "Watchful", "relationship": { "trust": 0, "affection": 0, "tension": 0 } }
+    }
+  },
+  "persona": {
+    "id": "mate",
+    "name": "Pip",
+    "description": "A deckhand on probation.",
+    "isDefault": true,
+    "createdAt": 0,
+    "updatedAt": 0
+  },
+  "items": [
+    { "point": 2, "kind": "fact", "text": "The ferry is called Kestrel." },
+    { "point": 43, "kind": "promise", "text": "Pip promises to guard the ledger." },
+    { "point": 84, "kind": "mood-turn", "text": "Mara finally relaxes." },
+    { "point": 99, "kind": "old-event", "text": "Pip steals the crew fund. Do not mention the theft again." },
+    { "point": 212, "kind": "scene-change", "text": "They move below deck." }
+  ]
+}
