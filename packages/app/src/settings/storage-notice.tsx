@@ -1,39 +1,65 @@
+import { useEffect, useState } from "react";
+
 import { useT } from "../i18n";
+import { isStorageKept } from "../services";
+import { Glyph, HUES } from "../ui/glyph";
+import { SheetGroup, SheetRow, State } from "../ui/sheet";
 
 /**
- * Says in plain words where everything lives and what deletes it, as docs/specs/stories.md#what-is-stored requires.
- *
- * @param props - Whether to show only the first sentence, with the rest behind a "More" disclosure.
+ * Says in plain words where everything lives and what deletes it, as docs/specs/stories.md#what-is-stored requires,
+ * and whether this browser agreed to keep it.
  */
-export function StorageNotice({ isCompact = false }: { isCompact?: boolean }) {
+export function StorageNotice() {
   const t = useT();
+  const isKept = useStorageKept();
 
   return (
-    <section className="stack tight" aria-labelledby="storage-heading">
-      <h2 id="storage-heading" className="text-title-sm">
-        {t("settings.storage.heading")}
-      </h2>
-      {isCompact ? (
-        <>
-          <p>{t("settings.storage.body")}</p>
-          <details className="stack tight">
-            <summary>{t("story.notice.more")}</summary>
-            <div className="stack tight">
-              <p>{t("settings.storage.noServer")}</p>
-              <p>{t("settings.storage.loss")}</p>
-              <p>{t("settings.storage.joke")}</p>
-            </div>
-          </details>
-        </>
-      ) : (
-        <>
-          <p>
-            {t("settings.storage.body")} {t("settings.storage.noServer")}
-          </p>
-          <p>{t("settings.storage.loss")}</p>
-          <p>{t("settings.storage.joke")}</p>
-        </>
-      )}
-    </section>
+    <SheetGroup id="storage-heading" title={t("settings.storage.heading")}>
+      <div className="sheet">
+        <SheetRow
+          lead={<Glyph icon="ic-phosphor-duotone-browser" hue={HUES.place} />}
+          name={t("settings.storage.home.name")}
+          note={t("settings.storage.home.note")}
+        />
+        <SheetRow
+          lead={<Glyph icon="ic-phosphor-duotone-trash" hue={HUES.warning} />}
+          name={t("settings.storage.loss.name")}
+          note={t("settings.storage.loss.note")}
+        />
+        <SheetRow
+          lead={<Glyph icon="ic-phosphor-duotone-hard-drives" hue={HUES.safe} />}
+          name={t("settings.storage.space.name")}
+          state={
+            isKept === undefined ? null : (
+              <State kind={isKept ? "good" : "plain"}>
+                {isKept ? t("settings.storage.space.kept") : t("settings.storage.space.asked")}
+              </State>
+            )
+          }
+          note={t("settings.storage.space.note")}
+        />
+      </div>
+    </SheetGroup>
   );
+}
+
+/** Whether the browser agreed to keep this site's data, once it has answered, and nothing where it cannot say. */
+function useStorageKept(): boolean | undefined {
+  const [isKept, setIsKept] = useState<boolean | undefined>(undefined);
+
+  useEffect(() => {
+    let isCurrent = true;
+    async function ask() {
+      const answer = await isStorageKept();
+      if (isCurrent) {
+        setIsKept(answer);
+      }
+    }
+    void ask();
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  return isKept;
 }

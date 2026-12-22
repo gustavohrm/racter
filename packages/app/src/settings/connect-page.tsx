@@ -49,9 +49,9 @@ export function ConnectPage() {
   }, [navigate, now, storage]);
 
   return (
-    <div className="stack">
+    <div className="page narrow-page">
       <title>{`${t("pages.connectOpenRouter.title")} · ${t("brand.name")}`}</title>
-      <h1 className="text-title">{t("pages.connectOpenRouter.title")}</h1>
+      <h1 className="page-title">{t("pages.connectOpenRouter.title")}</h1>
       <output>{t("connect.working")}</output>
     </div>
   );

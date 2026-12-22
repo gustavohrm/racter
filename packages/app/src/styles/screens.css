@@ -1,0 +1,1322 @@
+/* Stories. The one played last is the page's subject; the rest are covers under it. */
+.story-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(44%, 14rem), 1fr));
+  gap: 1.5rem 1.25rem;
+}
+.story-card {
+  position: relative;
+  min-width: 0;
+}
+/* The menu lies on the picture, so it brings its own ground: any picture can be under it. */
+.story-card > .menu {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  z-index: 2;
+}
+.story-card > .menu > .icon-btn {
+  background: oklch(12% 0 none / 0.6);
+  color: #fff;
+}
+/* A finger gets 44px, of which the picture loses only the middle. */
+@media (pointer: coarse) {
+  .story-card > .menu {
+    inset-block-start: 0.125rem;
+    inset-inline-end: 0.125rem;
+  }
+  .story-card > .menu > .icon-btn {
+    padding: 0.375rem;
+    background-clip: content-box;
+    border-radius: 0.875rem;
+  }
+}
+.story-link {
+  display: grid;
+  gap: 0.75rem;
+  border-radius: 0.875rem;
+  outline-offset: 4px;
+}
+.story-frame {
+  aspect-ratio: 16 / 10;
+  border-radius: 0.875rem;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.story-frame .portrait {
+  object-position: 50% 14%;
+}
+.story-frame .portrait,
+.wall-frame .portrait {
+  transition: transform 0.5s var(--ease-out);
+}
+.story-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.story-title {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.story-meta {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.story-card:not(.is-latest) :is(.story-title, .story-meta) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story-meta > * + *::before {
+  content: "·";
+  margin-inline: 0.375rem;
+}
+/* Two covers side by side on a phone leave no room for whose story it is and when, on one line. */
+@media (max-width: 35.99rem) {
+  .story-card:not(.is-latest) .story-meta > * {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .story-card:not(.is-latest) .story-meta > * + *::before {
+    display: none;
+  }
+}
+.is-latest {
+  grid-column: 1 / -1;
+  margin-block-end: 0.5rem;
+}
+.is-latest .story-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--color-foreground);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+  isolation: isolate;
+}
+.is-latest .ambient {
+  height: 100%;
+  mask-image: none;
+}
+.is-latest .story-frame {
+  position: relative;
+  width: 100%;
+  height: 15rem;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.is-latest .story-text {
+  position: relative;
+  gap: 0.375rem;
+  padding: 1.125rem 1.125rem 1.25rem;
+}
+.is-latest .story-title {
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.is-latest .story-meta {
+  order: -1;
+  color: color-mix(in oklab, var(--color-text) 78%, transparent);
+}
+.story-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  max-width: 52ch;
+  margin-block-start: 0.25rem;
+  color: color-mix(in oklab, var(--color-text) 84%, transparent);
+  line-height: 1.55;
+}
+.story-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  margin-block-start: 0.875rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.625rem;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.story-continue > i {
+  transition: transform 0.3s var(--ease-out);
+}
+.story-link:active .story-continue {
+  transform: scale(0.98);
+}
+@media (hover: hover) {
+  .story-link:hover .portrait,
+  .wall-card:hover .portrait {
+    transform: scale(1.04);
+  }
+  .story-link:hover .story-continue > i {
+    transform: translateX(3px);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .story-card > .menu .icon-btn {
+    opacity: 0;
+  }
+  .story-card:hover > .menu .icon-btn,
+  .story-card:focus-within > .menu .icon-btn {
+    opacity: 1;
+  }
+}
+@media (min-width: 64rem) {
+  .is-latest .story-link {
+    flex-direction: row-reverse;
+    min-height: 20rem;
+  }
+  .is-latest .story-frame {
+    flex: 0 0 38%;
+    width: auto;
+    height: auto;
+  }
+  .is-latest .story-frame > .portrait {
+    position: absolute;
+    inset: 0;
+    mask-image: linear-gradient(to right, transparent, #000 28%);
+  }
+  .is-latest .story-text {
+    flex: 1;
+    justify-content: center;
+    padding: 2.25rem 1rem 2.25rem 2.5rem;
+  }
+  .is-latest .story-title {
+    font-size: 2.25rem;
+  }
+}
+
+/* The first visit: three steps side by side, each drawn, and the next one standing out from the ones that are not. */
+.first {
+  display: grid;
+  gap: 1.75rem;
+}
+.first-lead {
+  max-width: 48ch;
+  color: var(--color-quiet);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.first-steps {
+  display: grid;
+  gap: 1rem;
+}
+.first-step {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--color-sheet);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.first-art {
+  display: grid;
+  place-items: center;
+  height: 10.5rem;
+  background: var(--color-well);
+  border-block-end: 1px solid var(--color-hairline);
+}
+.first-step:not([data-next]) .first-art > .art {
+  opacity: 0.6;
+}
+.first-text {
+  position: relative;
+  flex: 1;
+  padding: 1.125rem 1.125rem 0;
+}
+.first-text h2 {
+  padding-inline-start: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.first-text p {
+  margin-block-start: 0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.first-mark {
+  position: absolute;
+  inset-block-start: 1.1875rem;
+  inset-inline-start: 1.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--color-chosen);
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.first-step[data-next] .first-mark {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+.first-step[data-done] .first-mark {
+  background: var(--color-success-subtle);
+  color: var(--color-success-strong);
+}
+.first-step > .btn {
+  margin: 1.125rem;
+}
+.first-step[data-done] .first-text {
+  padding-block-end: 1.125rem;
+}
+@media (min-width: 60rem) {
+  .first-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Characters: a wall of portraits. */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 44%), 1fr));
+  gap: 1.75rem 1.25rem;
+}
+.wall-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  outline-offset: 4px;
+}
+.wall-frame {
+  aspect-ratio: 4 / 5;
+  margin-block-end: 0.75rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow: 0 0 0 1px var(--color-hairline);
+  transition: box-shadow 0.3s var(--ease-out);
+}
+.wall-name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.wall-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+@media (hover: hover) {
+  .wall-card:hover .wall-frame {
+    box-shadow:
+      0 0 0 1px var(--color-hairline),
+      0 18px 36px -16px light-dark(#0005, #000);
+  }
+}
+@media (min-width: 64rem) {
+  .wall {
+    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+    gap: 2.25rem 1.5rem;
+  }
+}
+
+/* A character's own page. */
+.profile {
+  gap: 2rem;
+}
+.profile-head {
+  display: grid;
+  gap: 1.25rem;
+}
+.profile-frame {
+  width: min(60vw, 14rem);
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 1.125rem;
+  box-shadow:
+    0 0 0 1px var(--color-hairline),
+    0 24px 48px -20px light-dark(#0006, #000);
+}
+.profile-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.profile-name {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.profile-about {
+  max-width: 62ch;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.profile-about[data-folded] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}
+@media (min-width: 60rem) {
+  .profile-head {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 2.25rem;
+    align-items: end;
+  }
+  .profile-frame {
+    width: 15rem;
+  }
+}
+.block-group {
+  display: grid;
+  gap: 0.75rem;
+}
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.facets {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.facet {
+  padding: 0.875rem 1rem 1rem;
+  border-radius: 0.875rem;
+  background: color-mix(in oklab, var(--color-sheet) 82%, transparent);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.facet dt {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-block-end: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.facet dd {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+@media (min-width: 60rem) {
+  .facets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .facet.is-wide {
+    grid-column: span 2;
+  }
+  .facet.is-wide > dd > .meters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem;
+  }
+}
+
+/* The character editor: the face on one side, staying put, and the words on the other. */
+.editor-form,
+.editor-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+.editor-face .picture {
+  max-width: 14rem;
+}
+/* On a phone the face is beside what is said about it, so the first field is on the first screen. */
+@media (max-width: 63.99rem) {
+  .editor-face .picture {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    align-items: center;
+    max-width: none;
+  }
+  .editor-face .picture-drop {
+    grid-row: 1 / span 5;
+    align-self: start;
+  }
+  .editor-face .picture > :not(.picture-drop, .picture-input) {
+    grid-column: 2;
+  }
+  .editor-face .picture-call {
+    inset-inline: 0.375rem;
+    inset-block-end: 0.375rem;
+    padding: 0 0.25rem;
+    font-size: 0.75rem;
+  }
+}
+.editor-traits {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+.editor-bar {
+  position: sticky;
+  inset-block-end: calc(3.75rem + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 1.25rem 1rem;
+  background: linear-gradient(transparent, var(--color-background) 1.5rem);
+}
+.editor-traits[data-drafted] > * {
+  animation: rise 0.45s var(--ease-out) both;
+}
+.editor-traits[data-drafted] > :nth-child(2) {
+  animation-delay: 0.03s;
+}
+.editor-traits[data-drafted] > :nth-child(3) {
+  animation-delay: 0.06s;
+}
+.editor-traits[data-drafted] > :nth-child(4) {
+  animation-delay: 0.09s;
+}
+.editor-traits[data-drafted] > :nth-child(n + 5) {
+  animation-delay: 0.12s;
+}
+/* What a draft will fill in, shown before there is one; while it is being written a light passes over it. */
+.draft-facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.draft-facet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.75rem 0.3125rem 0.3125rem;
+  border-radius: 0.625rem;
+  background: var(--color-hover);
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.draft-facets[data-working] > * {
+  background: linear-gradient(100deg, var(--color-hover) 40%, var(--color-chosen) 50%, var(--color-hover) 60%) fixed 0
+    0 / 300% 100%;
+  animation: sweep 1.6s linear infinite;
+}
+@keyframes sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@media (min-width: 64rem) {
+  .editor-form {
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .editor-face {
+    position: sticky;
+    inset-block-start: 2.25rem;
+    align-self: start;
+  }
+  .editor-traits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 48rem) {
+  .editor-bar {
+    inset-block-end: 0;
+  }
+}
+
+.picture {
+  display: grid;
+  gap: 0.625rem;
+  justify-items: start;
+}
+.picture-drop {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow: 0 0 0 1px var(--color-hairline);
+  cursor: pointer;
+}
+.picture-input:focus-visible + .picture-drop,
+.picture-drop[data-over] {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.picture-drop[data-working] .portrait {
+  opacity: 0.5;
+}
+.picture-call {
+  position: absolute;
+  inset: auto 0.5rem 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 0.625rem;
+  background: oklch(12% 0 none / 0.72);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  backdrop-filter: blur(12px);
+  transition: background-color 0.16s;
+}
+@media (hover: hover) {
+  .picture-drop:hover .picture-call {
+    background: oklch(12% 0 none / 0.9);
+  }
+}
+
+.color {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  margin-block-start: 0.375rem;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.25rem;
+  max-width: 14rem;
+  margin-inline: -0.25rem;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  height: 2.25rem;
+  cursor: pointer;
+}
+.swatch > span {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  transition: scale 0.24s var(--ease-spring);
+}
+.swatch > .is-wheel {
+  background: conic-gradient(
+    in oklch longer hue,
+    light-dark(oklch(60% 0.1 0), oklch(62% 0.1 0)),
+    light-dark(oklch(60% 0.1 359), oklch(62% 0.1 359))
+  );
+}
+.swatch:has(:checked) > span {
+  scale: 0.88;
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.swatch:has(:focus-visible) {
+  border-radius: 0.5rem;
+  outline: 2px solid var(--color-text);
+  outline-offset: -1px;
+}
+@media (hover: hover) {
+  .swatch:not(:has(:checked)):hover > span {
+    scale: 1.12;
+  }
+}
+@media (pointer: coarse) {
+  .swatch {
+    height: 2.75rem;
+  }
+}
+
+/* A slider over seven named steps. */
+.dials {
+  display: grid;
+  gap: 1.25rem;
+}
+.dial {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.375rem 1rem;
+}
+.dial-value {
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+}
+.range {
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  height: 1.75rem;
+  background: none;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 99px;
+  background:
+    radial-gradient(circle at center, var(--color-quiet) 1.5px, transparent 2px) 0 0 / calc(100% / 7) 100%,
+    var(--color-chosen);
+}
+.range::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 99px;
+  background: var(--color-chosen);
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: -0.4375rem;
+  border-radius: 50%;
+  background: var(--color-text);
+  box-shadow: 0 0 0 4px var(--color-background);
+  transition: transform 0.16s var(--ease-out);
+}
+.range::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.hue-range::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg in oklch longer hue, oklch(62% 0.1 0), oklch(62% 0.1 359));
+}
+.hue-range::-moz-range-track {
+  background: linear-gradient(90deg in oklch longer hue, oklch(62% 0.1 0), oklch(62% 0.1 359));
+}
+
+@media (pointer: coarse) {
+  .range {
+    height: 2.75rem;
+  }
+}
+
+/* New story: the faces, then what comes with the one that was picked. */
+.setup-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+.cast-row {
+  position: relative;
+  display: flex;
+  gap: 0.875rem;
+  margin-inline: -1rem;
+  padding: 0.375rem 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1rem;
+}
+.cast-card {
+  flex: none;
+  display: grid;
+  gap: 0.5rem;
+  width: 7rem;
+  cursor: pointer;
+  scroll-snap-align: start;
+  text-align: center;
+}
+.cast-frame {
+  display: grid;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  box-shadow: 0 0 0 1px var(--color-hairline);
+  transition:
+    box-shadow 0.2s var(--ease-out),
+    opacity 0.2s,
+    transform 0.3s var(--ease-spring);
+}
+.cast-name {
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  transition: color 0.16s;
+}
+.cast-card:has(:checked) .cast-frame {
+  box-shadow:
+    0 0 0 2px var(--color-background),
+    0 0 0 4px var(--color-text);
+}
+.cast-card:has(:checked) .cast-name {
+  color: var(--color-text);
+}
+.cast-row:has(:checked) .cast-card:not(:has(:checked), .cast-new) .cast-frame {
+  opacity: 0.55;
+}
+.cast-card:active .cast-frame {
+  transform: scale(0.97);
+}
+.cast-new .cast-frame {
+  place-items: center;
+  color: var(--color-quiet);
+  font-size: 1.25rem;
+}
+@media (hover: hover) {
+  .cast-row .cast-card:not(:has(:checked)):hover .cast-frame {
+    opacity: 1;
+  }
+}
+.setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+.setup-scene,
+.setup-side {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  min-width: 0;
+}
+.setup-side {
+  gap: 0;
+}
+.setup-side > * {
+  padding: 1rem;
+}
+/* A legend sits on its fieldset's edge, not in its padding, so it brings the space above it. */
+.setup-side > fieldset {
+  padding-block-start: 0;
+}
+.setup-side > fieldset > legend {
+  padding-block-start: 1rem;
+}
+.setup-side > * + * {
+  border-block-start: 1px solid var(--color-hairline);
+}
+.setup-start .btn {
+  width: 100%;
+}
+@media (max-width: 63.99rem) {
+  .setup-start {
+    position: sticky;
+    inset-block-end: calc(3.75rem + env(safe-area-inset-bottom));
+    z-index: 5;
+    padding-block: 1.25rem 0.75rem;
+    background: linear-gradient(transparent, var(--color-background) 1.25rem);
+  }
+}
+@media (min-width: 48rem) {
+  .setup-start {
+    inset-block-end: 0;
+  }
+  .cast-row {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+@media (min-width: 64rem) {
+  .setup-body {
+    display: grid;
+    grid-template: "scene side" auto "scene start" 1fr / minmax(0, 1fr) 21rem;
+    gap: 1.75rem 3rem;
+  }
+  .setup-scene {
+    grid-area: scene;
+  }
+  .setup-side {
+    grid-area: side;
+  }
+  .setup-start {
+    grid-area: start;
+  }
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem 0.25rem 0.5rem;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s,
+    box-shadow 0.12s;
+}
+.chip:has(:checked) {
+  background: var(--color-text);
+  box-shadow: none;
+  color: var(--color-background);
+}
+@media (pointer: coarse) {
+  .chip {
+    min-height: 2.75rem;
+  }
+}
+
+/* Personas: a card each, and the one being changed takes the row. */
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.people > .is-open {
+  grid-column: 1 / -1;
+}
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.875rem;
+  align-items: center;
+  align-content: start;
+  height: 100%;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--color-sheet);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.person > .avatar {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.125rem;
+}
+.person-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.person-plays {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.person-about {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.person-actions {
+  display: flex;
+  align-self: start;
+  margin: -0.25rem -0.375rem 0 0;
+}
+.person-form {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--color-sheet);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.person-form .picture {
+  max-width: 10rem;
+}
+@media (min-width: 48rem) {
+  .person-form {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 2rem;
+    padding: 1.5rem;
+  }
+}
+
+/* Settings. */
+.settings {
+  gap: 2rem;
+}
+.key-start {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.75rem 1.25rem 1.5rem;
+  text-align: center;
+}
+.key-start .art-connect {
+  margin-block-end: 0.25rem;
+}
+.key-pitch {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 24rem;
+}
+.key-title {
+  font-weight: 600;
+}
+.key-form {
+  width: 100%;
+  text-align: start;
+}
+.key-line {
+  display: flex;
+  gap: 0.5rem;
+}
+.key-line > .ipt {
+  flex: 1;
+  min-width: 0;
+}
+.key-line > .btn {
+  flex: none;
+}
+.key-replace {
+  border-block-start: 1px solid var(--color-hairline);
+  padding-block-start: 1rem;
+}
+.key-replace .plain-btn {
+  display: inline;
+  font-size: inherit;
+}
+/* "Or" between two ways to do the same thing, on a line that runs to both edges. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-hairline);
+}
+
+/* The look, chosen by what it looks like. */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.look {
+  display: grid;
+  gap: 0.5rem;
+  text-align: center;
+}
+.look-view {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  box-shadow: 0 0 0 1px var(--color-hairline);
+  transition: box-shadow 0.16s;
+}
+.look:has(:checked) .look-view {
+  box-shadow:
+    0 0 0 2px var(--color-sheet),
+    0 0 0 4px var(--color-text);
+}
+.look-name {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.look:has(:checked) .look-name {
+  color: var(--color-text);
+}
+@media (hover: hover) {
+  .look:not(:has(:checked)):hover .look-view {
+    box-shadow: 0 0 0 1px var(--color-control-border);
+  }
+}
+.look-app {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 26% 1fr;
+  background: light-dark(oklch(93% 0 none), oklch(11% 0 none));
+  color: light-dark(oklch(14.5% 0 none), oklch(98.5% 0 none));
+}
+.look-app[data-look="light"] {
+  color-scheme: light;
+}
+.look-app[data-look="dark"] {
+  color-scheme: dark;
+}
+.look-app + .look-app {
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
+}
+.look-side,
+.look-pane {
+  display: grid;
+  align-content: start;
+  gap: 7%;
+  padding: 16% 14%;
+}
+.look-app :is(i, b, u) {
+  display: block;
+  height: 0.25rem;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.22;
+}
+.look-side > :first-child {
+  opacity: 0.8;
+}
+.look-side > :last-child {
+  width: 70%;
+}
+.look-pane {
+  margin: 5% 5% 5% 0;
+  padding: 9% 9%;
+  border-radius: 0.375rem;
+  background: light-dark(#fff, oklch(17.6% 0 none));
+}
+.look-pane > i:nth-child(2) {
+  width: 72%;
+}
+.look-pane > b {
+  justify-self: end;
+  width: 48%;
+  height: 0.625rem;
+  opacity: 0.16;
+}
+.look-pane > i:nth-child(4) {
+  width: 58%;
+}
+.look-pane > u {
+  height: 0.5rem;
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* The age gate: the board on one side, and what is being agreed to on the other, each point with its picture. */
+.gate {
+  min-height: 100dvh;
+  background: var(--color-background);
+}
+.gate-art {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem 1.25rem 0;
+  overflow: hidden;
+}
+.gate-logo {
+  height: 1.625rem;
+  width: auto;
+}
+.gate-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 35rem;
+  margin-inline: auto;
+  padding: 1.5rem 1.25rem 0;
+}
+.gate-title {
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.gate-lead {
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+.gate-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.gate-note {
+  margin-block-start: 0.125rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.gate-age {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--color-sheet);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+.gate-number {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.8125rem;
+  background: var(--color-text);
+  color: var(--color-background);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.gate-points {
+  display: grid;
+  gap: 1.125rem;
+  padding-inline: 1rem;
+}
+.gate-point {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.gate-point > .glyph {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.8125rem;
+  font-size: 1.5rem;
+}
+.gate-actions {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--color-background) 0.75rem);
+}
+.gate-actions > .primary {
+  flex: 1;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+@media (max-width: 47.99rem) {
+  .gate-actions > .btn {
+    font-size: 0.9375rem;
+  }
+}
+/* The board. The pointer glides onto it once, and rests with a letter in its lens. */
+.letter-board {
+  position: relative;
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.letter-board > svg:first-child {
+  display: block;
+  width: 100%;
+}
+.board-edge {
+  fill: var(--color-sheet);
+  stroke: var(--color-hairline);
+}
+.board-line {
+  fill: none;
+  stroke: var(--color-hairline);
+}
+.letter-board text {
+  fill: light-dark(oklch(45% 0 none), oklch(62% 0 none));
+  text-anchor: middle;
+  font-weight: 600;
+}
+.board-letter {
+  font-size: 25px;
+}
+.board-digit {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.board-word {
+  font-size: 15px;
+}
+.board-pointer {
+  position: absolute;
+  inset-block-start: 41%;
+  inset-inline-start: 44%;
+  width: 27%;
+  color: var(--color-text);
+  transform: rotate(-17deg);
+  filter: drop-shadow(0 0.75rem 1rem light-dark(#0003, #000a));
+  animation: glide 1.5s 0.15s var(--ease-out) both;
+}
+@keyframes glide {
+  from {
+    opacity: 0;
+    transform: translate(70%, 55%) rotate(24deg);
+  }
+}
+@media (max-width: 59.99rem) {
+  .letter-board {
+    height: 12rem;
+    mask-image: linear-gradient(#000 60%, transparent);
+  }
+  .letter-board > svg:first-child {
+    max-width: 24rem;
+    margin-inline: auto;
+  }
+  .board-pointer {
+    inset-block-start: 5.5rem;
+    width: 6.25rem;
+  }
+}
+@media (min-width: 60rem) {
+  .gate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    height: 100dvh;
+    background: var(--color-shell);
+  }
+  .gate-art {
+    grid-template-rows: auto 1fr;
+    padding: 1.5rem 2.5rem 4rem;
+  }
+  .letter-board {
+    align-self: center;
+  }
+  .gate-body {
+    max-width: none;
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    width: auto;
+    padding: 2rem max(2.5rem, calc(50% - 17.5rem)) 0;
+    border-radius: 0.875rem;
+    background: var(--color-background);
+    box-shadow: 0 0 0 1px var(--color-hairline);
+    overflow-y: auto;
+    align-content: safe center;
+  }
+}

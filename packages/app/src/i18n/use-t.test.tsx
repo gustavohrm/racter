@@ -19,6 +19,6 @@ describe("the interface's language", () => {
   it("gives components the translate function", () => {
     render(<Greeting />);
 
-    expect(screen.getByText("Home")).toBeInTheDocument();
+    expect(screen.getByText("Stories")).toBeInTheDocument();
   });
 });

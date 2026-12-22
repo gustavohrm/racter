@@ -11,6 +11,7 @@ const SRC = resolve(import.meta.dirname, "..");
 /** The sheet the app builds, less what only adds fonts, icons, and the toaster, which carry no colour or size utilities. */
 async function compileSheet() {
   const source = readFileSync(join(SRC, "style.css"), "utf8")
+    .replaceAll(/@plugin [^{;]*\{[^}]*\}/g, "")
     .split("\n")
     .filter((line) => !/^@(import|plugin|source)/.test(line) || line.includes("@codenhub/styles/tw"))
     .join("\n");

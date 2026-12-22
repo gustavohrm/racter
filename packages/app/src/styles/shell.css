@@ -1,0 +1,290 @@
+/* The frame. On a wide screen: the sidebar on the shell, and the screen in a pane set into it, which scrolls on
+   its own. On a phone: the screen is the page, and the sidebar is a row of tabs at the bottom. */
+.pane {
+  position: relative;
+  /* The light a screen takes from its character lies behind everything else in the pane, and in front of the pane. */
+  isolation: isolate;
+}
+/* Named only while a screen is changing: an element with a transition name ends what a blur inside it can see, and
+   the story's header would stop blurring the words that pass under it. */
+:root[data-changing] .pane {
+  view-transition-name: pane;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding: 1.25rem 1rem calc(6.5rem + env(safe-area-inset-bottom));
+}
+.narrow-page {
+  max-width: 44rem;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.25rem;
+}
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.page-count {
+  color: var(--color-quiet);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.page-act {
+  flex: none;
+  margin-inline-start: auto;
+}
+.section-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.side-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.side-row > i {
+  font-size: 1.0625rem;
+  flex: none;
+}
+.side-row[aria-current="page"] {
+  background: var(--color-chosen);
+  color: var(--color-text);
+}
+.side-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.side-caption {
+  padding: 0 0.5rem 0.25rem;
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.side-key {
+  margin-inline-start: auto;
+  color: var(--color-quiet);
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+@media (hover: hover) {
+  .side-row:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+  .side-row[aria-current="page"]:hover {
+    background: var(--color-chosen);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  body {
+    background: var(--color-background);
+  }
+  .sidebar-head,
+  .sidebar-recent {
+    display: none;
+  }
+  .sidebar-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--color-hairline);
+    background: color-mix(in oklab, var(--color-background) 82%, transparent);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+  .sidebar-nav ul {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .sidebar-nav .side-row {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 3rem;
+    padding: 0;
+    font-size: 0.75rem;
+    background: none;
+  }
+  .sidebar-nav .side-row > i {
+    font-size: 1.375rem;
+    transition: transform 0.3s var(--ease-spring);
+  }
+  .sidebar-nav .side-row:active > i {
+    transform: scale(0.88);
+  }
+  /* A story has the screen to itself; its own header leads back. */
+  .frame[data-playing] .sidebar-nav {
+    display: none;
+  }
+  .pane {
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+}
+
+@media (min-width: 48rem) {
+  .frame {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    height: 100dvh;
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+    padding: 0.875rem 0.625rem 0.75rem;
+  }
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .sidebar-brand {
+    margin-inline-end: auto;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.5rem;
+  }
+  .sidebar-brand svg {
+    height: 1.375rem;
+    width: auto;
+  }
+  .sidebar-nav ul {
+    display: grid;
+    gap: 1px;
+  }
+  .sidebar-recent {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .sidebar-recent ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+  }
+  .pane {
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    border: 1px solid var(--color-hairline);
+    border-radius: 0.875rem;
+    background: var(--color-background);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .page {
+    padding: 2.25rem 2.5rem 4rem;
+  }
+}
+
+/* The palette opens in place, with no entrance: it is opened too often to be waited for. */
+.palette {
+  width: min(36rem, calc(100vw - 2rem));
+  max-width: none;
+  margin: 14dvh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--color-raised);
+  color: var(--color-text);
+  box-shadow:
+    var(--shadow-float),
+    0 40px 80px -20px #0006;
+  overflow: hidden;
+}
+.palette::backdrop {
+  background: light-dark(oklch(30% 0 none / 0.24), oklch(5% 0 none / 0.55));
+}
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1.125rem;
+  border-block-end: 1px solid var(--color-hairline);
+  color: var(--color-quiet);
+}
+.palette-search input {
+  flex: 1;
+  min-width: 0;
+  height: 3.25rem;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--color-text);
+  font-size: 1rem;
+}
+.palette-search input::placeholder {
+  color: var(--color-quiet);
+}
+.palette-list {
+  max-height: min(26rem, 56dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  scrollbar-width: thin;
+}
+.palette-list [role="group"] + [role="group"] {
+  margin-block-start: 0.625rem;
+}
+.palette-list .side-caption {
+  padding-block: 0.25rem;
+  padding-inline: 0.625rem;
+}
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.palette-row > i {
+  width: 1.25rem;
+  text-align: center;
+  font-size: 1.125rem;
+  color: var(--color-quiet);
+}
+.palette-row[aria-selected="true"] {
+  background: var(--color-chosen);
+}
+.palette-detail {
+  margin-inline-start: auto;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.palette-none {
+  padding: 1.5rem 0.625rem;
+  color: var(--color-quiet);
+}

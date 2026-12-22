@@ -19,6 +19,9 @@ import { ProviderError } from "./types";
 
 const OPENROUTER_ORIGIN = "https://openrouter.ai";
 const MODELS_URL = `${OPENROUTER_ORIGIN}/api/v1/models`;
+/** The models OpenRouter puts in its roleplay category. Like the whole list, it needs no key. */
+const ROLEPLAY_MODELS_URL = `${MODELS_URL}?category=roleplay`;
+const CHAT_PATH = "/api/v1/chat/completions";
 const KEY_URL = `${OPENROUTER_ORIGIN}/api/v1/key`;
 const MAX_MODELS = 2_000;
 const MAX_MODEL_STRING = 1_000;
@@ -31,6 +34,7 @@ interface OpenRouterModelPayload {
   pricing?: { prompt?: unknown; completion?: unknown };
   supported_parameters?: unknown;
   reasoning?: unknown;
+  endpoints?: unknown;
 }
 
 const EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -85,6 +89,11 @@ function minimumReasoning(value: unknown): OpenRouterModel["minimumReasoning"] {
 function chatSettings(model: OpenRouterModel) {
   // The SDK's reasoning type requires an effort or token budget even for an on/off switch.
   return model.minimumReasoning ? { extraBody: { reasoning: model.minimumReasoning } } : undefined;
+}
+
+/** Whether a chat can be asked of the model. The list also has entries that only take batches of requests. */
+function canChat({ endpoints }: OpenRouterModelPayload): boolean {
+  return !Array.isArray(endpoints) || endpoints.includes(CHAT_PATH);
 }
 
 function modelInfo(value: unknown): OpenRouterModel | undefined {
@@ -315,12 +324,23 @@ export function createOpenRouterProvider(options: {
       throw toProviderError(error, signal, secret);
     }
   };
+  /** Which models are for roleplay. A label is not worth failing a list for, so a failure reads as none. */
+  const listRoleplayIds = async (signal?: AbortSignal): Promise<ReadonlySet<string>> => {
+    try {
+      const { body } = await requestJson(ROLEPLAY_MODELS_URL, undefined, signal);
+      return new Set(safeModelsBody(body).flatMap(({ id }) => boundedString(id) ?? []));
+    } catch {
+      return new Set();
+    }
+  };
   return {
     id: "openrouter",
     async listModels(signal) {
+      const roleplay = listRoleplayIds(signal);
       const { body } = await requestJson(MODELS_URL, undefined, signal);
+      const roleplayIds = await roleplay;
       try {
-        const values = safeModelsBody(body);
+        const values = safeModelsBody(body).filter(canChat);
         const seen = new Set<string>();
         return values.flatMap((value) => {
           const model = modelInfo(value);
@@ -328,7 +348,7 @@ export function createOpenRouterProvider(options: {
             return [];
           }
           seen.add(model.id);
-          return [model];
+          return [roleplayIds.has(model.id) ? { ...model, isForRoleplay: true } : model];
         });
       } catch {
         throw new ProviderError({

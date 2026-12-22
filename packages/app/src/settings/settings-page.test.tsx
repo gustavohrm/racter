@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
+import { persona } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { SettingsPage } from "./settings-page";
@@ -50,7 +51,7 @@ describe("the saved key", () => {
     await saveKey(services);
     renderScreen(<SettingsPage />, { services });
 
-    expect(await screen.findByText("Saved key: sk-or-…a3f9")).toBeInTheDocument();
+    expect(await screen.findByText("sk-or-…a3f9")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(SAVED_KEY);
   });
 
@@ -145,7 +146,7 @@ describe("replacing the key", () => {
     await userEvent.click(screen.getByRole("button", { name: "Keep the current key" }));
 
     expect(screen.queryByLabelText("OpenRouter key")).not.toBeInTheDocument();
-    expect(screen.getByText("Saved key: sk-or-…a3f9")).toBeInTheDocument();
+    expect(screen.getByText("sk-or-…a3f9")).toBeInTheDocument();
   });
 });
 
@@ -193,5 +194,21 @@ describe("the storage notice", () => {
 
     expect(await screen.findByText(/kept in this browser, and nowhere else/)).toBeInTheDocument();
     expect(screen.getByText(/Clearing this site's data/)).toBeInTheDocument();
+  });
+});
+
+describe("who new stories are played as", () => {
+  it("names the default persona, and leads to the personas", async () => {
+    const services = servicesWithKeys();
+    await services.storage.personas.put(persona({ id: "p1", name: "Sailor", isDefault: true }));
+    renderScreen(<SettingsPage />, { services });
+
+    expect(await screen.findByRole("link", { name: /Sailor/ })).toHaveAttribute("href", "/personas");
+  });
+
+  it("says there is nobody yet when no persona is saved", async () => {
+    renderScreen(<SettingsPage />, { services: servicesWithKeys() });
+
+    expect(await screen.findByRole("link", { name: /Nobody yet/ })).toHaveAttribute("href", "/personas");
   });
 });

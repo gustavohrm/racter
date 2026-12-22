@@ -1,5 +1,5 @@
 import { object, string } from "@codenhub/validation";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { describeProviderContract } from "./contract";
 import { parseRetryAfter } from "./errors";
@@ -596,5 +596,53 @@ it("surfaces content filtering, mid-stream errors, and Retry-After", async () =>
   ).rejects.toMatchObject({
     kind: "rate-limit",
     retryAfterMs: 3_000,
+  });
+});
+
+describe("the model list", () => {
+  function listing(roleplay: () => Response, listed: readonly unknown[] = [baseModel]) {
+    const seen: { url: string; authorization: string | null }[] = [];
+    const provider = createOpenRouterProvider({
+      getKey: async () => WORKING_KEY,
+      fetch: async (input, init) => {
+        const url = String(input);
+        seen.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+        return url.includes("category=roleplay") ? roleplay() : jsonResponse({ data: listed });
+      },
+    });
+    return { provider, seen };
+  }
+
+  it("labels the models in OpenRouter's roleplay category, which it asks for without the key", async () => {
+    const other = { ...baseModel, id: "test/other" };
+    const { provider, seen } = listing(() => jsonResponse({ data: [other] }), [baseModel, other]);
+
+    const models = await provider.listModels();
+
+    expect(models.map(({ id, isForRoleplay }) => [id, isForRoleplay])).toEqual([
+      [baseModel.id, undefined],
+      ["test/other", true],
+    ]);
+    expect(seen).toHaveLength(2);
+    expect(seen.every(({ authorization }) => authorization === null)).toBe(true);
+  });
+
+  it.each([
+    ["refused", () => jsonResponse({ error: { code: 500, message: "no" } }, 500)],
+    ["unreadable", () => jsonResponse({ unexpected: true })],
+  ])("still lists every model when the category is %s", async (_, roleplay) => {
+    const { provider } = listing(roleplay);
+
+    await expect(provider.listModels()).resolves.toMatchObject([{ id: baseModel.id }]);
+  });
+
+  it("leaves out a model that only takes batches, and keeps one that does not say", async () => {
+    const batch = { ...baseModel, id: "test/batch", endpoints: ["/api/v1/batches"] };
+    const chat = { ...baseModel, id: "test/chat", endpoints: ["/api/v1/chat/completions", "/api/v1/batches"] };
+    const { provider } = listing(() => jsonResponse({ data: [] }), [baseModel, batch, chat]);
+
+    const models = await provider.listModels();
+
+    expect(models.map(({ id }) => id)).toEqual([baseModel.id, "test/chat"]);
   });
 });

@@ -53,6 +53,8 @@ const ANSWERS: Record<string, unknown> = {
 /** The words of the reply, split as a provider streams them. */
 export const REPLY_CHUNKS = ["A fishing", " boat, out of", " the harbour."];
 export const REPLY_TEXT = REPLY_CHUNKS.join("");
+/** What it writes when the author asks for a draft. */
+export const DRAFT_TEXT = "The storm is an hour out, and the lamp will not light.";
 
 function json(route: Route, body: unknown) {
   return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json" }, json: body });
@@ -74,7 +76,7 @@ function stream(chunks: readonly string[]): string {
   return [...parts.map((part) => `data: ${JSON.stringify(part)}`), "data: [DONE]", ""].join("\n\n");
 }
 
-/** A chat request, by the step it was for, with `speak` for the streamed reply, and the model it named. */
+/** A chat request, by the step it was for, with `speak` for the streamed reply and `draft` for a streamed draft, and the model it named. */
 export interface StubbedChat {
   step: string;
   model: string | undefined;
@@ -117,16 +119,18 @@ export async function stubOpenRouter(page: Page): Promise<{ paths: string[]; cha
       const body = request.postDataJSON() as {
         model?: string;
         stream?: boolean;
+        messages?: unknown;
         response_format?: { json_schema?: { name?: string } };
       };
-      const step = body.stream ? "speak" : (body.response_format?.json_schema?.name ?? "");
+      const isDraft = JSON.stringify(body.messages ?? "").includes("You help an author write");
+      const step = body.stream ? (isDraft ? "draft" : "speak") : (body.response_format?.json_schema?.name ?? "");
       paths.push(step);
       chats.push({ step, model: body.model });
       if (body.stream) {
         await route.fulfill({
           status: 200,
           headers: { ...CORS, "content-type": "text/event-stream" },
-          body: stream(REPLY_CHUNKS),
+          body: stream(isDraft ? [DRAFT_TEXT] : REPLY_CHUNKS),
         });
         return;
       }

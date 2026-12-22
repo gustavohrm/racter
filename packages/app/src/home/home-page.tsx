@@ -1,25 +1,52 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router";
 
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { Avatar } from "../ui/avatar";
+import { noteLibraryChange } from "../shell/use-library";
+import type { Character, Message, Story } from "../stories/schema";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
-import { formatSince } from "../ui/format-since";
+import { changeScreen } from "../ui/go";
+import { Link } from "../ui/link";
+import { Loading } from "../ui/loading";
+import { PageHead } from "../ui/page-head";
+import { FirstSteps } from "./first-steps";
+import { StoryCard } from "./story-card";
 
-/** Home: the stories, most recently played first, each opening where it stopped. */
+interface HomeData {
+  stories: Story[];
+  characters: Map<string, Character>;
+  hasKey: boolean;
+  /** The last message of the story played last, which its card quotes. */
+  lastMessage: Message | undefined;
+}
+
+/** Home: the stories, most recently played first, the last one large and quoting where it stopped. */
 export function HomePage() {
   const t = useT();
-  const { storage, now } = useServices();
-  const load = useCallback(async () => {
-    const [stories, characters] = await Promise.all([storage.stories.list(), storage.characters.list()]);
-    return { stories, characters: new Map(characters.map((character) => [character.id, character])) };
+  const { storage } = useServices();
+  const load = useCallback(async (): Promise<HomeData> => {
+    const [stories, characters, key] = await Promise.all([
+      storage.stories.list(),
+      storage.characters.list(),
+      storage.keys.get("openrouter"),
+    ]);
+    const [latest] = stories;
+    // Only one story's messages are read: a long story is a thousand of them, and a library is many stories.
+    const messages = latest ? await storage.messages.list(latest.id) : [];
+    return {
+      stories,
+      characters: new Map(characters.map((character) => [character.id, character])),
+      hasKey: key !== undefined,
+      lastMessage: messages.at(-1),
+    };
   }, [storage]);
   const [data, reload] = useResource(load);
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  /** Gone from the page at once, while the list is read again. */
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
 
   async function remove(storyId: string, label: string) {
     setProblem(undefined);
@@ -33,62 +60,48 @@ export function HomePage() {
     }
     try {
       await storage.stories.delete(storyId);
+      changeScreen(() => {
+        setRemoved((current) => new Set(current).add(storyId));
+      });
       reload();
+      noteLibraryChange();
     } catch (error) {
       setProblem(toAppError(error).message);
     }
   }
 
+  const stories = data.status === "ready" ? data.value.stories.filter((story) => !removed.has(story.id)) : [];
+
   return (
-    <div className="stack">
+    <div className="page">
       <title>{`${t("pages.home.title")} · ${t("brand.name")}`}</title>
-      <h1 className="text-title">{t("pages.home.title")}</h1>
-      <div>
-        <Link className="btn primary" to="/stories/new">
-          {t("home.new")}
-        </Link>
-      </div>
+      <PageHead title={t("pages.home.title")} count={stories.length}>
+        {stories.length > 0 ? (
+          <Link className="btn primary" to="/stories/new">
+            <i className="ic-phosphor-plus" aria-hidden="true" />
+            {t("home.new")}
+          </Link>
+        ) : null}
+      </PageHead>
 
       {problem ? <ErrorAlert message={problem} /> : null}
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
-      {data.status === "loading" ? <output>{t("common.loading")}</output> : null}
-      {data.status === "ready" && data.value.stories.length === 0 ? (
-        <div className="stack tight">
-          <p>{t("home.empty")}</p>
-          <div>
-            <Link className="btn" to="/characters/new">
-              {t("home.createCharacter")}
-            </Link>
-          </div>
-        </div>
+      {data.status === "loading" ? <Loading /> : null}
+      {data.status === "ready" && stories.length === 0 ? (
+        <FirstSteps hasKey={data.value.hasKey} hasCharacter={data.value.characters.size > 0} />
       ) : null}
-      {data.status === "ready" && data.value.stories.length > 0 ? (
-        <ul className="stack tight" aria-label={t("home.list")}>
-          {data.value.stories.map((story) => {
-            const character = data.value.characters.get(story.characterId);
-            const characterName = character?.name ?? t("home.unknownCharacter");
-            const label = story.title || characterName;
-            return (
-              <li key={story.id} className="card p-sm cluster between">
-                <Link className="cluster grow flex-nowrap" to={`/stories/${story.id}`}>
-                  <Avatar picture={character?.picture} name={characterName} />
-                  <span className="stack tight min-w-0">
-                    <strong>{label}</strong>
-                    {story.title ? <span className="text-body">{characterName}</span> : null}
-                    <span className="text-body">{t("home.played", { when: formatSince(story.updatedAt, now()) })}</span>
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  className="btn sm soft destructive"
-                  aria-label={t("home.delete.button", { name: label })}
-                  onClick={() => void remove(story.id, label)}
-                >
-                  {t("common.delete")}
-                </button>
-              </li>
-            );
-          })}
+      {data.status === "ready" && stories.length > 0 ? (
+        <ul className="story-list" aria-label={t("home.list")}>
+          {stories.map((story, index) => (
+            <StoryCard
+              key={story.id}
+              story={story}
+              character={data.value.characters.get(story.characterId)}
+              isLatest={index === 0}
+              lastMessage={data.value.lastMessage?.storyId === story.id ? data.value.lastMessage : undefined}
+              onDelete={(label) => void remove(story.id, label)}
+            />
+          ))}
         </ul>
       ) : null}
     </div>

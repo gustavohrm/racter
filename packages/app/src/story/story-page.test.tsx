@@ -205,11 +205,21 @@ describe("sending a message", () => {
     expect(provider.requests).toHaveLength(0);
   });
 
+  it("keeps what was typed and not sent while the reader is away", async () => {
+    const { services } = await setup();
+    const first = renderStory(services);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Half a thought");
+    first.unmount();
+    renderStory(services);
+
+    expect(await screen.findByRole("textbox", { name: "Your message" })).toHaveValue("Half a thought");
+  });
+
   it("says the provider bills each reply", async () => {
     const { services } = await setup();
     renderStory(services);
 
-    expect(await screen.findByText(/provider bills each reply/)).toBeVisible();
+    expect(await screen.findByText(/provider bills each reply and draft/)).toBeVisible();
   });
 
   it("keeps the words written so far when stopped, and marks the reply as stopped", async () => {
@@ -467,8 +477,35 @@ describe("the details panel", () => {
     await userEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByText("The lamp is broken.")).toBeVisible();
-    expect(screen.getByText("The tide is rising.")).toBeVisible();
+    const panel = screen.getByRole("complementary");
+    await userEvent.click(within(panel).getByRole("tab", { name: "Memory" }));
+    expect(await within(panel).findByText("The lamp is broken.")).toBeVisible();
+    await userEvent.click(within(panel).getByRole("tab", { name: "Story" }));
+    expect(within(panel).getByText("The tide is rising.")).toBeVisible();
+  });
+
+  it("finds a memory by the words in it once there are many", async () => {
+    const { services } = await setup({ messages: WAITING_FOR_A_REPLY });
+    await services.storage.memory.add([
+      version({ afterMessageId: QUESTION.id }),
+      ...Array.from({ length: 12 }, (_, index) =>
+        version({
+          id: `v-${index}`,
+          entryId: `fact-${index}`,
+          afterMessageId: QUESTION.id,
+          entry: { kind: "fact", text: `Gull number ${index}.` },
+        }),
+      ),
+    ]);
+    renderStory(services);
+    await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Memory" }));
+    expect(await screen.findByText("Gull number 3.")).toBeVisible();
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search what they remember" }), "lamp");
+
+    expect(screen.getByText("The lamp is broken.")).toBeVisible();
+    expect(screen.queryByText("Gull number 3.")).not.toBeInTheDocument();
   });
 
   it("uses a correction in the next reply", async () => {
@@ -476,6 +513,7 @@ describe("the details panel", () => {
     await services.storage.memory.add([version({ afterMessageId: QUESTION.id })]);
     renderStory(services);
     await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Memory" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit The lamp is broken." }));
     const box = screen.getByRole("textbox", { name: "Text" });
@@ -524,40 +562,51 @@ describe("what the character remembers", () => {
   });
 });
 
-describe("the storage notice", () => {
-  it("shows on the first story until it is dismissed, and then never again", async () => {
-    const { services } = await setup();
-    const first = renderStory(services);
+describe("drafting the player's message", () => {
+  async function setupWithKey(options: Options = {}) {
+    const made = await setup(options);
+    // Obviously not a key any provider issued.
+    await made.services.storage.keys.put({ provider: "openrouter", key: "fake-key-for-tests-0000", addedAt: 1 });
+    return made;
+  }
 
-    expect(await screen.findByRole("heading", { name: "Where everything lives" })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Got it" }));
-    expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
-    first.unmount();
+  it("writes in the box from the story so far, and sends nothing until the player does", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING, QUESTION, ANSWER] });
+    provider.stream({ chunks: ["*squints* ", "Whose boat?"] });
     renderStory(services);
 
-    await screen.findByRole("heading", { level: 1, name: "Landfall" });
-    expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Draft: Your message" }));
+
+    await screen.findByRole("button", { name: "Keep" });
+    expect(screen.getByRole("textbox", { name: "Your message" })).toHaveValue("*squints* Whose boat?");
+    expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
+    const drafts = provider.requests.filter(({ operation }) => operation === "stream");
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.messages[0]!.content).toContain("A fishing boat.");
   });
 
-  it("shows the first sentence, and keeps the rest behind More until it is opened", async () => {
-    const { services } = await setup();
+  it("asks for the draft again on Enter in the change, and does not send the message", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING, QUESTION, ANSWER] });
+    provider.stream({ chunks: ["Whose boat?"] }, { chunks: ["Whose is it?"] });
     renderStory(services);
+    await userEvent.click(await screen.findByRole("button", { name: "Draft: Your message" }));
 
-    expect(await screen.findByText(/kept in this browser, and nowhere else\.$/)).toBeVisible();
-    const rest = screen.getByText("Racter has no server, so there is no copy to restore.");
-    expect(rest).not.toBeVisible();
-    await userEvent.click(screen.getByText("More"));
-    expect(rest).toBeVisible();
-    expect(screen.getByText(/Clearing this site.s data/)).toBeVisible();
-    expect(screen.getByText("Your stories have exactly one home. Treat it kindly.")).toBeVisible();
+    await userEvent.type(await screen.findByLabelText("What should change?"), "Softer{Enter}");
+
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Your message" })).toHaveValue("Whose is it?");
+    });
+    expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
   });
 
-  it("does not show once the user has more than one story", async () => {
-    const { services } = await setup();
-    await services.storage.stories.put(story({ id: "B", title: "Another" }));
+  it("waits while a reply is being written", async () => {
+    const { services, provider } = await setupWithKey({ messages: [OPENING] });
+    const held = provider.hold("appraisal");
     renderStory(services);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
+    await held.reached;
 
-    await screen.findByRole("heading", { level: 1, name: "Landfall" });
-    expect(screen.queryByRole("heading", { name: "Where everything lives" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Your message$/ })).toBeDisabled();
+    held.release();
   });
 });

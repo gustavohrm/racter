@@ -1,49 +1,60 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
-/** How far from the end of the page still counts as being at the bottom, in pixels: a line of text, roughly. */
+import { scrollerOf } from "../ui/scroller";
+
+/** How far from the end still counts as being at the bottom, in pixels: a line of text, roughly. */
 const BOTTOM_TOLERANCE = 80;
-
-function pageScroller(): HTMLElement {
-  return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : document.documentElement;
-}
-
-function isAtBottom(): boolean {
-  const scroller = pageScroller();
-  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= BOTTOM_TOLERANCE;
-}
+/** How far from the end the way back is worth offering, in pixels: about half a screen. */
+const AWAY = 480;
 
 /**
- * Keeps the page scrolled to the end of the story while a reply streams, but only for a reader who is already
- * there: scrolling up to reread something stops it, and scrolling back down starts it again.
+ * Keeps the story scrolled to its end while a reply streams, but only for a reader who is already there:
+ * scrolling up to reread something stops it, and scrolling back down starts it again.
  *
  * @param change - Anything that changes when the story grows, such as the messages and the streaming text. The
- * page follows after each change.
- * @returns `follow`, which makes the next change scroll to the end whatever the reader did, such as after
- * they send a message.
+ * story follows after each change.
+ * @param area - What scrolls on a wide screen. On a phone the page does.
+ * @returns `follow`, which makes the next change scroll to the end whatever the reader did, such as after they
+ * send a message; `isAway`, whether the reader is far from the end; and `jump`, which goes there.
  */
-export function useFollowBottom(change: unknown): { follow: () => void } {
+export function useFollowBottom(
+  change: unknown,
+  area: RefObject<HTMLElement | null>,
+): { follow: () => void; isAway: boolean; jump: () => void } {
   const isFollowing = useRef(true);
+  const [isAway, setIsAway] = useState(false);
 
   useEffect(() => {
     function onScroll() {
-      isFollowing.current = isAtBottom();
+      const scroller = scrollerOf(area.current);
+      const left = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      isFollowing.current = left <= BOTTOM_TOLERANCE;
+      setIsAway(left > AWAY);
     }
-    window.addEventListener("scroll", onScroll, { passive: true });
+    // Captured, because the event of an element that scrolls does not bubble.
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, []);
+  }, [area]);
 
   useLayoutEffect(() => {
     if (isFollowing.current) {
-      const scroller = pageScroller();
+      const scroller = scrollerOf(area.current);
       scroller.scrollTop = scroller.scrollHeight;
     }
-  }, [change]);
+  }, [change, area]);
 
   return {
     follow() {
       isFollowing.current = true;
+    },
+    isAway,
+    jump() {
+      const scroller = scrollerOf(area.current);
+      const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior: isStill ? "auto" : "smooth" });
     },
   };
 }

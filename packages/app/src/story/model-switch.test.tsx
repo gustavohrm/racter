@@ -40,11 +40,17 @@ async function setup(provider: StepProvider = createStepProvider()) {
   return { services, provider };
 }
 
-/** Opens the details panel and its model picker. */
-async function openSwitcher() {
-  await userEvent.click(await screen.findByRole("button", { name: "Details" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Change model" }));
-  return screen.findByRole("form", { name: "Change the model of this story" });
+const CHIP = "Model: Test model. Change it";
+
+/** Opens the menu from under the message box, and returns it. */
+async function openMenu() {
+  await userEvent.click(await screen.findByRole("button", { name: CHIP }));
+  return screen.findByRole("dialog", { name: "Choose a model" });
+}
+
+/** The row of a model, which is the button that chooses it. */
+function row(menu: HTMLElement, name: string) {
+  return within(menu).findByRole("button", { name: new RegExp(`^${name}[^:]*$`) });
 }
 
 async function storedModel(services: Awaited<ReturnType<typeof setup>>["services"]) {
@@ -52,26 +58,17 @@ async function storedModel(services: Awaited<ReturnType<typeof setup>>["services
 }
 
 describe("switching the story's model", () => {
-  it("starts on the story's own model, and changes nothing until the button is pressed", async () => {
-    const { services } = await setup();
-
-    const form = await openSwitcher();
-
-    expect(await within(form).findByRole("radio", { name: /Test model/ })).toBeChecked();
-    await userEvent.click(within(form).getByRole("radio", { name: /Other model/ }));
-    expect(await storedModel(services)).toBe(TEST_MODEL.id);
-  });
-
-  it("moves the story to the chosen model, so the next reply comes from it", async () => {
+  it("moves the story to the pressed model from the message box, so the next reply comes from it", async () => {
     const { services, provider } = await setup();
-    const form = await openSwitcher();
-    await userEvent.click(await within(form).findByRole("radio", { name: /Other model/ }));
+    const menu = await openMenu();
+    expect(await row(menu, "Test model")).toHaveAttribute("aria-current", "true");
 
-    await userEvent.click(within(form).getByRole("button", { name: "Use this model" }));
+    await userEvent.click(await row(menu, "Other model"));
 
-    expect(await screen.findByText("The next reply comes from Other model.")).toBeVisible();
-    expect(screen.queryByRole("form", { name: "Change the model of this story" })).not.toBeInTheDocument();
-    expect(screen.getByText("Other model")).toBeVisible();
+    expect(await screen.findByText("The next reply comes from Other model.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Model: Other model. Change it" })).toBeVisible();
     expect(await storedModel(services)).toBe(OTHER_MODEL.id);
 
     provider.stream({ chunks: ["A fishing boat."] });
@@ -80,25 +77,39 @@ describe("switching the story's model", () => {
     expect(new Set(provider.requests.map(({ modelId }) => modelId))).toEqual(new Set([OTHER_MODEL.id]));
   });
 
+  it("switches from the details panel too", async () => {
+    const { services } = await setup();
+    await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Story" }));
+    const panel = screen.getByRole("complementary");
+
+    await userEvent.click(await within(panel).findByRole("button", { name: CHIP }));
+    await userEvent.click(await row(await screen.findByRole("dialog", { name: "Choose a model" }), "Other model"));
+
+    expect(await within(panel).findByRole("button", { name: "Model: Other model. Change it" })).toBeVisible();
+    expect(await storedModel(services)).toBe(OTHER_MODEL.id);
+  });
+
   it("remembers the model for the next story the user starts", async () => {
     const { services } = await setup();
-    const form = await openSwitcher();
-    await userEvent.click(await within(form).findByRole("radio", { name: /Other model/ }));
 
-    await userEvent.click(within(form).getByRole("button", { name: "Use this model" }));
+    await userEvent.click(await row(await openMenu(), "Other model"));
 
     await screen.findByText("The next reply comes from Other model.");
     expect(await services.preferences.getNextModelId()).toBe(OTHER_MODEL.id);
   });
 
-  it("leaves the story and the preference alone when the user cancels", async () => {
+  it("changes nothing when the menu is closed, whatever row the arrow keys reached", async () => {
     const { services } = await setup();
-    const form = await openSwitcher();
-    await userEvent.click(await within(form).findByRole("radio", { name: /Other model/ }));
+    const menu = await openMenu();
+    await row(menu, "Other model");
 
-    await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(await row(menu, "Other model")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
 
-    expect(screen.queryByRole("form", { name: "Change the model of this story" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: CHIP })).toHaveFocus();
     expect(await storedModel(services)).toBe(TEST_MODEL.id);
     expect(await services.preferences.getNextModelId()).toBeUndefined();
   });
@@ -108,30 +119,49 @@ describe("switching the story's model", () => {
     const held = provider.hold("appraisal");
     await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
     await held.reached;
-    const form = await openSwitcher();
-    await userEvent.click(await within(form).findByRole("radio", { name: /Other model/ }));
+    const menu = await openMenu();
+    expect(await within(menu).findByText(/The reply being written finishes on Test model/)).toBeVisible();
 
-    await userEvent.click(within(form).getByRole("button", { name: "Use this model" }));
+    await userEvent.click(await row(menu, "Other model"));
 
-    expect(await within(form).findByText(/finishes on the model it began with/)).toBeVisible();
-    expect(within(form).getByRole("button", { name: "Switching" })).toHaveAttribute("aria-busy", "true");
-    expect(within(form).getByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Model: Other model. Change it" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
     expect(await storedModel(services)).toBe(TEST_MODEL.id);
     held.release();
 
-    expect(await screen.findByText("The next reply comes from Other model.")).toBeVisible();
+    expect(await screen.findByText("The next reply comes from Other model.")).toBeInTheDocument();
     expect(await storedModel(services)).toBe(OTHER_MODEL.id);
+  });
+
+  it("drops a waiting switch when the user goes back to the model the story has", async () => {
+    const { services, provider } = await setup();
+    const held = provider.hold("appraisal");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
+    await held.reached;
+    await userEvent.click(await row(await openMenu(), "Other model"));
+    await userEvent.click(await screen.findByRole("button", { name: "Model: Other model. Change it" }));
+
+    await userEvent.click(await row(await screen.findByRole("dialog"), "Test model"));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: CHIP })).not.toHaveAttribute("aria-busy", "true");
+    });
+    held.release();
+    await screen.findByRole("button", { name: "Send" });
+    expect(await storedModel(services)).toBe(TEST_MODEL.id);
   });
 
   it("says so when the story is gone, and writes nothing", async () => {
     const { services } = await setup();
-    const form = await openSwitcher();
-    await userEvent.click(await within(form).findByRole("radio", { name: /Other model/ }));
+    const menu = await openMenu();
+    const other = await row(menu, "Other model");
     await services.storage.stories.delete(STORY_ID);
 
-    await userEvent.click(within(form).getByRole("button", { name: "Use this model" }));
+    await userEvent.click(other);
 
-    expect(await within(form).findByRole("alert")).toHaveTextContent(/no longer in this browser/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/no longer in this browser/);
     expect(await services.storage.stories.get(STORY_ID)).toBeUndefined();
     expect(await services.preferences.getNextModelId()).toBeUndefined();
   });
@@ -147,18 +177,16 @@ describe("a reply the provider refused", () => {
     };
   }
 
-  it("offers to pick another model, which opens the picker on the story's model", async () => {
+  it("offers to pick another model, which opens the menu in place, on the story's model", async () => {
     await setup(failing(createStepProvider(), "invalid-request"));
     await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
 
     const alert = await screen.findByRole("alert");
     await userEvent.click(within(alert).getByRole("button", { name: "Pick another model" }));
 
-    const form = await screen.findByRole("form", { name: "Change the model of this story" });
-    expect(await within(form).findByRole("radio", { name: /Test model/ })).toBeChecked();
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Close details" })).toBeVisible();
-    });
+    const menu = await screen.findByRole("dialog", { name: "Choose a model" });
+    expect(await row(menu, "Test model")).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 
   it("does not offer it for a failure the model did not cause", async () => {

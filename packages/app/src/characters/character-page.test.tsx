@@ -10,7 +10,7 @@ import { i18n } from "../i18n";
 import { character, story } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
-import { CharacterPage } from "./character-page";
+import { CharacterEditorPage, CharacterPage } from "./character-page";
 
 const dialogs = vi.hoisted(() => ({ confirm: vi.fn(), alert: vi.fn() }));
 vi.mock("@codenhub/toaster/dialog", () => ({ dialog: dialogs }));
@@ -65,7 +65,8 @@ async function prepare(services: ReturnType<typeof createTestServices>, withKey:
 function renderEditor(services: ReturnType<typeof createTestServices>, route = "/characters/new") {
   return renderScreen(
     <Routes>
-      <Route path="/characters/new" element={<CharacterPage />} />
+      <Route path="/characters/new" element={<CharacterEditorPage />} />
+      <Route path="/characters/:characterId/edit" element={<CharacterEditorPage />} />
       <Route path="/characters/:characterId" element={<CharacterPage />} />
       <Route path="/characters" element={<p>the list</p>} />
     </Routes>,
@@ -78,6 +79,79 @@ async function fillBasics() {
   await userEvent.type(screen.getByLabelText("Description"), "Keeps the lighthouse.");
   await userEvent.type(screen.getByLabelText("Scenario"), "A storm is coming.");
 }
+
+const SKETCH = {
+  name: "Oriel",
+  description: "Runs a flower shop.",
+  scenario: "Ten minutes before closing.",
+  openingMessage: "We're closing.",
+  exampleDialogue: "You: Roses?",
+};
+
+describe("starting from an idea", () => {
+  it("writes the whole character and their personality, and saves nothing by itself", async () => {
+    const { services, ready } = setup({ objectReplies: [SKETCH, DRAFT] });
+    await ready;
+    renderEditor(services);
+    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler");
+
+    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+
+    expect(await screen.findByLabelText("Traits")).toHaveValue("Patient and dry");
+    expect(screen.getByLabelText("Name")).toHaveValue("Oriel");
+    expect(screen.getByLabelText("Description")).toHaveValue("Runs a flower shop.");
+    expect(screen.getByLabelText("Opening message")).toHaveValue("We're closing.");
+    await expect(services.storage.characters.list()).resolves.toEqual([]);
+  });
+
+  it("leaves what the author has already written as it is", async () => {
+    const { services, ready } = setup({ objectReplies: [SKETCH, DRAFT] });
+    await ready;
+    renderEditor(services);
+    await fillBasics();
+    await userEvent.type(screen.getByLabelText("Your idea"), "A retired smuggler");
+
+    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+
+    await screen.findByLabelText("Traits");
+    expect(screen.getByLabelText("Name")).toHaveValue("Keeper");
+    expect(screen.getByLabelText("Description")).toHaveValue("Keeps the lighthouse.");
+    expect(screen.getByLabelText("Scenario")).toHaveValue("A storm is coming.");
+    expect(screen.getByLabelText("Example dialogue")).toHaveValue("You: Roses?");
+  });
+
+  it("asks for the idea before it asks the provider for anything", async () => {
+    const { services, ready } = setup();
+    await ready;
+    renderEditor(services);
+
+    await userEvent.click(screen.getByRole("button", { name: "Write the character" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Write the idea first.");
+  });
+});
+
+it("saves the color chosen for a character, and goes back to the one their name gives", async () => {
+  const { services, ready } = setup();
+  await ready;
+  await services.storage.characters.put(character({ id: "c1" }));
+  const first = renderEditor(services, "/characters/c1/edit");
+  await userEvent.click(await screen.findByRole("radio", { name: "Teal" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+  await waitFor(async () => {
+    expect((await services.storage.characters.get("c1"))?.hue).toBe(190);
+  });
+  first.unmount();
+
+  renderEditor(services, "/characters/c1/edit");
+  expect(await screen.findByRole("radio", { name: "Teal" })).toBeChecked();
+  await userEvent.click(screen.getByRole("radio", { name: "Automatic, from the name" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+
+  await waitFor(async () => {
+    expect((await services.storage.characters.get("c1"))?.hue).toBeUndefined();
+  });
+});
 
 describe("drafting a personality", () => {
   it("drafts on the next-new-story model and shows the draft to correct before saving", async () => {
@@ -120,18 +194,18 @@ describe("drafting a personality", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Keeper");
   });
 
-  it("asks for a model first when none is chosen, and remembers the choice for the next story", async () => {
+  it("asks for a model first when none is chosen, then drafts with it and remembers the choice for the next story", async () => {
     const { services, ready } = setup({ objectReplies: [DRAFT] }, { withModel: false });
     await ready;
     renderEditor(services);
     await fillBasics();
     await userEvent.click(screen.getByRole("button", { name: "Draft personality" }));
-    await userEvent.click(await screen.findByRole("radio", { name: /Acme Haiku/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Choose a model" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Acme Haiku[^:]*$/ }));
 
     await waitFor(async () => {
       await expect(services.preferences.getNextModelId()).resolves.toBe("acme/haiku");
     });
-    await userEvent.click(screen.getByRole("button", { name: "Draft personality" }));
     expect(await screen.findByLabelText("Traits")).toBeInTheDocument();
   });
 
@@ -164,7 +238,8 @@ describe("deleting a character", () => {
     await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
     await services.storage.stories.put(story({ id: "s2", characterId: "c1" }));
     renderEditor(services, "/characters/c1");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete character" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
 
     await waitFor(() => {
       expect(dialogs.confirm).toHaveBeenCalledOnce();
@@ -181,7 +256,8 @@ describe("deleting a character", () => {
     await services.storage.characters.put(character({ id: "c1" }));
     await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
     renderEditor(services, "/characters/c1");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete character" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
 
     expect(await screen.findByText("the list")).toBeInTheDocument();
     await expect(services.storage.characters.get("c1")).resolves.toBeUndefined();
@@ -199,6 +275,32 @@ describe("a saved character's page", () => {
     const list = await screen.findByRole("list", { name: "Stories with this character" });
     expect(within(list).getByRole("link", { name: "Landfall" })).toHaveAttribute("href", "/stories/s1");
     expect(screen.getByRole("link", { name: "New story" })).toHaveAttribute("href", "/stories/new?character=c1");
+  });
+
+  it("shows who they are, and leads to the editor with everything filled in", async () => {
+    const { services } = setup();
+    await services.storage.characters.put(
+      character({ id: "c1", name: "Keeper", description: "Keeps the lighthouse." }),
+    );
+    renderEditor(services, "/characters/c1");
+
+    expect(await screen.findByText("Keeps the lighthouse.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Edit" }));
+
+    expect(await screen.findByLabelText("Name")).toHaveValue("Keeper");
+    expect(screen.getByLabelText("Description")).toHaveValue("Keeps the lighthouse.");
+  });
+
+  it("closes the menu on Escape, and gives focus back to its button", async () => {
+    const { services } = setup();
+    await services.storage.characters.put(character({ id: "c1" }));
+    renderEditor(services, "/characters/c1");
+    const more = await screen.findByRole("button", { name: /^More for/ });
+    await userEvent.click(more);
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
   });
 
   it("says so when no character has the address", async () => {

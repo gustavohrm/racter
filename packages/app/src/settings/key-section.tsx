@@ -6,8 +6,13 @@ import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
+import { ConnectArt } from "../ui/art";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
+import { Glyph, HUES } from "../ui/glyph";
+import { IconButton } from "../ui/icon-button";
+import { Loading } from "../ui/loading";
+import { SheetGroup, SheetRow, State } from "../ui/sheet";
 import { maskKey } from "./mask-key";
 
 type Notice = { kind: "saved" } | { kind: "no-credit" } | { kind: "removed" } | { kind: "problem"; message: string };
@@ -34,10 +39,9 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
     return <ErrorAlert message={saved.message} onRetry={reload} />;
   }
   if (saved.status === "loading") {
-    return <output>{t("common.loading")}</output>;
+    return <Loading />;
   }
   const current = saved.value;
-  const showForm = current === undefined || replacing;
 
   async function connect() {
     setNotice(undefined);
@@ -96,22 +100,39 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
     }
   }
 
-  return (
-    <section className="stack" aria-labelledby="key-heading">
-      <h2 id="key-heading" className="text-title-sm">
-        {t("settings.key.heading")}
-      </h2>
-      <p>{t("settings.key.intro")}</p>
-
-      {current ? (
-        <div className="stack tight">
-          <p>{t("settings.key.saved", { masked: maskKey(current.key) })}</p>
-          <p className="hint">{t("settings.key.savedHint")}</p>
+  const form = (
+    <form className="key-form" onSubmit={(event) => void submit(event)}>
+      <div className="field">
+        <label className="label" htmlFor="provider-key">
+          {t("settings.key.pasteLabel")}
+        </label>
+        <div className="key-line">
+          <input
+            id="provider-key"
+            className="ipt"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="sk-or-…"
+            value={draft}
+            aria-describedby="provider-key-hint"
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+          />
+          <button type="submit" className="btn" disabled={busy}>
+            {t("settings.key.save")}
+          </button>
         </div>
-      ) : (
-        <p>{t("settings.key.none")}</p>
-      )}
+        <p id="provider-key-hint" className="hint">
+          {busy ? <output>{t("settings.key.checking")}</output> : t("settings.key.pasteHint")}
+        </p>
+      </div>
+    </form>
+  );
 
+  return (
+    <SheetGroup id="key-heading" title={t("settings.key.heading")}>
       {notice?.kind === "problem" ? (
         <div role="alert" className="alert destructive">
           {notice.message}
@@ -119,46 +140,23 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
       ) : null}
       {notice && notice.kind !== "problem" ? <output className="alert">{t(NOTICE_TEXT[notice.kind])}</output> : null}
 
-      {showForm ? (
-        <div className="stack">
-          <div className="stack tight">
-            <div>
-              <button type="button" className="btn primary" onClick={() => void connect()}>
-                {t("settings.key.connect")}
-              </button>
-            </div>
-            <p className="hint">{t("settings.key.connectHint")}</p>
-          </div>
-          <p>{t("settings.key.or")}</p>
-          <form className="stack tight" onSubmit={(event) => void submit(event)}>
-            <div className="field">
-              <label className="label" htmlFor="provider-key">
-                {t("settings.key.pasteLabel")}
-              </label>
-              <input
-                id="provider-key"
-                className="ipt"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={draft}
-                aria-describedby="provider-key-hint"
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                }}
-              />
-              <p id="provider-key-hint" className="hint">
-                {t("settings.key.pasteHint")}
-              </p>
-            </div>
-            <div className="cluster">
-              <button type="submit" className="btn" disabled={busy}>
-                {t("settings.key.save")}
-              </button>
-              {current ? (
+      <div className="sheet">
+        {current ? (
+          <>
+            <SheetRow
+              lead={
+                <span className="glyph glyph-md glyph-logo" aria-hidden="true">
+                  <i className="ic-simple-icons-openrouter" />
+                </span>
+              }
+              name="OpenRouter"
+              state={<State kind="good">{t("settings.key.connected")}</State>}
+              note={maskKey(current.key)}
+            >
+              {replacing ? (
                 <button
                   type="button"
-                  className="btn"
+                  className="btn sm"
                   onClick={() => {
                     setReplacing(false);
                     setDraft("");
@@ -167,31 +165,73 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
                 >
                   {t("settings.key.keepCurrent")}
                 </button>
-              ) : null}
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setReplacing(true);
+                      setNotice(undefined);
+                    }}
+                  >
+                    {t("settings.key.replace")}
+                  </button>
+                  <IconButton
+                    icon="ic-phosphor-trash"
+                    label={t("settings.key.remove")}
+                    tip={t("settings.key.remove")}
+                    onClick={() => void remove()}
+                  />
+                </>
+              )}
+            </SheetRow>
+            {replacing ? (
+              <div className="sheet-body key-replace">
+                {form}
+                <p className="hint">
+                  {t("settings.key.orSignIn")}{" "}
+                  <button type="button" className="plain-btn" onClick={() => void connect()}>
+                    {t("settings.key.connect")}
+                  </button>
+                </p>
+              </div>
+            ) : null}
+            <a className="sheet-row" href={CREDITS_URL} target="_blank" rel="noopener noreferrer">
+              <Glyph icon="ic-phosphor-duotone-coins" hue={HUES.money} />
+              <span className="sheet-text">
+                <span className="sheet-name">{t("settings.key.credits.name")}</span>
+                <span className="sheet-note">{t("settings.key.credits.note")}</span>
+              </span>
+              <i className="ic-phosphor-arrow-square-out" aria-hidden="true" />
+            </a>
+          </>
+        ) : (
+          <div className="key-start">
+            <ConnectArt />
+            <div className="key-pitch">
+              <p className="key-title">{t("settings.key.none")}</p>
+              <p className="sheet-note">{t("settings.key.intro")}</p>
             </div>
-            {busy ? <output>{t("settings.key.checking")}</output> : null}
-          </form>
-        </div>
-      ) : (
-        <div className="cluster">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setReplacing(true);
-              setNotice(undefined);
-            }}
-          >
-            {t("settings.key.replace")}
-          </button>
-          <button type="button" className="btn destructive" onClick={() => void remove()}>
-            {t("settings.key.remove")}
-          </button>
-        </div>
-      )}
-    </section>
+            <button type="button" className="btn primary" onClick={() => void connect()}>
+              {t("settings.key.connect")}
+            </button>
+            <p className="hint">{t("settings.key.connectHint")}</p>
+            <p className="or">{t("settings.key.or")}</p>
+            {form}
+          </div>
+        )}
+        <p className="sheet-foot">
+          <i className="ic-phosphor-lock-simple" aria-hidden="true" />
+          {t("settings.key.kept")}
+        </p>
+      </div>
+    </SheetGroup>
   );
 }
+
+/** Where OpenRouter shows what the account has left and has spent. */
+const CREDITS_URL = "https://openrouter.ai/settings/credits";
 
 const NOTICE_TEXT = {
   saved: "settings.key.done.saved",

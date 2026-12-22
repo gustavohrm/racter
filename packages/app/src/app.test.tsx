@@ -83,13 +83,13 @@ describe("the frame", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
-  it("links to home, characters, personas, and settings", async () => {
+  it("links to the stories, characters, personas, and settings", async () => {
     renderAt("/");
     await screen.findByRole("heading", { name: "Stories" });
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
 
     expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Home",
+      "Stories",
       "Characters",
       "Personas",
       "Settings",
@@ -102,7 +102,7 @@ describe("the frame", () => {
 
     expect(await screen.findByRole("heading", { name: "Characters", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Characters" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Stories" })).not.toHaveAttribute("aria-current");
   });
 
   it("makes the skip link the first stop for the keyboard", async () => {
@@ -112,6 +112,30 @@ describe("the frame", () => {
     await userEvent.tab();
 
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveFocus();
+  });
+
+  it("opens the palette on Ctrl+K, and goes where the first match leads on Enter", async () => {
+    renderAt("/");
+    await screen.findByRole("heading", { name: "Stories" });
+
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.type(await screen.findByRole("combobox"), "sett{Enter}");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes the palette on Escape, and says so when nothing matches", async () => {
+    renderAt("/");
+    await screen.findByRole("heading", { name: "Stories" });
+
+    await userEvent.click(screen.getByRole("button", { name: /Search/ }));
+    await userEvent.type(await screen.findByRole("combobox"), "zzz");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(screen.getByText(/Nothing by that name/)).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("returns to the wordmark's home from any screen", async () => {

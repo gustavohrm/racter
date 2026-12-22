@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, what may come after, and what was ruled out.
 ---
 
@@ -25,12 +25,20 @@ The Chat mode, finished, text only, that someone can open at `racter.coden.dev`,
 
 - **The evaluation:** long scripted stories with probes, scored by a judge model, so that every part of the simulation is measured rather than argued, as [Evaluation](specs/evaluation.md) describes. The MVP ships with the harness built and tested, two approved transcripts, and a run of the full pipeline against the baseline on each, [harbour](../apps/eval/reports/2026-12-22-harbour-61352ea8.md) and [heron](../apps/eval/reports/2026-12-22-heron-1fb78b66.md), on four cheap roleplay models. The full pipeline answered 114 of 136 questions with an exact answer right, against 86 for the baseline: far ahead on DeepSeek and GLM, 54 against 26, and level on Muse and Mistral, 60 against 60, which answer well from the baseline's notes alone. Each transcript alone is too small to count that as a difference. The run follows the fixes for a stored fact losing to recent memories ([#58](https://github.com/gustavohrm/racter/issues/58)) and for a summary that never fits stopping memory ([#57](https://github.com/gustavohrm/racter/issues/57)). The baseline also gained eight answers over the run before, with nothing of its own changed, so the noise between runs is as large as what those fixes added. One known miss remains: asked who ran the Heron before her, the character's own searches never reach the stored answer, which ranks first when the search names the old owner, so the full pipeline named him once in four models against three for the baseline. The runs before these fixes, on five models for [harbour](../apps/eval/reports/2026-12-21-harbour-ffb4147d.md) and [heron](../apps/eval/reports/2026-12-21-heron-c75cdfd3.md), also had Cydonia, which answers few right either way; Dolphin was dropped because its summaries never fit. The judged half of both runs is unscored, since the judge is not calibrated yet. [The first harbour run](../apps/eval/reports/2026-12-20-harbour-7b367e5e.md), on three models, came before the recall and fact-history changes. The rest of the transcripts, the ablations, and the open questions in [Simulation](specs/simulation.md#open-questions) are settled after it, one run at a time, and until then the simulation plays on the starting values Simulation records. Measuring everything before the release would hold it behind days of reading 300-message transcripts, while the run that matters most, whether the whole design beats what other apps do, still comes first.
 - **Stories:** characters, personas, and stories, created, played, listed, resumed, and deleted, as [Stories](specs/stories.md) describes.
+- **Drafting:** the model writes any long text with the user, from a character out of one sentence to the player's next message, as [Stories](specs/stories.md#drafting) describes.
 - **The person simulation:** the reply pipeline, memory, personality, and emotions, as [Simulation](specs/simulation.md) describes.
 - **OpenRouter:** connecting a key, the model list with prices, and streamed replies, as [Providers](specs/providers.md) describes. One OpenRouter key reaches most models.
 - **The age gate and the disclaimer**, as [Content](specs/content.md) describes, before any of the rest is reachable.
 - **The visual identity** in the app: the logo, the icons, and the theme the [brand guidelines](guidelines/brand.md) record.
 
 English only. Every interface string still goes through `@codenhub/i18n`, as [Architecture](architecture.md#interface-languages) records, so translating later is filling in dictionaries.
+
+### Left before the MVP ships
+
+What the list above has in a first version, and the maintainer wants finished before anyone else opens the app:
+
+- **Drafting as one general piece:** today each field drafts in place, with its own button and its own bar. It becomes one reusable dialog that any part of the app can open with what it knows: it writes something from that context, and the user accepts it, asks for a change, or discards it. Then a new place to draft is a few lines, and drafting can go almost anywhere. The dialog replaces writing in the field itself, which [Stories](specs/stories.md#drafting) records with its reason, that the text is read where it will be used; accepting still has to put it there without copying.
+- **An easier way to a first model:** hundreds of names mean nothing to somebody new. The list of models gets a price calculator in terms a player knows, such as what an evening of play costs, results from Racter's own [evaluation](specs/evaluation.md), and a short curated list to start from, so a new user can begin with a good model and switch until one suits them. Two decisions in [Providers](specs/providers.md#models) change with it, and their reasons need an answer in the design: that Racter keeps no list of models, because it goes out of date, and that it estimates no costs, because a guess reads as a promise.
 
 ## Next: before the first stable release
 
@@ -54,7 +62,7 @@ Ideas worth keeping, with no promise attached:
 - **Export and import:** stories as a file, for backups and for moving between browsers. High on this list, since a cleared browser currently takes every story with it.
 - **Character library:** ready-made characters, universes, and scenarios, and sharing them as files.
 - **Getting past provider refusals:** presets or prompts that make a model refuse less. Racter ships none in the MVP and makes no promise either way; worth a look once the core works.
-- **Picking a model that allows the story:** the model picker marks the models OpenRouter runs behind a content filter of its own, and a reply the model refused offers another model to try. Both leave the rules to the provider, as [Content](specs/content.md#your-provider-your-rules) records; they only make the rules visible before a story runs into them.
+- **Picking a model that allows the story:** the list of models marks the models OpenRouter runs behind a content filter of its own, and a reply the model refused offers another model to try. Both leave the rules to the provider, as [Content](specs/content.md#your-provider-your-rules) records; they only make the rules visible before a story runs into them.
 - **Reply style per story:** a setting for how long replies run and how much humour they carry, changed whenever the player's mood does. The evaluation measures the simulation, not one reader's taste, so style is the player's to set rather than something tuned into the pipeline.
 - **Branching** a story from any message.
 - **A site** for Racter, separate from the app.

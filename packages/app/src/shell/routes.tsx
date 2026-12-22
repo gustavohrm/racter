@@ -1,6 +1,6 @@
 import { Route, Routes, useLocation } from "react-router";
 
-import { CharacterPage, CharactersPage } from "../characters";
+import { CharacterEditorPage, CharacterPage, CharactersPage } from "../characters";
 import { ScreenErrorBoundary } from "../errors";
 import { HomePage } from "../home";
 import { NewStoryPage } from "../new-story";
@@ -20,8 +20,9 @@ export function AppRoutes() {
         <Route path="/stories/new" element={<NewStoryPage />} />
         <Route path="/stories/:storyId" element={<StoryPage />} />
         <Route path="/characters" element={<CharactersPage />} />
-        <Route path="/characters/new" element={<CharacterPage />} />
+        <Route path="/characters/new" element={<CharacterEditorPage />} />
         <Route path="/characters/:characterId" element={<CharacterPage />} />
+        <Route path="/characters/:characterId/edit" element={<CharacterEditorPage />} />
         <Route path="/personas" element={<PersonasPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/connect/openrouter" element={<ConnectPage />} />

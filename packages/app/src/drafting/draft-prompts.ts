@@ -1,0 +1,108 @@
+import type { PromptMessage } from "../ai/types";
+
+/** Something already known when a draft is asked for, such as the character's description. */
+export interface DraftFact {
+  label: string;
+  text: string | undefined;
+}
+
+/** What each text a draft can be written for is, and how long it runs. */
+const KINDS = {
+  character: [
+    "The text is the description of a character in the story.",
+    "Say who they are, their gender and age, how they look, how they got here, how they treat people, and what they want now.",
+    "Write in the third person, in one to three short paragraphs, 150 words at most.",
+  ],
+  persona: [
+    "The text is the description of the person the player plays, which the characters read.",
+    "Say who they are, their gender, how they look, and what somebody meeting them would notice or have heard.",
+    "Write in the third person, 80 words at most.",
+  ],
+  scenario: [
+    "The text is the scene a story starts in: where, when, and what is going on.",
+    'Write two to four sentences, in the present tense, calling the player\'s character by name, or "you" when no name is known.',
+    "Leave open what the player's character thinks, says, and does next. Write no dialogue.",
+  ],
+  opening: [
+    "The text is the first message of a story, which the character sends: what they do and say as the scene opens.",
+    "Put actions between single asterisks, such as *closes the door*, and leave speech as plain text without quotation marks.",
+    "Write one or two short paragraphs, 90 words at most, in the character's own voice, and end on something the player can answer.",
+    "Never write what the player's character says, does, or feels.",
+  ],
+  example: [
+    "The text is an example of how the character talks.",
+    "Write three or four short exchanges. Start each line with who speaks and a colon: You for the player, and the character's name.",
+    "Pick moments that show the character's voice from different sides. Put actions between single asterisks.",
+  ],
+  personality: [
+    "The text is one part of a character's personality profile, named below.",
+    "Write one to four plain sentences about that part only, 70 words at most, grounded in what is known about the character.",
+  ],
+  message: [
+    "The text is the player's next message in a story that is being played, written as the player's character.",
+    "Write only what the player's character says and does, without their name in front. Never write for anybody else.",
+    "Answer the latest message, and give the other character something to react to.",
+    "Write it the way the player's earlier messages are written: the same person, the same marks around speech and actions, about the same length.",
+    "When there are none, write one to four sentences in the first person, with speech as plain text and only what the character does between single asterisks: *closes the door* Is anyone there?",
+  ],
+} as const;
+
+export type DraftKind = keyof typeof KINDS;
+
+const RULES = [
+  "You help an author write for a roleplay.",
+  "Answer with the text itself and nothing else: no title, no label, no comment, no quotation marks around it.",
+  "When the author's notes are given, they are what the text must say. Keep every fact and intention in them, write them out well, and add only what makes them clearer and more vivid. Polished notes need a light hand.",
+  "Without notes, write from what is known, and choose something particular over something safe.",
+  "Prefer plain words and concrete details to grand ones.",
+];
+
+/** Said last, where a model heeds it: with an English description above them, notes in another language get lost. */
+const FROM_NOTES =
+  "Write the text from these notes, in the language the notes are written in, whatever language the rest is in.";
+
+/** What the bar's own "Shorter" asks the model for. */
+export const SHORTER = "Make it clearly shorter, about half as long.";
+
+/** What a draft is asked with. */
+export interface DraftRequest {
+  kind: DraftKind;
+  facts: readonly DraftFact[];
+  /** What the author had typed before the first draft, however rough. */
+  notes: string;
+  /** The draft to write again, and what to change about it, or a different take when that is empty. */
+  previous?: { text: string; change: string };
+}
+
+/**
+ * The instructions and messages that ask a model for a draft.
+ *
+ * @remarks They set up the writing and nothing else. As docs/specs/content.md#your-provider-your-rules says of every
+ * prompt, they ask for no kind of content and against none.
+ */
+export function buildDraftPrompt({ kind, facts, notes, previous }: DraftRequest): {
+  instructions: string;
+  messages: PromptMessage[];
+} {
+  const known = facts.flatMap(({ label, text }) => (text?.trim() ? [`${label}:\n${text.trim()}`] : []));
+  const request = [
+    ...known,
+    notes.trim()
+      ? `The author's notes:\n${notes.trim()}\n\n${FROM_NOTES}`
+      : "Write the text, in the language of what is above.",
+  ].join("\n\n");
+  const messages: PromptMessage[] = [{ role: "user", content: request }];
+  if (previous) {
+    const change = previous.change.trim();
+    messages.push(
+      { role: "assistant", content: previous.text },
+      {
+        role: "user",
+        content: change
+          ? `Write the text again with this change: ${change}\nKeep the rest as it is, and answer with the whole text.`
+          : "Write a different take on it from the same notes, with other choices and another first sentence.",
+      },
+    );
+  }
+  return { instructions: [...RULES, ...KINDS[kind]].join("\n"), messages };
+}

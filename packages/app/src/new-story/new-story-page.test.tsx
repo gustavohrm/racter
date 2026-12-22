@@ -6,9 +6,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
-import { character, persona } from "../storage/fixtures";
+import { character, persona, story } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
-import { createTestServices } from "../test/services";
+import { createTestServices, TEST_NOW } from "../test/services";
 import { NewStoryPage } from "./new-story-page";
 
 const MODELS = [
@@ -33,8 +33,13 @@ beforeAll(async () => {
   registerErrors();
 });
 
-async function setup(options: { preferred?: string } = {}) {
-  const services = createTestServices({ provider: createScriptedProvider({ models: MODELS }) });
+async function setup(options: { preferred?: string; drafts?: readonly string[] } = {}) {
+  const services = createTestServices({
+    provider: createScriptedProvider({
+      models: MODELS,
+      streamReplies: options.drafts ? [{ chunks: options.drafts }] : [],
+    }),
+  });
   await services.storage.characters.put(
     character({ id: "c1", name: "Keeper", scenario: "A storm is coming.", openingMessage: "See that sail?" }),
   );
@@ -43,6 +48,10 @@ async function setup(options: { preferred?: string } = {}) {
   );
   await services.storage.personas.put(persona({ id: "p1", name: "Sailor", isDefault: true }));
   await services.storage.personas.put(persona({ id: "p2", name: "Cook", isDefault: false }));
+  if (options.drafts) {
+    // Obviously not a key any provider issued.
+    await services.storage.keys.put({ provider: "openrouter", key: "fake-key-for-tests-0000", addedAt: TEST_NOW });
+  }
   if (options.preferred) {
     await services.preferences.setNextModelId(options.preferred);
   }
@@ -66,13 +75,13 @@ describe("starting a story", () => {
 
     expect(await screen.findByLabelText("Scenario")).toHaveValue("A storm is coming.");
     expect(screen.getByLabelText("Opening message")).toHaveValue("See that sail?");
-    expect(screen.getByLabelText("Persona")).toHaveValue("p1");
+    expect(screen.getByRole("radio", { name: "Sailor" })).toBeChecked();
   });
 
   it("refills the scenario and opening when another character is chosen", async () => {
     const services = await setup({ preferred: "acme/haiku" });
     renderPage(services, "/stories/new?character=c1");
-    await userEvent.selectOptions(await screen.findByLabelText("Character"), "c2");
+    await userEvent.click(await screen.findByRole("radio", { name: "Baker" }));
 
     expect(screen.getByLabelText("Scenario")).toHaveValue("");
     expect(screen.getByLabelText("Opening message")).toHaveValue("");
@@ -84,7 +93,8 @@ describe("starting a story", () => {
     const scenario = await screen.findByLabelText("Scenario");
     await userEvent.clear(scenario);
     await userEvent.type(scenario, "Calm seas.");
-    await userEvent.click(await screen.findByRole("radio", { name: /Acme Sonnet/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Model: Acme Haiku. Change it" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Acme Sonnet[^:]*$/ }));
     await userEvent.click(screen.getByRole("button", { name: "Start story" }));
 
     expect(await screen.findByText("the story")).toBeInTheDocument();
@@ -100,6 +110,33 @@ describe("starting a story", () => {
       { author: "character", text: "See that sail?" },
     ]);
     await expect(services.preferences.getNextModelId()).resolves.toBe("acme/sonnet");
+  });
+
+  it("says where stories are kept on the first one, and not again", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    const first = renderPage(services, "/stories/new?character=c1");
+    expect(await screen.findByText(/kept in this browser and nowhere else/)).toBeVisible();
+    first.unmount();
+    await services.storage.stories.put(story());
+
+    renderPage(services, "/stories/new?character=c1");
+
+    await screen.findByRole("button", { name: "Start story" });
+    await waitFor(() => {
+      expect(screen.queryByText(/kept in this browser/)).not.toBeInTheDocument();
+    });
+  });
+
+  it("drafts the scenario in the field, and puts the author's own words back on undo", async () => {
+    const services = await setup({ preferred: "acme/haiku", drafts: ["The lamp ", "is out."] });
+    renderPage(services, "/stories/new?character=c1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Improve: Scenario" }));
+
+    await screen.findByRole("button", { name: "Undo" });
+    expect(screen.getByLabelText("Scenario")).toHaveValue("The lamp is out.");
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByLabelText("Scenario")).toHaveValue("A storm is coming.");
   });
 
   it("saves no first message when the opening is empty", async () => {
@@ -123,6 +160,23 @@ describe("starting a story", () => {
     await waitFor(async () => {
       await expect(services.storage.stories.list()).resolves.toEqual([]);
     });
+  });
+
+  it("asks a player with no persona for a name, and keeps it as their default persona", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    await services.storage.personas.delete("p1");
+    await services.storage.personas.delete("p2");
+    renderPage(services, "/stories/new?character=c1");
+    await userEvent.click(await screen.findByRole("button", { name: "Start story" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Give yourself a name");
+
+    await userEvent.type(screen.getByLabelText("Your name in the story"), "Sailor");
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    await screen.findByText("the story");
+    const [saved] = await services.storage.personas.list();
+    expect(saved).toMatchObject({ name: "Sailor", isDefault: true });
+    await expect(services.storage.stories.list()).resolves.toMatchObject([{ personaId: saved!.id }]);
   });
 
   it("points to creating a character when there are none", async () => {
