@@ -3,7 +3,7 @@ import type { IdSource } from "../ids";
 import type { Embedding, MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { SINGLE_ENTRY_IDS } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 import { MAX_ENTRIES_SHOWN, type SimulationValues } from "./constants";
 import { applyEmotionProposal, createInitialEmotions, type EmotionProposal } from "./emotions";
 import { foldMemory, type CurrentMemory } from "./fold";
@@ -168,7 +168,7 @@ function selectRevisable<T extends { entry: { text: string }; version: { id: str
  */
 function storedProposal(reply: Message): EmotionProposal | undefined {
   const appraisal = parseAppraisal(reply.thoughts);
-  return appraisal ? { change: appraisal.relationshipChange, mood: appraisal.mood } : undefined;
+  return appraisal ? { person: USER, change: appraisal.relationshipChange, mood: appraisal.mood } : undefined;
 }
 
 function fitScene(scene: Reflection["scene"]): MemoryEntryOf<"scene"> {
@@ -197,7 +197,7 @@ interface VersionWriter {
 
 function createVersionWriter(
   deps: ReflectionDependencies,
-  storyId: string,
+  cast: StoryCast,
   afterMessageId: string,
 ): VersionWriter & {
   versions: MemoryVersion[];
@@ -208,7 +208,8 @@ function createVersionWriter(
     write(entryId, entry) {
       const version: MemoryVersion = {
         id: deps.ids(),
-        storyId,
+        storyId: cast.story.id,
+        ...(entry.kind === "scene" ? {} : { characterId: cast.character.id }),
         entryId,
         afterMessageId,
         source: "reflect",
@@ -256,6 +257,7 @@ function writeFacts(
 }
 
 function writeIntentions(
+  cast: StoryCast,
   intentionRefs: Map<string, CurrentMemory["intentions"][number]>,
   answer: Reflection,
   limit: number,
@@ -263,7 +265,8 @@ function writeIntentions(
   ids: IdSource,
 ) {
   let added = 0;
-  for (const { ref, text: proposed, holder, status } of answer.intentions) {
+  for (const { ref, text: proposed, holder: whose, status } of answer.intentions) {
+    const holder = whose === "user" ? USER : cast.character.id;
     const text = clip(proposed.trim(), STORED_TEXT);
     const existing = intentionRefs.get(ref.trim());
     if (
@@ -350,7 +353,7 @@ export async function workOutReflection(
       MAX_ENTRIES_SHOWN,
     ),
   );
-  const writer = createVersionWriter(deps, cast.story.id, reply.id);
+  const writer = createVersionWriter(deps, cast, reply.id);
 
   const reflect = async () => {
     const { reference, task } = writeReflectTask(cast, {
@@ -425,11 +428,11 @@ export async function workOutReflection(
     });
   }
   writeFacts(memory, factRefs, answer, values.maxNewFacts, writer, deps.ids);
-  writeIntentions(intentionRefs, answer, values.maxNewIntentions, writer, deps.ids);
-  const proposal = storedProposal(reply) ?? { change: answer.relationshipChange, mood: answer.mood };
+  writeIntentions(cast, intentionRefs, answer, values.maxNewIntentions, writer, deps.ids);
+  const proposal = storedProposal(reply) ?? { person: USER, change: answer.relationshipChange, mood: answer.mood };
   const nextEmotions = applyEmotionProposal(
     emotions,
-    { change: proposal.change, mood: clip(proposal.mood, STORED_TEXT) },
+    { ...proposal, mood: clip(proposal.mood, STORED_TEXT) },
     cast.character.personality.temperament.relationship,
     { maxChange: values.maxRelationshipChange, driftAfterQuietReplies: values.driftAfterQuietReplies, isBounded },
   );

@@ -29,7 +29,7 @@ async function setup(provider: StepProvider = createStepProvider()) {
   await services.storage.personas.put(persona());
   await services.storage.stories.put(story());
   await services.storage.messages.put(
-    message({ id: "a-1", author: "character", text: "See that sail?", createdAt: 1, thoughts: undefined }),
+    message({ id: "a-1", author: "C", text: "See that sail?", createdAt: 1, thoughts: undefined }),
   );
   renderScreen(
     <Routes>

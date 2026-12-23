@@ -24,7 +24,7 @@ it("has who is there, the scene and what was said, by name", () => {
 });
 
 it("never has what the character thought, which the player did not hear", () => {
-  const said = message({ author: "character", text: "Nobody." });
+  const said = message({ author: "C", text: "Nobody." });
   const thoughts = { ...said.thoughts!, feeling: "Afraid of the sail." };
 
   expect(brief([{ ...said, thoughts }])).not.toContain("Afraid of the sail.");

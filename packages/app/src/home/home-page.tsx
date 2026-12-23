@@ -6,18 +6,20 @@ import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { noteLibraryChange } from "../shell/use-library";
 import type { Character, Message, Story } from "../stories/schema";
+import { nameCast } from "../stories/story-labels";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
 import { PageHead } from "../ui/page-head";
+import { UnreadableNotice } from "../unreadable/unreadable-notice";
 import { FirstSteps } from "./first-steps";
 import { StoryCard } from "./story-card";
 
 interface HomeData {
   stories: Story[];
-  characters: Map<string, Character>;
+  characters: Character[];
   hasKey: boolean;
   /** The last message of the story played last, which its card quotes. */
   lastMessage: Message | undefined;
@@ -38,7 +40,7 @@ export function HomePage() {
     const messages = latest ? await storage.messages.list(latest.id) : [];
     return {
       stories,
-      characters: new Map(characters.map((character) => [character.id, character])),
+      characters,
       hasKey: key !== undefined,
       lastMessage: messages.at(-1),
     };
@@ -87,8 +89,9 @@ export function HomePage() {
       {problem ? <ErrorAlert message={problem} /> : null}
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
       {data.status === "loading" ? <Loading /> : null}
+      <UnreadableNotice kind="stories" />
       {data.status === "ready" && stories.length === 0 ? (
-        <FirstSteps hasKey={data.value.hasKey} hasCharacter={data.value.characters.size > 0} />
+        <FirstSteps hasKey={data.value.hasKey} hasCharacter={data.value.characters.length > 0} />
       ) : null}
       {data.status === "ready" && stories.length > 0 ? (
         <ul className="story-list" aria-label={t("home.list")}>
@@ -96,7 +99,8 @@ export function HomePage() {
             <StoryCard
               key={story.id}
               story={story}
-              character={data.value.characters.get(story.characterId)}
+              character={data.value.characters.find(({ id }) => id === story.cast[0]!.characterId)}
+              name={nameCast(story, data.value.characters)}
               isLatest={index === 0}
               lastMessage={data.value.lastMessage?.storyId === story.id ? data.value.lastMessage : undefined}
               onDelete={(label) => void remove(story.id, label)}

@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import type { KeyboardEvent } from "react";
 
 import { useT } from "../i18n";
+import { nameCast } from "../stories/story-labels";
 import { Avatar } from "../ui/avatar";
 import { useGo } from "../ui/go";
 import { chooseTheme } from "./theme";
@@ -69,8 +70,8 @@ export function CommandPalette({ library, onClose }: { library: Library | undefi
     };
     return [
       ...(library?.stories ?? []).map((story): Command => {
-        const character = byId.get(story.characterId);
-        const name = character?.name ?? t("home.unknownCharacter");
+        const character = byId.get(story.cast[0]!.characterId);
+        const name = nameCast(story, library?.characters ?? []);
         return {
           id: `story-${story.id}`,
           group: "stories",

@@ -20,7 +20,7 @@ export function StoryPage() {
       return undefined;
     }
     const [character, persona, messages] = await Promise.all([
-      storage.characters.get(story.characterId),
+      storage.characters.get(story.cast[0]!.characterId),
       storage.personas.get(story.personaId),
       storage.messages.list(story.id),
     ]);

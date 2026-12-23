@@ -138,7 +138,7 @@ describe("foldMemory", () => {
       version({
         id: "V4",
         entryId: "i",
-        entry: { kind: "intention", text: "Mend the lamp.", holder: "character", status: "open" },
+        entry: { kind: "intention", text: "Mend the lamp.", holder: "C", status: "open" },
       }),
     ]);
     expect([memory.episodes, memory.facts, memory.beliefs, memory.intentions].map((list) => list.length)).toEqual([

@@ -57,6 +57,7 @@ async function seedFact(playground: Playground): Promise<MemoryVersion> {
   const fact: MemoryVersion = {
     id: playground.ids(),
     storyId: STORY_ID,
+    characterId: "C",
     entryId: "f1",
     afterMessageId: reply!.id,
     source: "reflect",
@@ -95,7 +96,7 @@ describe("two tabs on one story", () => {
     const done = lastEvent(await collect(playground.engine.send(STORY_ID, "Hello.")));
     await playground.engine.whenIdle(STORY_ID);
 
-    expect(done).toMatchObject({ type: "done", message: { author: "character" } });
+    expect(done).toMatchObject({ type: "done", message: { author: "C" } });
   });
 
   it("make a send wait, after saving the message, while the other tab holds the story", async () => {
@@ -116,7 +117,7 @@ describe("two tabs on one story", () => {
     held.release();
     await reply;
 
-    expect(lastEvent(events)).toMatchObject({ type: "done", message: { author: "character" } });
+    expect(lastEvent(events)).toMatchObject({ type: "done", message: { author: "C" } });
   });
 
   it("give up waiting for the other tab when stopped", async () => {

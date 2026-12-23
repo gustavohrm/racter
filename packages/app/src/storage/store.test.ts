@@ -2,6 +2,7 @@ import { memoryDriver, StoreError, type StoreDriver } from "@codenhub/store";
 import { describe, expect, it } from "vitest";
 
 import { describeStorageContract } from "./contract";
+import { StorageError } from "./errors";
 import { character, message, modelUse, persona, savedKey, story, version } from "./fixtures";
 import { createStoreStorage } from "./store";
 import type { Storage } from "./types";
@@ -28,13 +29,14 @@ it("uses the persisted keys for every record type", async () => {
     "key:openrouter",
     "memory:A:V2",
     "message:A:02",
+    "meta:format",
     "model-use:U2",
     "persona:P",
     "story:A",
   ]);
 });
 
-it("skips invalid records in lists and leaves their original text untouched", async () => {
+it("reports invalid records, leaves them out of lists, and leaves their original text untouched", async () => {
   const driver = memoryDriver();
   const storage = createStoreStorage({ driver });
   await populate(storage);
@@ -47,13 +49,19 @@ it("skips invalid records in lists and leaves their original text untouched", as
   expect(await storage.messages.list("A")).toStrictEqual([message()]);
   expect(await storage.memory.list("A")).toStrictEqual([version()]);
   expect(await storage.uses.list()).toStrictEqual([modelUse()]);
+  expect(await storage.characters.listUnreadable()).toStrictEqual(["X"]);
+  expect(await storage.personas.listUnreadable()).toStrictEqual(["X"]);
+  expect(await storage.stories.listUnreadable()).toStrictEqual(["X"]);
+  expect(await storage.messages.listUnreadable("A")).toStrictEqual(["X"]);
+  expect(await storage.memory.listUnreadable("A")).toStrictEqual(["X"]);
+  expect(await storage.uses.listUnreadable()).toStrictEqual(["X"]);
   expect(await Promise.all(keys.map((key) => driver.get(key)))).toStrictEqual(keys.map(() => invalid));
 });
 
 it("ignores records filed under the wrong story or id when listing and cascading", async () => {
   const driver = memoryDriver();
   const storage = createStoreStorage({ driver });
-  const other = story({ id: "B", characterId: "D" });
+  const other = story({ id: "B", cast: [{ characterId: "D" }] });
   await Promise.all([
     storage.stories.put(other),
     driver.set("story:A", JSON.stringify(story({ id: "B" }))),
@@ -62,6 +70,9 @@ it("ignores records filed under the wrong story or id when listing and cascading
   ]);
   expect(await storage.messages.list("A")).toStrictEqual([]);
   expect(await storage.memory.list("A")).toStrictEqual([]);
+  expect(await storage.stories.listUnreadable()).toStrictEqual(["A"]);
+  expect(await storage.messages.listUnreadable("A")).toStrictEqual(["02"]);
+  expect(await storage.memory.listUnreadable("A")).toStrictEqual(["V2"]);
   await storage.characters.delete("C");
   expect(await storage.stories.list()).toStrictEqual([other]);
 });
@@ -170,13 +181,19 @@ describe("key boundaries", () => {
     ["a character id", (storage) => storage.characters.put(character({ id: invalidId }))],
     ["a persona id", (storage) => storage.personas.put(persona({ id: invalidId, isDefault: true }))],
     ["a story id", (storage) => storage.stories.put(story({ id: invalidId }))],
-    ["a story's character id", (storage) => storage.stories.put(story({ characterId: invalidId }))],
+    [
+      "a story's character id",
+      (storage) => storage.stories.put(story({ cast: [{ characterId: "C" }, { characterId: invalidId }] })),
+    ],
     ["a story's persona id", (storage) => storage.stories.put(story({ personaId: invalidId }))],
     ["a message id", (storage) => storage.messages.put(message({ id: invalidId }))],
     ["a message's story id", (storage) => storage.messages.put(message({ storyId: invalidId }))],
     ["a version id", (storage) => storage.memory.add([version(), version({ id: invalidId })])],
     ["a version's story id", (storage) => storage.memory.add([version({ storyId: invalidId })])],
     ["a version's message id", (storage) => storage.memory.add([version({ afterMessageId: invalidId })])],
+    ["a version's character id", (storage) => storage.memory.add([version({ characterId: invalidId })])],
+    ["a message's author", (storage) => storage.messages.put(message({ author: invalidId }))],
+    ["who heard a message", (storage) => storage.messages.put(message({ heardBy: [invalidId] }))],
     ["a version's entry id", (storage) => storage.memory.add([version({ entryId: invalidId })])],
     [
       "a summary's message id",
@@ -195,6 +212,9 @@ describe("key boundaries", () => {
     ],
     ["a message listing", (storage) => storage.messages.list(invalidId)],
     ["a memory listing", (storage) => storage.memory.list(invalidId)],
+    ["a character's memory listing", (storage) => storage.memory.list("A", invalidId)],
+    ["a listing of unreadable messages", (storage) => storage.messages.listUnreadable(invalidId)],
+    ["a listing of unreadable memory", (storage) => storage.memory.listUnreadable(invalidId)],
     ["a character lookup", (storage) => storage.characters.get(invalidId)],
     ["a persona lookup", (storage) => storage.personas.get(invalidId)],
     ["a story lookup", (storage) => storage.stories.get(invalidId)],
@@ -281,4 +301,84 @@ it("keeps a character until all its stories are gone and finishes on retry", asy
   await storage.characters.delete("C");
   expect(await storage.characters.get("C")).toBeUndefined();
   expect(await storage.stories.list()).toStrictEqual([]);
+});
+
+describe("the version of the format", () => {
+  const FORMAT = "meta:format";
+
+  it("is written before the first record, and never again while it stands", async () => {
+    const driver = memoryDriver();
+    const written: string[] = [];
+    const storage = createStoreStorage({
+      driver: {
+        ...driver,
+        set(key, value) {
+          written.push(key);
+          return driver.set(key, value);
+        },
+      },
+    });
+    await storage.characters.list();
+    expect(written).toStrictEqual([]);
+    await storage.characters.put(character());
+    await storage.personas.put(persona());
+    expect(written).toStrictEqual([FORMAT, "character:C", "persona:P"]);
+    expect(JSON.parse((await driver.get(FORMAT)) ?? "")).toStrictEqual({ version: 1 });
+  });
+
+  it("is written again once the browser has cleared everything", async () => {
+    const driver = memoryDriver();
+    const storage = createStoreStorage({ driver });
+    await storage.characters.put(character());
+    await driver.clear("");
+    await storage.characters.put(character());
+    expect(await driver.get(FORMAT)).toBeDefined();
+  });
+
+  const operations: [string, (storage: Storage) => Promise<unknown>][] = [
+    ["listing", (storage) => storage.stories.list()],
+    ["getting", (storage) => storage.characters.get("C")],
+    ["saving", (storage) => storage.personas.put(persona({ name: "Pilot" }))],
+    ["adding memory", (storage) => storage.memory.add([version({ id: "V9" })])],
+    ["deleting", (storage) => storage.stories.delete("A")],
+    ["reading the key", (storage) => storage.keys.get("openrouter")],
+  ];
+
+  it.each(operations)("written by a newer Racter refuses %s and changes nothing", async (_, run) => {
+    const driver = memoryDriver();
+    const storage = createStoreStorage({ driver });
+    await populate(storage);
+    // The newer version arrives while this tab is open, as an upgrade in another tab does.
+    await driver.set(FORMAT, JSON.stringify({ version: 2, upgradedFrom: 1 }));
+    const read = async () => Promise.all((await driver.keys("")).map(async (key) => [key, await driver.get(key)]));
+    const before = await read();
+    const error: unknown = await run(storage).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(StorageError);
+    expect(error).toMatchObject({ code: "storage.newer-format" });
+    // Compared as one text, so a failure never prints the saved key.
+    expect(JSON.stringify(await read()) === JSON.stringify(before)).toBe(true);
+  });
+
+  it("is not taken for written when writing it failed", async () => {
+    const driver = memoryDriver();
+    let isFull = true;
+    const storage = createStoreStorage({
+      driver: {
+        ...driver,
+        set(key, value) {
+          if (isFull) {
+            throw new Error("Interrupted write");
+          }
+          return driver.set(key, value);
+        },
+      },
+    });
+    await expect(storage.characters.put(character())).rejects.toBeInstanceOf(StoreError);
+    isFull = false;
+    await storage.characters.put(character());
+    expect(await driver.get(FORMAT)).toBeDefined();
+  });
 });

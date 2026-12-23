@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
 
 import { toAppError } from "../errors";
-import { i18n, useT } from "../i18n";
+import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import type { Persona } from "../stories/schema";
+import { listStories } from "../stories/story-labels";
 import { TalkArt } from "../ui/art";
 import { Avatar } from "../ui/avatar";
 import { confirmDeletion, inform } from "../ui/dialogs";
@@ -15,8 +16,8 @@ import { IconButton } from "../ui/icon-button";
 import { Loading } from "../ui/loading";
 import { PageHead } from "../ui/page-head";
 import { State } from "../ui/sheet";
+import { UnreadableNotice } from "../unreadable/unreadable-notice";
 import { PersonaForm } from "./persona-form";
-import { describeStories } from "./story-labels";
 
 /** The personas: who you play. Each opens in place to be edited, and one is the default for new stories. */
 export function PersonasPage() {
@@ -33,11 +34,9 @@ export function PersonasPage() {
   async function explainInUse(persona: Persona, storyIds: readonly string[]) {
     const [stories, characters] = await Promise.all([storage.stories.list(), storage.characters.list()]);
     const using = stories.filter((story) => storyIds.includes(story.id));
-    const { shown, more } = describeStories(using, characters);
-    const list = more > 0 ? `${shown.join(", ")}, ${t("personas.inUseMore", { count: more })}` : i18n.formatList(shown);
     await inform({
       title: t("personas.inUseTitle", { name: persona.name }),
-      message: t("personas.inUseBody", { stories: list }),
+      message: t("personas.inUseBody", { stories: listStories(using, characters) }),
     });
   }
 
@@ -116,6 +115,7 @@ export function PersonasPage() {
       {problem ? <ErrorAlert message={problem} /> : null}
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
       {data.status === "loading" ? <Loading /> : null}
+      <UnreadableNotice kind="personas" />
       {editing === "new" && data.status === "ready" ? form(undefined) : null}
       {isEmpty && editing === undefined ? (
         <Empty art={<TalkArt />} text={t("personas.empty")}>

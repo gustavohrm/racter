@@ -5,10 +5,19 @@ import { RelationshipMeter } from "../characters/relationship-meter";
 import { describeStep } from "../characters/relationship-scale";
 import { useT } from "../i18n";
 import type { MemoryEntry } from "../memory/schema";
-import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
 import { IconButton } from "../ui/icon-button";
 import { State } from "../ui/sheet";
-import { fieldsOf, fromDraft, optionsOf, toDraft, type Draft, type Field, type FieldName } from "./memory-fields";
+import {
+  fieldsOf,
+  fromDraft,
+  levelsTowardUser,
+  optionsOf,
+  toDraft,
+  type Draft,
+  type Field,
+  type FieldName,
+} from "./memory-fields";
 
 const FIELD_LABELS = {
   place: "story.details.fields.place",
@@ -37,6 +46,8 @@ const STATUS_KINDS = { open: "plain", kept: "good", broken: "warning" } as const
 
 export interface MemoryEntryRowProps {
   entry: MemoryEntry;
+  /** Whose memory it is. */
+  characterId: string;
   /** A name for the entry in a button, so a screen reader knows which one it acts on. */
   label: string;
   /** Saves the change, and says whether it was kept, so a refused one stays open. */
@@ -46,7 +57,7 @@ export interface MemoryEntryRowProps {
 }
 
 /** One thing the character remembers, as the user can read it, change it, or delete it. */
-export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRowProps) {
+export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: MemoryEntryRowProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
@@ -82,7 +93,7 @@ export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRo
 
   function optionLabel(name: FieldName, value: string): string {
     if (name === "holder") {
-      return t(HOLDER_LABELS[value === "user" ? "user" : "character"]);
+      return t(HOLDER_LABELS[value === USER ? "user" : "character"]);
     }
     if (name === "status") {
       return t(STATUS_LABELS[value === "kept" ? "kept" : value === "broken" ? "broken" : "open"]);
@@ -121,7 +132,7 @@ export function MemoryEntryRow({ entry, label, onSave, onDelete }: MemoryEntryRo
               set(event.target.value);
             }}
           >
-            {optionsOf(field.name).map((option) => (
+            {optionsOf(field.name, characterId).map((option) => (
               <option key={option} value={option}>
                 {optionLabel(field.name, option)}
               </option>
@@ -244,7 +255,7 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
           <p className="mood-text">{entry.mood}</p>
           <ul className="meters" aria-label={t("story.details.relationship")}>
             {RELATIONSHIP_LEVELS.map((level) => (
-              <RelationshipMeter key={level} level={level} value={entry.relationship[level]} />
+              <RelationshipMeter key={level} level={level} value={levelsTowardUser(entry)[level]} />
             ))}
           </ul>
         </div>
@@ -255,7 +266,7 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
           <p>{entry.text}</p>
           <p className="intention-meta">
             <State kind={STATUS_KINDS[entry.status]}>{t(STATUS_LABELS[entry.status])}</State>
-            {t(HOLDER_LABELS[entry.holder])}
+            {t(HOLDER_LABELS[entry.holder === USER ? "user" : "character"])}
           </p>
         </div>
       );

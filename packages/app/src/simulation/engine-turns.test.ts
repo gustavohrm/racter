@@ -5,6 +5,7 @@ import { ProviderError, type ModelInfo } from "../ai/types";
 import { createFakeEmbedder } from "../memory/fake";
 import type { MemoryVersion } from "../memory/schema";
 import type { Embedder } from "../memory/types";
+import { StorageError } from "../storage/errors";
 import { story } from "../storage/fixtures";
 import type { StoryStatus } from "./engine";
 import {
@@ -83,6 +84,22 @@ describe("sending", () => {
     expect(await playground.storage.stories.get(STORY_ID)).toBeUndefined();
   });
 
+  it("fails without a reply when a newer Racter wrote what is stored, and is still usable after", async () => {
+    const playground = await createPlayground();
+    const { messages } = playground.storage;
+    const list = messages.list.bind(messages);
+    const refuse = async () => Promise.reject(new StorageError("storage.newer-format"));
+    messages.list = refuse;
+
+    const events = await collect(playground.engine.send(STORY_ID, "Hello."));
+    await playground.engine.catchUp(STORY_ID).catch(() => undefined);
+    await playground.engine.whenIdle(STORY_ID);
+
+    expect(lastEvent(events)).toMatchObject({ type: "failed", error: { code: "storage.newer-format" } });
+    messages.list = list;
+    expect(lastEvent(await collect(playground.engine.retry(STORY_ID)))).toMatchObject({ type: "done" });
+  });
+
   it("reports the saved reply when only the story's time could not be written, logging a code alone", async () => {
     const playground = await createPlayground();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -100,7 +117,7 @@ describe("sending", () => {
 
     const done = lastEvent(await collect(playground.engine.send(STORY_ID, "Hello.")));
 
-    expect(done).toMatchObject({ type: "done", message: { author: "character" } });
+    expect(done).toMatchObject({ type: "done", message: { author: "C" } });
     expect(loggedValues(warn)).toContain("store.write_failed");
     expect(loggedValues(warn).some((value) => value instanceof Error)).toBe(false);
   });
@@ -129,7 +146,7 @@ describe("sending", () => {
     await stopped;
     open();
 
-    expect(lastEvent(await other)).toMatchObject({ type: "done", message: { author: "character" } });
+    expect(lastEvent(await other)).toMatchObject({ type: "done", message: { author: "C" } });
   });
 });
 
@@ -278,7 +295,7 @@ describe("listeners and background work", () => {
 
     const events = await play(playground, "Hello.");
 
-    expect(lastEvent(events)).toMatchObject({ type: "done", message: { author: "character" } });
+    expect(lastEvent(events)).toMatchObject({ type: "done", message: { author: "C" } });
     expect(error).toHaveBeenCalled();
     expect(loggedValues(error).some((value) => value instanceof Error)).toBe(false);
   });
@@ -352,6 +369,7 @@ describe("re-embedding", () => {
     const fact: MemoryVersion = {
       id: playground.ids(),
       storyId: STORY_ID,
+      characterId: "C",
       entryId: "f1",
       afterMessageId: reply!.id,
       source: "reflect",
@@ -378,6 +396,7 @@ describe("re-embedding", () => {
       {
         id: playground.ids(),
         storyId: STORY_ID,
+        characterId: "C",
         entryId: "f1",
         afterMessageId: reply!.id,
         source: "reflect",

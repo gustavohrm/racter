@@ -7,6 +7,8 @@ import type { ProviderErrorKind } from "../ai/types";
 import { t } from "../i18n";
 import { SIMULATION_ERROR_CODES } from "../simulation/errors";
 import type { SimulationErrorCode } from "../simulation/errors";
+import { STORAGE_ERROR_CODES } from "../storage/errors";
+import type { StorageErrorCode } from "../storage/errors";
 
 /*
  * Whether repeating the failed call is safe, which is what `isRetryable` means: it says nothing about whether
@@ -35,6 +37,11 @@ const STORE_FAILURES: Record<string, { message: () => string; isRetryable: boole
   "store.invalid_value": { message: () => t("errors.store.invalidValue"), isRetryable: false },
 };
 
+/** What storage found wrong with all it holds. Only another version of the app can read it, never a retry. */
+const STORAGE_FAILURES: Record<StorageErrorCode, () => string> = {
+  "storage.newer-format": () => t("errors.storage.newerFormat"),
+};
+
 /**
  * What a story operation found wrong with the story itself. None of these is fixed by asking again: the story,
  * the message, or the text is what it is until the user changes something.
@@ -49,8 +56,8 @@ const SIMULATION_FAILURES: Record<SimulationErrorCode, () => string> = {
 
 /**
  * Registers every failure code the interface can show, once, at startup, in `@codenhub/error`'s global
- * registry: the provider's, the store's, the embedder's, and the story engine's. An error whose code is not registered here
- * reaches the screen as a generic message, never as its own text.
+ * registry: the provider's, the store's, storage's, the embedder's, and the story engine's. An error whose code is not registered
+ * here reaches the screen as a generic message, never as its own text.
  *
  * @remarks The messages are read from the dictionary now, so `i18n.init()` must have finished. Calling it
  * again replaces each entry with the same one.
@@ -68,6 +75,10 @@ export function registerErrors(): void {
   }
   for (const [code, { message, isRetryable }] of Object.entries(STORE_FAILURES)) {
     codes.add(code, { message: message(), source: "store", isRetryable });
+  }
+
+  for (const code of STORAGE_ERROR_CODES) {
+    codes.add(code, { message: STORAGE_FAILURES[code](), source: "storage", isRetryable: false });
   }
 
   for (const code of SIMULATION_ERROR_CODES) {

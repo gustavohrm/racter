@@ -17,7 +17,7 @@ import {
   type StoryEngineOptions,
 } from "@racter/app/simulation";
 import { createStoreStorage } from "@racter/app/storage";
-import type { Message } from "@racter/app/stories/schema";
+import { USER, type Message } from "@racter/app/stories/schema";
 
 import type { Probe, Transcript } from "./data.ts";
 import { EvalError, hash, missing, readJson, save } from "./files.ts";
@@ -108,7 +108,14 @@ export function messagesFor(transcript: Transcript): Message[] {
       bytes.fill(0);
     },
   });
-  return transcript.messages.map((message, i) => ({ ...message, storyId: STORY, createdAt: i + 1, id: ids() }));
+  const characterId = transcript.character.id;
+  return transcript.messages.map(({ author, text }, i) => ({
+    ...(author === "user" ? { author: USER, heardBy: [characterId] } : { author: characterId, heardBy: [] }),
+    text,
+    storyId: STORY,
+    createdAt: i + 1,
+    id: ids(),
+  }));
 }
 
 const Cache = object({ digest: string({ max: 64 }), versions: array(MemoryVersionSchema, { max: 100000 }) });
@@ -152,7 +159,7 @@ async function openStory(session: Session, point?: number) {
   await Promise.all([storage.characters.put(character), storage.personas.put(persona)]);
   await storage.stories.put({
     id: STORY,
-    characterId: character.id,
+    cast: [{ characterId: character.id }],
     personaId: persona.id,
     modelId: model.id,
     title: "",

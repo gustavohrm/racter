@@ -2,7 +2,7 @@ import { number, object, string } from "@codenhub/validation";
 
 import type { Tool } from "../ai/types";
 import { EmbedderError, type Embedder } from "../memory/types";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 import { MAX_TOOL_OUTPUT_CHARACTERS, MAX_TOOL_RESULTS, TOOL_MESSAGE_CHARACTERS } from "./constants";
 import type { CurrentEntry } from "./fold";
 import { NOTHING_FOUND, TOOL_DESCRIPTIONS, type StoryCast } from "./prompts";
@@ -47,7 +47,7 @@ function bounded(lines: readonly string[]): string {
 /** Builds the Appraise tools over one story's messages and episodes. */
 export function createAppraisalTools({ cast, messages, episodes, embedder }: AppraisalToolsInput): Tool<never>[] {
   const writeMessage = (message: Message, position: number) =>
-    `#${position} ${message.author === "user" ? cast.persona.name : cast.character.name}: ${clip(message.text.replaceAll("\n", " "), TOOL_MESSAGE_CHARACTERS)}`;
+    `#${position} ${message.author === USER ? cast.persona.name : cast.character.name}: ${clip(message.text.replaceAll("\n", " "), TOOL_MESSAGE_CHARACTERS)}`;
 
   const searchMessages: Tool<{ words: string }> = {
     name: "search_messages",

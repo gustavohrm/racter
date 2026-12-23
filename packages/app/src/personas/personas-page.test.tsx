@@ -30,8 +30,10 @@ describe("deleting a persona", () => {
     const services = createTestServices();
     await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
     await services.storage.personas.put(persona({ id: "p1", name: "Sailor" }));
-    await services.storage.stories.put(story({ id: "s1", characterId: "c1", personaId: "p1", title: "Landfall" }));
-    await services.storage.stories.put(story({ id: "s2", characterId: "c1", personaId: "p1", title: "" }));
+    await services.storage.stories.put(
+      story({ id: "s1", cast: [{ characterId: "c1" }], personaId: "p1", title: "Landfall" }),
+    );
+    await services.storage.stories.put(story({ id: "s2", cast: [{ characterId: "c1" }], personaId: "p1", title: "" }));
     renderScreen(<PersonasPage />, { services });
     await userEvent.click(await screen.findByRole("button", { name: "Delete Sailor" }));
 

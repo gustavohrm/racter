@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { countUses, labelOf, markRefusal, ModelButton, useModels, useModelUses } from "../models";
 import { useServices } from "../services";
 import type { ThinkingStep } from "../simulation";
+import { USER } from "../stories/schema";
 import type { Character, Message, Persona, Story } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
 import { Avatar } from "../ui/avatar";
@@ -14,6 +15,7 @@ import { ErrorAlert } from "../ui/error-alert";
 import { IconButton } from "../ui/icon-button";
 import { Link } from "../ui/link";
 import { useMediaQuery } from "../ui/use-media-query";
+import { UnreadableNotice } from "../unreadable/unreadable-notice";
 import { Composer, type ComposerHandle } from "./composer";
 import { DetailsPanel } from "./details-panel";
 import type { DetailsTab } from "./details-panel";
@@ -95,11 +97,11 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
   const heading = story.title || characterName;
   const isReplying = reply !== undefined;
   const last = messages.at(-1);
-  const lastReply = messages.findLast((message) => message.author === "character");
+  const lastReply = messages.findLast((message) => message.author !== USER);
   const canReply = character !== undefined;
   /** What a message of the player's that comes after these is drafted from, and what it answers. */
   const draftAfter = (before: readonly Message[]) => {
-    const heard = before.findLast((message) => message.author === "character");
+    const heard = before.findLast((message) => message.author !== USER);
     const answered: Answered | undefined = heard && {
       name: characterName,
       picture: character?.picture,
@@ -315,7 +317,7 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
   const isMemoryBehind = status?.isMemoryBehind === true && !isReplying;
   const isWorking = isCatchingUp || status?.activity === "reflecting";
   const disabledNote = canReply ? undefined : t("story.composer.noCharacter");
-  const needsRetry = !isReplying && canReply && last?.author === "user";
+  const needsRetry = !isReplying && canReply && last?.author === USER;
   const panelIsSheet = isDetailsOpen && isNarrow;
 
   return (
@@ -359,14 +361,16 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
           <StoryOpening story={story} character={character} name={characterName} />
           {persona === undefined ? <p className="hint">{t("story.composer.noPersona")}</p> : null}
 
+          <UnreadableNotice kind="story" storyId={story.id} />
+
           <ol className="story-log" role="log" aria-label={t("story.log")}>
             {messages.map((message, index) => (
               <MessageItem
                 key={message.id}
                 message={message}
-                authorName={message.author === "user" ? personaName : characterName}
-                authorPicture={message.author === "user" ? persona?.picture : character?.picture}
-                authorHue={message.author === "user" ? persona?.hue : character?.hue}
+                authorName={message.author === USER ? personaName : characterName}
+                authorPicture={message.author === USER ? persona?.picture : character?.picture}
+                authorHue={message.author === USER ? persona?.hue : character?.hue}
                 canRegenerate={canReply && message.id === lastReply?.id && message.id === last?.id}
                 isBusy={isReplying}
                 isPicked={message.id === pickedId}
@@ -374,9 +378,9 @@ export function StoryScreen({ story: opened, character, persona, initialMessages
                   setPickedId((current) => (current === message.id ? undefined : message.id));
                 }}
                 getDrafting={
-                  canReply && message.author === "user" ? () => draftAfter(messages.slice(0, index)) : undefined
+                  canReply && message.author === USER ? () => draftAfter(messages.slice(0, index)) : undefined
                 }
-                isNew={message.author === "user" && !openedWith.has(message.id)}
+                isNew={message.author === USER && !openedWith.has(message.id)}
                 onEdit={(text) => edit(message, text)}
                 onDelete={() => remove(message)}
                 onRegenerate={() => regenerate(message)}

@@ -6,8 +6,9 @@ import type { IdSource } from "../ids";
 import { MemoryEntrySchema, SINGLE_ENTRY_IDS, type MemoryEntry, type MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
 import { createUseMeter, type UseMeter } from "../models/use-meter";
+import { StorageError } from "../storage/errors";
 import type { Storage } from "../storage/types";
-import type { Message } from "../stories/schema";
+import { listListeners, USER, type Message } from "../stories/schema";
 import { STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
 import { SimulationError } from "./errors";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
@@ -29,7 +30,7 @@ import { listReplies, listUnreflectedReplies } from "./replies";
 import { createStoryStates } from "./story-states";
 
 /** A failure a story operation reports; none carries story text. */
-export type StoryFailure = ProviderError | StoreError | EmbedderError | SimulationError;
+export type StoryFailure = ProviderError | StoreError | StorageError | EmbedderError | SimulationError;
 
 /** What sending, retrying, or regenerating a reply reports, in order. */
 export type ReplyEvent =
@@ -236,6 +237,7 @@ function isStoryFailure(error: unknown): error is StoryFailure {
   return (
     error instanceof ProviderError ||
     error instanceof StoreError ||
+    error instanceof StorageError ||
     error instanceof EmbedderError ||
     error instanceof SimulationError
   );
@@ -557,7 +559,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     } catch (error) {
       // The status is advisory: the operation that asked for it has already reported its own outcome, and the
       // next read tries again. Anything but a storage failure is a defect and is not hidden.
-      if (!(error instanceof StoreError)) {
+      if (!(error instanceof StoreError || error instanceof StorageError)) {
         throw error;
       }
     }
@@ -570,7 +572,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       throw new SimulationError("simulation.story-missing");
     }
     const [character, persona] = await Promise.all([
-      storage.characters.get(story.characterId),
+      storage.characters.get(story.cast[0]!.characterId),
       storage.personas.get(story.personaId),
     ]);
     if (!character || !persona) {
@@ -868,9 +870,16 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           let message: Message;
           try {
             checkText(text);
-            await loadCast(storyId);
+            const { story } = await loadCast(storyId);
             signal?.throwIfAborted();
-            message = { id: ids(), storyId, author: "user", text, createdAt: now() };
+            message = {
+              id: ids(),
+              storyId,
+              author: USER,
+              heardBy: listListeners(story, USER),
+              text,
+              createdAt: now(),
+            };
             await storage.messages.put(message);
           } catch (error) {
             yield* failFast(error, signal);
@@ -889,7 +898,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           withLock(state, signal, async function* () {
             try {
               const messages = await storage.messages.list(storyId);
-              if (messages.at(-1)?.author !== "user") {
+              if (messages.at(-1)?.author !== USER) {
                 throw new SimulationError("simulation.nothing-to-retry");
               }
             } catch (error) {
@@ -996,10 +1005,14 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       return inStory(storyId, async (state) => {
         try {
           return await holding(state, signal, async () => {
-            const [messages, versions] = await Promise.all([
+            const [story, messages, versions] = await Promise.all([
+              storage.stories.get(storyId),
               storage.messages.list(storyId),
               storage.memory.list(storyId),
             ]);
+            if (!story) {
+              throw new SimulationError("simulation.story-missing");
+            }
             signal?.throwIfAborted();
             const id = ids();
             // Before the first message, the version's own id stands for "after no message": ids sort in the order
@@ -1040,6 +1053,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             const version: MemoryVersion = {
               id,
               storyId,
+              ...(entry.kind === "scene" ? {} : { characterId: story.cast[0]!.characterId }),
               entryId,
               afterMessageId,
               source: "user",

@@ -155,7 +155,7 @@ function NewStoryForm({
       }
       await storage.stories.put({
         id: storyId,
-        characterId,
+        cast: [{ characterId }],
         personaId: personas.length === 0 ? newPersonaId : personaId,
         title: title.trim(),
         scenario,
@@ -164,7 +164,14 @@ function NewStoryForm({
         updatedAt: moment,
       });
       if (opening.trim()) {
-        await storage.messages.put({ id: messageId, storyId, author: "character", text: opening, createdAt: moment });
+        await storage.messages.put({
+          id: messageId,
+          storyId,
+          author: characterId,
+          heardBy: [],
+          text: opening,
+          createdAt: moment,
+        });
       }
       void requestPersistence();
       try {

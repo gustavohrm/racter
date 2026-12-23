@@ -1,7 +1,7 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import type { Story } from "../stories/schema";
-import { character, message, modelUse, persona, savedKey, story, version } from "./fixtures";
+import { character, message, modelUse, persona, savedKey, scene, story, version } from "./fixtures";
 import type { SavedKey, Storage } from "./types";
 
 interface StorageHarness {
@@ -215,16 +215,56 @@ export function describeStorageContract(name: string, createHarness: () => Promi
     });
 
     it("deletes a character and all its stories and their contents, even on retry", async () => {
-      const other = story({ id: "AB", characterId: "D" });
+      const other = story({ id: "AB", cast: [{ characterId: "D" }] });
       await Promise.all([storage.characters.put(character()), storage.characters.put(character({ id: "D" }))]);
       await Promise.all([putStory(story()), putStory(story({ id: "B" })), putStory(other)]);
-      await storage.characters.delete("C");
+      expect(await storage.characters.delete("C")).toStrictEqual({ status: "deleted" });
       expect(await storage.characters.get("C")).toBeUndefined();
       await Promise.all([expectDeleted("A"), expectDeleted("B")]);
-      await storage.characters.delete("C");
+      expect(await storage.characters.delete("C")).toStrictEqual({ status: "deleted" });
       expect(await storage.characters.list()).toStrictEqual([character({ id: "D" })]);
       expect(await storage.stories.list()).toStrictEqual([other]);
       await expectContents("AB");
+    });
+
+    it("refuses to delete a character who shares a story, naming those stories in id order", async () => {
+      const shared = [{ characterId: "D" }, { characterId: "C", isSetAside: true }];
+      const alone = story({ id: "A" });
+      await Promise.all([storage.characters.put(character()), storage.characters.put(character({ id: "D" }))]);
+      await Promise.all([
+        putStory(story({ id: "B2", cast: shared })),
+        putStory(story({ id: "B1", cast: shared })),
+        putStory(alone),
+      ]);
+      expect(await storage.characters.delete("C")).toStrictEqual({ status: "in-use", storyIds: ["B1", "B2"] });
+      expect(await storage.characters.get("C")).toStrictEqual(character());
+      expect(await storage.stories.get("A")).toStrictEqual(alone);
+      await expectContents("A");
+    });
+
+    it("lists one character's memory with what belongs to the story, and without the others'", async () => {
+      const hers = version({ id: "V1" });
+      const his = version({ id: "V2", characterId: "D" });
+      const shared = scene({ id: "V3" });
+      await storage.memory.add([shared, his, hers]);
+      expect(await storage.memory.list("A", "C")).toStrictEqual([hers, shared]);
+      expect(await storage.memory.list("A", "D")).toStrictEqual([his, shared]);
+      expect(await storage.memory.list("A")).toStrictEqual([hers, his, shared]);
+    });
+
+    it("reports nothing unreadable among records it wrote itself", async () => {
+      await Promise.all([
+        storage.characters.put(character()),
+        storage.personas.put(persona()),
+        putStory(story()),
+        storage.uses.put(modelUse()),
+      ]);
+      expect(await storage.characters.listUnreadable()).toStrictEqual([]);
+      expect(await storage.personas.listUnreadable()).toStrictEqual([]);
+      expect(await storage.stories.listUnreadable()).toStrictEqual([]);
+      expect(await storage.messages.listUnreadable("A")).toStrictEqual([]);
+      expect(await storage.memory.listUnreadable("A")).toStrictEqual([]);
+      expect(await storage.uses.listUnreadable()).toStrictEqual([]);
     });
 
     describe("discarding memory", () => {

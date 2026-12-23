@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createFakeEmbedder } from "../memory/fake";
 import { character, message, persona, story } from "../storage/fixtures";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 import { MAX_TOOL_OUTPUT_CHARACTERS, MAX_TOOL_RESULTS } from "./constants";
 import { NOTHING_FOUND } from "./prompts";
 import { createAppraisalTools } from "./tools";
@@ -11,7 +11,7 @@ function messages(texts: readonly string[]): Message[] {
   return texts.map((text, index) =>
     message({
       id: String(index).padStart(4, "0"),
-      author: index % 2 ? "character" : "user",
+      author: index % 2 ? "C" : USER,
       text,
       thoughts: undefined,
     }),

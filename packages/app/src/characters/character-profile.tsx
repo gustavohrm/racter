@@ -5,9 +5,10 @@ import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { RELATIONSHIP_LEVELS } from "../stories/schema";
-import type { Character } from "../stories/schema";
+import type { Character, Story } from "../stories/schema";
+import { listStories, nameCast } from "../stories/story-labels";
 import { Ambient } from "../ui/ambient";
-import { confirmDeletion } from "../ui/dialogs";
+import { confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { formatSince } from "../ui/format-since";
 import { Glyph, HUES } from "../ui/glyph";
@@ -22,33 +23,55 @@ import { RelationshipMeter } from "./relationship-meter";
 /** A description longer than this folds, so the stories under it stay in sight. */
 const FOLD_AT = 320;
 
+function isIn(story: Story, character: Character): boolean {
+  return story.cast.some(({ characterId }) => characterId === character.id);
+}
+
 /** Who a character is, with a new story one press away, the stories they are in, and their personality. */
 export function CharacterProfile({ character }: { character: Character }) {
   const t = useT();
   const go = useGo();
   const { storage, now } = useServices();
-  const load = useCallback(
-    async () => (await storage.stories.list()).filter((story) => story.characterId === character.id),
-    [storage, character.id],
-  );
+  const load = useCallback(async () => {
+    const [stories, characters] = await Promise.all([storage.stories.list(), storage.characters.list()]);
+    return stories
+      .filter((story) => isIn(story, character))
+      .map((story) => ({ story, label: story.title || nameCast(story, characters) }));
+  }, [storage, character]);
   const [stories, reload] = useResource(load);
   const [isUnfolded, setIsUnfolded] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const isLong = character.description.length > FOLD_AT;
 
+  async function explainShared(shared: readonly Story[]) {
+    await inform({
+      title: t("characters.delete.sharedTitle", { name: character.name }),
+      message: t("characters.delete.sharedBody", { stories: listStories(shared, await storage.characters.list()) }),
+    });
+  }
+
   async function remove() {
     setProblem(undefined);
     try {
-      const count = (await storage.stories.list()).filter((story) => story.characterId === character.id).length;
+      const own = (await storage.stories.list()).filter((story) => isIn(story, character));
+      const shared = own.filter(({ cast }) => cast.length > 1);
+      if (shared.length > 0) {
+        await explainShared(shared);
+        return;
+      }
       const confirmed = await confirmDeletion({
         title: t("characters.delete.title", { name: character.name }),
-        message: t("characters.delete.body", { count }),
+        message: t("characters.delete.body", { count: own.length }),
         confirmLabel: t("characters.delete.confirm"),
       });
       if (!confirmed) {
         return;
       }
-      await storage.characters.delete(character.id);
+      const outcome = await storage.characters.delete(character.id);
+      if (outcome.status === "in-use") {
+        await explainShared((await storage.stories.list()).filter(({ id }) => outcome.storyIds.includes(id)));
+        return;
+      }
       go("/characters", { replace: true });
     } catch (error) {
       setProblem(toAppError(error).message);
@@ -116,12 +139,12 @@ export function CharacterProfile({ character }: { character: Character }) {
         ) : null}
         {stories.status === "ready" && stories.value.length > 0 ? (
           <ul className="sheet" aria-label={t("characters.stories.list")}>
-            {stories.value.map((story) => (
+            {stories.value.map(({ story, label }) => (
               <li key={story.id}>
-                <Link className="sheet-row" to={`/stories/${story.id}`} aria-label={story.title || character.name}>
+                <Link className="sheet-row" to={`/stories/${story.id}`} aria-label={label}>
                   <Glyph icon="ic-phosphor-duotone-book-open-text" hue={HUES.story} />
                   <span className="sheet-text">
-                    <span className="sheet-name">{story.title || character.name}</span>
+                    <span className="sheet-name">{label}</span>
                     <span className="sheet-note">
                       {t("home.played", { when: formatSince(story.updatedAt, now()) })}
                     </span>

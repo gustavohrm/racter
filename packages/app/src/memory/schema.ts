@@ -1,6 +1,17 @@
-import { array, boolean, number, object, oneOf, optional, string, tagged, type Infer } from "@codenhub/validation";
+import {
+  array,
+  boolean,
+  check,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  tagged,
+  type Infer,
+} from "@codenhub/validation";
 
-import { RelationshipSchema } from "../stories/schema";
+import { CAST_MAX, ID, RelationshipSchema } from "../stories/schema";
 
 /*
  * A story's memory, as docs/specs/simulation.md#memory describes it: entries of several kinds, each stored as
@@ -14,7 +25,6 @@ export const SUMMARY_TEXT_MAX = 20_000;
 export const PRESENT_ITEM_MAX = 200;
 export const PRESENT_MAX = 30;
 
-const ID = string({ min: 1, max: 64 });
 const SHORT_TEXT = string({ max: SHORT_TEXT_MAX });
 const IDS = array(ID, { max: 200 });
 /** How much an episode mattered to the character, or how strongly it affected them, from 1 to 5. */
@@ -33,15 +43,28 @@ export const SummarySchema = object({
   throughMessageId: ID,
 });
 
-export const EmotionsSchema = object({
-  mood: SHORT_TEXT,
-  relationship: RelationshipSchema,
+/** What a character feels toward one person: the user's character, or another member of the cast. */
+export const FeelingsSchema = object({
+  /** `USER`, or a character's id. */
+  person: ID,
+  levels: RelationshipSchema,
   /** For each level, how many replies in a row proposed no change to it, which drives drift to temperament. */
   quietReplies: object({
     trust: number({ int: true, min: 0, max: 1_000_000 }),
     affection: number({ int: true, min: 0, max: 1_000_000 }),
     tension: number({ int: true, min: 0, max: 1_000_000 }),
   }),
+});
+export type Feelings = Infer<typeof FeelingsSchema>;
+
+export const EmotionsSchema = object({
+  mood: SHORT_TEXT,
+  /** One for each person who matters: at most the user's character and the rest of the cast. */
+  relationships: array(
+    FeelingsSchema,
+    { max: CAST_MAX },
+    check((relationships) => new Set(relationships.map(({ person }) => person)).size === relationships.length),
+  ),
 });
 
 export const EpisodeSchema = object({
@@ -62,13 +85,12 @@ export const BeliefSchema = object({
   episodeIds: IDS,
 });
 
-export const INTENTION_HOLDERS = ["character", "user"] as const;
 export const INTENTION_STATUSES = ["open", "kept", "broken"] as const;
 
 export const IntentionSchema = object({
   text: SHORT_TEXT,
-  /** Whose plan or promise it is: the character's own, or one the user's character made. */
-  holder: oneOf(INTENTION_HOLDERS),
+  /** Whose plan or promise it is: `USER`, or a character's id, the one who remembers it included. */
+  holder: ID,
   status: oneOf(INTENTION_STATUSES),
 });
 
@@ -85,7 +107,7 @@ export type MemoryEntry = Infer<typeof MemoryEntrySchema>;
 export type MemoryKind = MemoryEntry["kind"];
 export type MemoryEntryOf<TKind extends MemoryKind> = Extract<MemoryEntry, { kind: TKind }>;
 
-/** The entries a story has one of at most, under these fixed entry ids. */
+/** The entries there is one of at most, under these fixed entry ids: one scene a story, the others one a character. */
 export const SINGLE_ENTRY_IDS = { scene: "scene", summary: "summary", emotions: "emotions" } as const;
 
 export const MEMORY_SOURCES = ["reflect", "user"] as const;
@@ -97,10 +119,12 @@ export const EmbeddingSchema = object({
 });
 export type Embedding = Infer<typeof EmbeddingSchema>;
 
-export const MemoryVersionSchema = object({
+const MemoryVersionShape = {
   /** Sorts in the order versions were written. */
   id: ID,
   storyId: ID,
+  /** Whose memory it is. Left out on the scene alone, which belongs to the story, since those present share it. */
+  characterId: optional(ID),
   /** Stays the same across an entry's versions. */
   entryId: ID,
   /** The message this version was written after; editing or deleting it, or an earlier one, discards it. */
@@ -111,5 +135,9 @@ export const MemoryVersionSchema = object({
   /** Set on the version that deletes its entry; `entry` then repeats the last value. */
   isDeleted: optional(boolean()),
   embedding: optional(EmbeddingSchema),
-});
+};
+export const MemoryVersionSchema = object(
+  MemoryVersionShape,
+  check(({ characterId, entry }) => (characterId === undefined) === (entry.kind === "scene")),
+);
 export type MemoryVersion = Infer<typeof MemoryVersionSchema>;

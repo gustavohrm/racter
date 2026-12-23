@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import { DraftWand } from "../drafting";
 import type { Answered, DraftBrief } from "../drafting";
 import { useT } from "../i18n";
-import { MESSAGE_MAX } from "../stories/schema";
+import { MESSAGE_MAX, USER } from "../stories/schema";
 import type { Message } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { IconButton } from "../ui/icon-button";
@@ -70,7 +70,7 @@ export function MessageItem({
   const editButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const isEditing = draft !== undefined;
-  const isUser = message.author === "user";
+  const isUser = message.author === USER;
 
   useEffect(() => {
     if (isEditing && !wasEditing.current) {

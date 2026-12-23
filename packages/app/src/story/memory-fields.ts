@@ -1,14 +1,14 @@
 import {
-  INTENTION_HOLDERS,
   INTENTION_STATUSES,
   PRESENT_ITEM_MAX,
   PRESENT_MAX,
   SHORT_TEXT_MAX,
   SUMMARY_TEXT_MAX,
   type MemoryEntry,
+  type MemoryEntryOf,
   type MemoryKind,
 } from "../memory/schema";
-import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { RELATIONSHIP_LEVELS, USER, type Relationship } from "../stories/schema";
 
 /** How the details panel edits one value of a memory entry. */
 export type FieldType = "text" | "area" | "lines" | "select";
@@ -40,14 +40,21 @@ export type Draft = Record<string, string>;
 
 const WEIGHTS = ["1", "2", "3", "4", "5"];
 
-/** The values a select field offers, as raw values; the panel names them. */
-export function optionsOf(name: FieldName): readonly string[] {
+const NEUTRAL: Relationship = { trust: 0, affection: 0, tension: 0 };
+
+/** What the character feels toward the user's character, which is what the panel shows and edits. */
+export function levelsTowardUser(entry: MemoryEntryOf<"emotions">): Relationship {
+  return entry.relationships.find(({ person }) => person === USER)?.levels ?? NEUTRAL;
+}
+
+/** The values a select field offers, as raw values; the panel names them. `characterId` is whose memory it is. */
+export function optionsOf(name: FieldName, characterId: string): readonly string[] {
   switch (name) {
     case "importance":
     case "intensity":
       return WEIGHTS;
     case "holder":
-      return INTENTION_HOLDERS;
+      return [characterId, USER];
     case "status":
       return INTENTION_STATUSES;
     case "trust":
@@ -103,9 +110,9 @@ export function toDraft(entry: MemoryEntry): Draft {
     case "emotions":
       return {
         mood: entry.mood,
-        trust: String(entry.relationship.trust),
-        affection: String(entry.relationship.affection),
-        tension: String(entry.relationship.tension),
+        trust: String(levelsTowardUser(entry).trust),
+        affection: String(levelsTowardUser(entry).affection),
+        tension: String(levelsTowardUser(entry).tension),
       };
     case "episode":
       return { text: entry.text, importance: String(entry.importance), intensity: String(entry.intensity) };
@@ -152,11 +159,19 @@ export function fromDraft(draft: Draft, entry: MemoryEntry): MemoryEntry {
       return {
         ...entry,
         mood: draft.mood ?? entry.mood,
-        relationship: {
-          trust: whole(draft.trust, entry.relationship.trust),
-          affection: whole(draft.affection, entry.relationship.affection),
-          tension: whole(draft.tension, entry.relationship.tension),
-        },
+        relationships: [
+          {
+            person: USER,
+            quietReplies: { trust: 0, affection: 0, tension: 0 },
+            ...entry.relationships.find(({ person }) => person === USER),
+            levels: {
+              trust: whole(draft.trust, levelsTowardUser(entry).trust),
+              affection: whole(draft.affection, levelsTowardUser(entry).affection),
+              tension: whole(draft.tension, levelsTowardUser(entry).tension),
+            },
+          },
+          ...entry.relationships.filter(({ person }) => person !== USER),
+        ],
       };
     case "episode":
       return {
@@ -169,7 +184,7 @@ export function fromDraft(draft: Draft, entry: MemoryEntry): MemoryEntry {
       return {
         ...entry,
         text: draft.text ?? entry.text,
-        holder: pick(draft.holder, INTENTION_HOLDERS, entry.holder),
+        holder: draft.holder || entry.holder,
         status: pick(draft.status, INTENTION_STATUSES, entry.status),
       };
     case "summary":

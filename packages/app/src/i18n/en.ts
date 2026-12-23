@@ -61,6 +61,7 @@ export const en = {
     loading: "Loading",
     required: "Required",
     ok: "OK",
+    andMore: "and {count} more",
   },
   models: {
     title: "Choose a model",
@@ -514,6 +515,9 @@ export const en = {
       title: "Delete {name}?",
       body: "{count, plural, =0 {No story uses this character.} one {This also deletes 1 story with this character, with its messages and memory.} other {This also deletes # stories with this character, with their messages and memory.}} It cannot be undone.",
       confirm: "Delete character",
+      sharedTitle: "{name} shares a story with others",
+      sharedBody:
+        "Deleting this character would leave the others without them: {stories}. Delete those stories first, then delete the character.",
     },
   },
   pictures: {
@@ -561,7 +565,6 @@ export const en = {
     deleteConfirm: "Delete persona",
     inUseTitle: "{name} is still in use",
     inUseBody: "Stories use this persona: {stories}. Delete those stories first, then delete the persona.",
-    inUseMore: "and {count} more",
     nameRequired: "Give the persona a name.",
     idea: {
       button: "From an idea",
@@ -686,6 +689,24 @@ export const en = {
       back: "Go back",
     },
   },
+  // Literal, like the errors: what it reports is somebody's story.
+  unreadable: {
+    stories:
+      "{count, plural, one {1 story is stored in this browser and cannot be read, so it is not listed here.} other {# stories are stored in this browser and cannot be read, so they are not listed here.}} Racter cannot open what an earlier version wrote in another format, or what was damaged.",
+    characters:
+      "{count, plural, one {1 character is stored in this browser and cannot be read, so it is not listed here.} other {# characters are stored in this browser and cannot be read, so they are not listed here.}} Nothing was deleted.",
+    personas:
+      "{count, plural, one {1 persona is stored in this browser and cannot be read, so it is not listed here.} other {# personas are stored in this browser and cannot be read, so they are not listed here.}} Nothing was deleted.",
+    uses: "{count, plural, one {1 record of what a model did cannot be read, so it is not counted here.} other {# records of what models did cannot be read, so they are not counted here.}}",
+    story:
+      "{count, plural, one {1 message or memory of this story cannot be read, so it is not shown, and the character does not know it.} other {# messages or memories of this story cannot be read, so they are not shown, and the character does not know them.}}",
+    delete: {
+      button: "Delete what cannot be read",
+      title: "{count, plural, one {Delete 1 story that cannot be read?} other {Delete # stories that cannot be read?}}",
+      body: "What is stored of them is deleted from this browser, messages and memory included. Your other stories, characters, and personas stay. It cannot be undone.",
+      confirm: "Delete for good",
+    },
+  },
   errors: {
     unknown: "Something went wrong, and Racter cannot say more. Reload the page, then try again.",
     provider: {
@@ -711,6 +732,10 @@ export const en = {
     },
     embedder: {
       failed: "The model that lets characters remember could not be loaded. Check the connection, then try again.",
+    },
+    storage: {
+      newerFormat:
+        "Racter was updated, such as in another tab, and this page is still the old one. Reload it to go on. Nothing was changed.",
     },
     simulation: {
       storyMissing:

@@ -118,14 +118,14 @@ describe("starting a story", () => {
     expect(await screen.findByText("the story")).toBeInTheDocument();
     const [saved] = await services.storage.stories.list();
     expect(saved).toMatchObject({
-      characterId: "c1",
+      cast: [{ characterId: "c1" }],
       personaId: "p1",
       scenario: "Calm seas.",
       modelId: "acme/sonnet",
       title: "",
     });
     await expect(services.storage.messages.list(saved!.id)).resolves.toMatchObject([
-      { author: "character", text: "See that sail?" },
+      { author: "c1", heardBy: [], text: "See that sail?" },
     ]);
     await expect(services.preferences.getNextModelId()).resolves.toBe("acme/sonnet");
   });

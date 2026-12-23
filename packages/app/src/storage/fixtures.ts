@@ -39,7 +39,7 @@ export function persona(overrides: Partial<Persona> = {}): Persona {
 export function story(overrides: Partial<Story> = {}): Story {
   return {
     id: "A",
-    characterId: "C",
+    cast: [{ characterId: "C" }],
     personaId: "P",
     title: "Landfall",
     scenario: "The tide is rising.",
@@ -54,7 +54,8 @@ export function message(overrides: Partial<Message> = {}): Message {
   return {
     id: "02",
     storyId: "A",
-    author: "character",
+    author: "C",
+    heardBy: [],
     text: "The light is out.",
     thoughts: { appraisal: "Surprise", recalled: ["A storm passed."] },
     createdAt: 4,
@@ -66,6 +67,7 @@ export function version(overrides: Partial<MemoryVersion> = {}): MemoryVersion {
   return {
     id: "V2",
     storyId: "A",
+    characterId: "C",
     entryId: "lamp",
     afterMessageId: "02",
     source: "reflect",
@@ -74,6 +76,18 @@ export function version(overrides: Partial<MemoryVersion> = {}): MemoryVersion {
     embedding: { model: "test/embedding", vector: [0.5, -0.5] },
     ...overrides,
   };
+}
+
+/** Where the story stands, which belongs to it and to none of its characters. */
+export function scene(overrides: Partial<MemoryVersion> = {}): MemoryVersion {
+  const shared = version({
+    entryId: "scene",
+    entry: { kind: "scene", place: "The gallery", present: ["Keeper"], time: "Dusk", situation: "Rain" },
+    ...overrides,
+  });
+  delete shared.characterId;
+  delete shared.embedding;
+  return shared;
 }
 
 export function modelUse(overrides: Partial<ModelUse> = {}): ModelUse {

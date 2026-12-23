@@ -19,13 +19,13 @@ describe("the home screen", () => {
     await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
     await services.storage.characters.put(character({ id: "c2", name: "Baker" }));
     await services.storage.stories.put(
-      story({ id: "old", characterId: "c1", title: "Old tale", updatedAt: TEST_NOW - 48 * HOUR }),
+      story({ id: "old", cast: [{ characterId: "c1" }], title: "Old tale", updatedAt: TEST_NOW - 48 * HOUR }),
     );
     await services.storage.stories.put(
-      story({ id: "new", characterId: "c2", title: "", updatedAt: TEST_NOW - 2 * HOUR }),
+      story({ id: "new", cast: [{ characterId: "c2" }], title: "", updatedAt: TEST_NOW - 2 * HOUR }),
     );
     await services.storage.stories.put(
-      story({ id: "mid", characterId: "c1", title: "Middle tale", updatedAt: TEST_NOW - 24 * HOUR }),
+      story({ id: "mid", cast: [{ characterId: "c1" }], title: "Middle tale", updatedAt: TEST_NOW - 24 * HOUR }),
     );
     renderScreen(<HomePage />, { services });
 
@@ -40,7 +40,7 @@ describe("the home screen", () => {
   it("quotes where the story played last stopped, without the marks around an action", async () => {
     const services = createTestServices();
     await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
-    await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
+    await services.storage.stories.put(story({ id: "s1", cast: [{ characterId: "c1" }] }));
     await services.storage.messages.put(message({ storyId: "s1", text: "*She lifts the lamp.* Watch your step." }));
     renderScreen(<HomePage />, { services });
 
