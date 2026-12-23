@@ -39,4 +39,10 @@ pnpm verify
 
 ## License
 
-[MIT](LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE). The source is available, and not open source in the usual sense:
+
+- **You can** read it, change it, host it for yourself or your friends, and share it, for any noncommercial purpose.
+- **You cannot** sell it, charge for access to it, or run a business on it.
+- **What you write is yours.** The license covers Racter, not your characters and stories. Sell the novel.
+
+The name Racter and its logo are not part of the license: a changed version you share needs a name of its own. The Gloock font in `assets/fonts/` keeps its own license, the SIL Open Font License. [Contributing](CONTRIBUTING.md#license) records why this license, and what sending a change agrees to.

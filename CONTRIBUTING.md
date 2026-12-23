@@ -213,6 +213,22 @@ A finding is weighed like any review comment: fix it, or answer why not, and res
 
 A pull request that builds on another unmerged one targets that one's branch and names it in its description. Merge them in order, the base first. GitHub then deletes the merged branch, with the setting [CI](docs/ci.md#branch-protection) recommends, and retargets the next pull request to `main`; merged out of order or before that retarget, it lands in the other branch instead of `main`.
 
+## License
+
+Racter is licensed under [PolyForm Noncommercial 1.0.0](LICENSE): anyone may use, change, host, and share it for a noncommercial purpose, and nobody but the maintainer may make money from it. The app and its engine stay free to use with your own key, and the money that keeps the project going can only come from a service the maintainer runs, such as the paid use the [roadmap](docs/roadmap.md) plans. Versions published under the MIT license before this one stay under it.
+
+Rejected: **MIT**, which lets anyone sell the app as it is. Rejected: **AGPL**, which makes a seller publish their changes and still lets them sell. Rejected: **the Functional Source License**, which bars competitors, and turns each version into one anyone may sell after two years.
+
+### What sending a change agrees to
+
+You keep the copyright of what you contribute. By opening a pull request you agree that:
+
+- you wrote it, or have the right to submit it;
+- it is licensed to everyone under the project's license;
+- you also grant Gustavo Motta a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, change, distribute, and sublicense it under any terms, commercial ones included.
+
+The last one is there because the project's license binds the maintainer too, for code the maintainer did not write: without it, a contributed fix could not ship in a paid service, and would have to be written again. The first pull request from someone new says "I agree to the contribution terms in CONTRIBUTING.md" in its description, and is not merged without it.
+
 ## Releasing
 
 Releasing is a maintainer action, and it is separate from merging. Merging changes `main`; a release puts a version where people install or reach it, and a published version can be superseded but rarely taken back.
