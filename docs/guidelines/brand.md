@@ -12,8 +12,6 @@ This guideline records Racter's brand decisions and how to apply them: the name,
 
 The product is called **Racter** (RAK-ter), with a capital R in prose and nowhere in all caps. Where a system needs another form it is `racter`: the repository (`gustavohrm/racter`), the Worker, and the private workspace scope (`@racter/app`, `@racter/web`, never published). It ships at `racter.app`, and `racter.chat` leads there.
 
-The one-to-many mode on the [roadmap](../roadmap.md) keeps the name Lore. Inside Racter it names a mode, not a product, so the apps called Lore below do not matter to it.
-
 ### What it means
 
 Racter was a program written in 1983–84 by William Chamberlain and Thomas Etter. Its name is short for "raconteur", it was credited with writing a book, _The Policeman's Beard Is Half Constructed_, and Etter called it an "artificially insane" raconteur ([Wikipedia](https://en.wikipedia.org/wiki/Racter)). It was the first machine that told stories with a straight face and no idea what it was saying, which is every model since, with better marketing. The name also sits inside "cha**racter**", the thing users build here.
@@ -29,7 +27,7 @@ Chosen on 2026-12-05 after a naming pass, replacing Lore. It is two syllables an
 
 ### Rejected names
 
-- **Lore**, the working name from the first commit, kept on 2026-12-03 without a naming pass. Dropped because the naming pass found an active AI roleplay app called Lore, on Google Play and the App Store, with a "Worlds" feature close to the planned Lore mode, beside LoreTalk, LoreBary, and Lore AI in the same category. "Lorebook" is also a feature name in other roleplay tools. No usable domain was free either.
+- **Lore**, the working name from the first commit, kept on 2026-12-03 without a naming pass. Dropped because the naming pass found an active AI roleplay app called Lore, on Google Play and the App Store, with a "Worlds" feature close to the universes Racter plans, beside LoreTalk, LoreBary, and Lore AI in the same category. "Lorebook" is also a feature name in other roleplay tools. No usable domain was free either.
 - **Outis**, Greek for "nobody", Odysseus's name to the Cyclops: the closest runner-up. Every useful domain is taken, `outis.ai` is a companion-style AI product, and Outis is a popular roleplay character from the game _Limbus Company_.
 - **Kokkuri**, **Planchette**, **Lorota**, **Small Hours**: free domains, but long, hard to spell from hearing, or plain ugly.
 - **PARRY**, the 1972 chatbot with moods: no free domain, and an AI reply app already uses the name.

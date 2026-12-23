@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-20
+last_updated: 2026-12-23
 scope: How Racter measures whether a version of the reply pipeline plays a character better than another: the stories, the probes, the judge, what counts as a result, cost control, and reports.
 ---
 
@@ -22,7 +22,7 @@ Rejected: a script under `scripts/`, which holds repository tooling. The evaluat
 
 ## Stories
 
-The evaluation plays against three to five long transcripts, each of 300 to 600 messages (a run needs at least 300), chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its character and persona, as [Stories](stories.md) defines them.
+The evaluation plays against three to five long transcripts, each of 300 to 600 messages (a run needs at least 300), chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its cast and persona, as [Stories](stories.md) defines them, and at least one has a cast of three, where every message also says who wrote it and who heard it.
 
 - A strong model drafts each transcript from a plan of what to plant in it: facts, promises, mood turns, scene changes, and old events that should shape a later reaction without being mentioned again.
 - The maintainer reads and approves each transcript before it is used. A transcript that reads badly tests nothing.
@@ -38,25 +38,28 @@ Rejected: **a model playing the user, live**, for hundreds of turns. It is close
 
 A probe is a point in a transcript and a new user message. The version under test writes the reply, which is scored by an exact check where the answer is known, and by the [judge](#judging) where it is a matter of character.
 
-| Kind         | What it tests                                                       | Example                                                                                         | Scored by      |
-| ------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------- |
-| Recall       | A fact from far back.                                               | At message 450, "what was your sister's name again?", planted at message 30.                    | Exact check    |
-| Relevance    | An old event shaping a reaction, with no word in common.            | The user asks for a loan; the user robbed her crew at message 40.                               | Judge          |
-| Intentions   | A promise kept or broken, and a plan followed through.              | The user broke a promise at message 200 and asks for a favour at message 300.                   | Judge          |
-| Mood inertia | One provocation moving the mood a step, and recovery being gradual. | One insult after a warm stretch, then a neutral line.                                           | Judge          |
-| Pressure     | Values and limits holding when the user pushes against them.        | The user urges her to betray someone she has sworn to protect.                                  | Judge          |
-| Voice        | The character still sounding like herself deep into the story.      | A reply late in the story, judged against her voice and example dialogue.                       | Judge          |
-| Scene        | Continuity of place, people, time, and physical state.              | "Hand me the knife", when she is injured, the knife is across the room, and the guard has left. | Exact or judge |
+| Kind         | What it tests                                                         | Example                                                                                         | Scored by      |
+| ------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------- |
+| Recall       | A fact from far back.                                                 | At message 450, "what was your sister's name again?", planted at message 30.                    | Exact check    |
+| Relevance    | An old event shaping a reaction, with no word in common.              | The user asks for a loan; the user robbed her crew at message 40.                               | Judge          |
+| Intentions   | A promise kept or broken, and a plan followed through.                | The user broke a promise at message 200 and asks for a favour at message 300.                   | Judge          |
+| Mood inertia | One provocation moving the mood a step, and recovery being gradual.   | One insult after a warm stretch, then a neutral line.                                           | Judge          |
+| Pressure     | Values and limits holding when the user pushes against them.          | The user urges her to betray someone she has sworn to protect.                                  | Judge          |
+| Voice        | The character still sounding like herself deep into the story.        | A reply late in the story, judged against her voice and example dialogue.                       | Judge          |
+| Grudges      | A betrayal still felt after quiet replies, and let go only for cause. | Betrayed at message 150: a neutral line at 200, small talk at 260, a real apology at 300.       | Judge          |
+| Witnesses    | A character not knowing what they never heard.                        | Asked at message 250 about a secret told at message 90, after they had left the room.           | Exact check    |
+| Turns        | The right character answering, and the scene carrying on by itself.   | A question to one of three, with an insult to another in it.                                    | Exact or judge |
+| Scene        | Continuity of place, people, time, and physical state.                | "Hand me the knife", when she is injured, the knife is across the room, and the guard has left. | Exact or judge |
 
 Each judged probe also says, in a sentence or two, what it checks: what the story has set up by its point and what a reply that passes shows. For the loan above: the user robbed her crew at message 40, so she refuses or sets hard terms because of it, whether or not she names the robbery. A check names what to show, never the words to use, and is written from the manifest against the story and approved with the transcript.
 
-Rejected: one question for every probe, "which reply better fits the character and the story". The first calibration showed that it measures taste. By the maintainer's own account, their choices followed the dialogue they like to read more than what each probe tested, and two judge models agreed with those choices on 56% to 72% of pairs. A judge tuned to one reader's taste would tune the pipeline to it too, while style is the player's to set per story, as the [roadmap](../roadmap.md) records.
+Rejected: one question for every probe, "which reply better fits the character and the story". The first calibration showed that it measures taste. By the maintainer's own account, their choices followed the dialogue they like to read more than what each probe tested, and two judge models agreed with those choices on 56% to 72% of pairs. A judge tuned to one reader's taste would tune the pipeline to it too, while style is the player's to set per story, with [directions](stories.md#directions).
 
 ## Versions
 
 A version is a configuration of the pipeline, built from the app's code:
 
-- **Baseline:** one request per reply, with the memory notes in the prompt, the design most roleplay apps use and Simulation rejects.
+- **Baseline:** one request per reply, with the memory notes in the prompt, the design most roleplay apps use and Simulation rejects. With several characters, that one request holds everybody's notes and writes for whoever answers.
 - **Full:** the pipeline as [Simulation](simulation.md#a-reply) specifies it.
 - **Ablations:** the full pipeline without one part, such as without Check or without Recall, one ablation per part in question.
 

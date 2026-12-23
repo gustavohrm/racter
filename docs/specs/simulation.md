@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-20
-scope: How a character stays the same someone for a whole story: the reply pipeline, memory, personality, emotions, the structured answers the steps ask for, what the user sees of them, how their cost is kept down, and the values they start from.
+last_updated: 2026-12-23
+scope: How a character stays the same someone for a whole story: who speaks and who hears it, the reply pipeline, memory, personality, emotions, grudges, the structured answers the steps ask for, what the user sees of them, how their cost is kept down, and the values they start from.
 ---
 
 # Simulation
@@ -16,19 +16,57 @@ It targets the three ways roleplay apps fail, each traced to its cause:
 
 Nobody has shown that any design fixes these, so none of this is taken on faith: the [evaluation](#evaluation) measures each part, and a part stays only while it earns its place.
 
+A story has a cast of one or more characters, as [Stories](stories.md) describes, and each of them is simulated on its own: its own memory, mood, feelings, and private thoughts. Nothing here is a special case for one character or for several. A cast of one leaves out the step that decides who speaks, because there is nobody else to.
+
+## Who speaks
+
+A message from the user starts a **round**: one or more characters answer, one message each, until the scene comes back to the user. Characters answer each other, cut in, and carry on without the user writing a line between each, and the user can cut in too.
+
+With two or more characters, a small step, **Turn**, runs after the user's message and after each character's. From the cast, the scene, the [directions](#directions), and the latest messages, it answers two things:
+
+- **Who heard the message**, as [Who knows what](#who-knows-what) uses it.
+- **Who speaks next:** a character, and whether they are cutting in, or the user, which ends the round.
+
+The rules around it are Racter's, not the model's:
+
+- **The first answer comes from the character last spoken to**, unless the message turns to someone else or somebody would plainly cut in. The user can also press a character to have them answer, and Turn then settles only who heard.
+- **A round always has a first answer.** Turn can hand back to the user only after a character has spoken.
+- **A round has a limit** on messages in a row, set per story as how much the characters talk among themselves, with its default among the [starting values](#starting-values). At the limit the user is up, and Continue starts another round without writing anything. Without a limit, two characters who enjoy an argument would spend the user's credit until someone noticed.
+- **The user cuts in** by sending a message. The reply being written stops and keeps its text so far, as [Providers](providers.md#replies) describes, and a new round starts from what the user wrote. Stop ends the round as well as the reply.
+- **A character who cuts in does so at the start of their own message**, and is told that they are interrupting. The message before it is whole.
+- **A failed Turn never fails a reply.** Racter then picks the character the message names, else the one last spoken to, else the last who spoke, treats the message as heard by whoever heard the one before it, and hands back to the user after that one reply.
+- **A failed reply ends the round.** What was already said stays, and trying again picks up with the same character.
+
+Each message in a round is a whole reply with its own cost, so a round of three costs about three replies, plus one small request a message for Turn.
+
+Rejected: **one answer per user message**, which makes the user write a line before every character's, or write the characters' lines for them. Rejected: **rules alone**, such as taking turns in order, which cannot tell when somebody would interrupt or when a scene is done. Rejected: **every character present appraising every message and the keenest speaking**, the closest to a real room, at the price of a full appraisal per character per message. Rejected: **one request that writes all the characters**, which is what most apps do: they share one mind, so secrets leak and the voices run together.
+
+## Who knows what
+
+A character knows what they saw and heard, and nothing else. Each message records who wrote it and which characters heard it, so someone in the next room, someone who had left, and someone a whisper was kept from do not know what was said.
+
+- A character's requests hold only the messages they heard. A message they did not hear is not there to be ignored, so it cannot slip out. Their own messages are theirs, and everyone else's carry the name of who wrote them.
+- What a character felt or thought in private, their appraisal, is never sent for anyone but them.
+- The user can correct who heard a message. That changes the story the characters lived, so it rebuilds memory from that message on, as an edit does.
+- The scene belongs to the story, since those present share it. Everything else in [Memory](#memory) belongs to one character: two people who saw the same fight remember two fights.
+- A character added later knows nothing from before, except what the story tells them.
+- What each knows of the others at the start is what the story says of [how they know each other](stories.md#stories). Another character's description is never sent to them, because a description holds secrets.
+
+Rejected: **one shared memory with a note on who may know what**, which leaves the keeping of every secret to the model that is reading it.
+
 ## A reply
 
-Each reply runs these steps, in order:
+Each reply is one character's, and runs these steps, in order:
 
 1. **Recall.** Given the character, the recent messages, and the user's new message, the model writes what the character would think of in this moment, as short queries such as "has this person lied to me about money?". Racter searches the story's memory with them and with the new message itself, as [Recall](#recall) describes.
-2. **Appraise.** A private step, in character: given the personality, the scene, the current emotional state, open intentions, and what was recalled, what the character notices, how they feel about it and why, what they want, and what they do. Its output is the character's inner state for this reply and a proposed change to their emotions, with its cause.
-3. **Check.** A critic reads the appraisal against the personality, the scene, the facts in memory, and the emotional state, before a word of the reply is written. A contradiction, such as a change of mood the story gives no cause for, a decision the character's limits rule out, or a fact the character has wrong, sends the appraisal back once with the critic's note.
-4. **Speak.** The model writes the reply from the appraisal: it puts a decision already made into the character's voice. The personality's voice and limits are repeated right before the reply. This is the step that streams to the user.
-5. **Reflect.** In the background, after the reply: the scene, what of the exchange will last as episodes, facts, and intentions, the emotional state, and, every so often, new or revised beliefs, as [Memory](#memory) describes.
+2. **Appraise.** A private step, in character: given the personality, the scene, the current emotional state, open intentions, grudges, directions, and what was recalled, what the character notices, how they feel about it and why, what they want, and what they do. Its output is the character's inner state for this reply and a proposed change to their emotions and grudges, with its cause.
+3. **Check.** A critic reads the appraisal against the personality, the scene, the facts in memory, and the emotional state, before a word of the reply is written. A contradiction, such as a change of mood the story gives no cause for, a grudge let go for nothing, a decision the character's limits rule out, or a fact the character has wrong, sends the appraisal back once with the critic's note. What a [direction](#directions) asks for is a cause, so Check never sends back an appraisal for following one.
+4. **Speak.** The model writes the reply from the appraisal: it puts a decision already made into the character's voice. The personality's voice and limits, and the directions, are repeated right before the reply. It writes this character alone: never the user's, and never another member of the cast. Anyone else, such as a waiter with one line, is voiced by whoever is speaking. This is the step that streams to the user.
+5. **Reflect.** In the background, after the reply, for the character who spoke: the scene, what of the exchange will last as episodes, facts, and intentions, the grudges, the emotional state, and, every so often, new or revised beliefs, as [Memory](#memory) describes.
 
-Every step uses the story's model. A failed step before Speak fails the reply, which keeps the user's message and offers to try again, as [Providers](providers.md#replies) describes. A failed Reflect leaves the reply as it is, and the details panel says memory is behind.
+Every step uses the story's model, for every character in it. A failed step before Speak fails the reply, which keeps the user's message and offers to try again, as [Providers](providers.md#replies) describes. A failed Reflect leaves the reply as it is, and the details panel says memory is behind.
 
-A reply starts from current memory. When the user sends a message while a reflection is still running, the reply's steps wait for it; when an earlier reflection failed, the reply runs the missed reflections first, in order, so Appraise never reads a mood from before the last exchange. If that catch-up fails too, the reply goes ahead on the memory it has, and the panel keeps saying memory is behind: a story never stops because its memory could not be written.
+A reply starts from current memory. When the user sends a message while a reflection is still running, the reply's steps wait for it; when an earlier reflection failed, the reply runs the missed reflections first, in order, so Appraise never reads a mood from before the last exchange. It waits for its own character's reflection only: another character's can still be running, and what it may add to the scene is in the messages the reply reads. If that catch-up fails too, the reply goes ahead on the memory it has, and the panel keeps saying memory is behind: a story never stops because its memory could not be written.
 
 Recall, Appraise, and Check run before the first word of the reply, so the reply starts a few seconds later than a single request would. The story shows that the character is thinking meanwhile, and which step it is on: catching up on what happened, remembering, working out how this lands, reading it over, and writing it again when Check sent the appraisal back.
 
@@ -36,21 +74,30 @@ Recall, Appraise, and Check run before the first word of the reply, so the reply
 - **The appraisal is stored with the reply**, as JSON in the message's `thoughts`, beside the texts Recall found, which the details panel shows. A field too long to keep is shortened to fit, and a stored appraisal that no longer fits its schema is treated as absent.
 - **A reply that fails keeps no text.** When the provider fails during Speak, the text received so far is discarded, since the user is offered a retry and a half reply saved beside it would be a second answer to the same message. When the user stops a reply, the text so far is kept as the character's message, as [Providers](providers.md#replies) says, and stopping before Speak starts keeps nothing. Replies are also limited to 100,000 characters: a reply that reaches the limit is stopped there, saved exactly as shown, and marked as stopped, so the story never holds more than the user saw.
 
+### Characters who stay quiet
+
+A character who hears a message and does not speak costs nothing at that moment. Their exchange runs from their last reflection to their next reply, so what they heard is in the messages their next Appraise reads, and is reflected with that reply. When more has gone by than the [starting values](#starting-values) allow, they reflect on it first, in one request for the whole stretch, and then answer. The details panel says when a character's memory was last brought up to date, since one who has been quiet for a while shows how they felt back then.
+
+Rejected: reflecting for everyone present after every message, which charges for the inner life of characters who may never speak again.
+
+### Why it is built this way
+
 Rejected: **one request per reply, with the notes in the prompt**, which is what most roleplay apps do and what the first draft of this spec did. It is the cause of the whiplash and the drift above. Rejected: **the reply also writes the state update**, as structured output after the prose. It is one request instead of several, but it splits the model's attention between being the character and analysing them, which flattens the prose, and many roleplay models do not produce structured output reliably. Rejected: **checking the finished reply** instead of the appraisal. The reply streams as it is written, so a rewrite would replace words the user has already read, and holding the reply back until it passes would cost the streaming. The mood and the decision, where whiplash and out-of-character choices start, are settled in the appraisal; whether a check of the finished text catches enough more to be worth either cost is the [evaluation](#evaluation)'s to show.
 
 ## Memory
 
-A story's memory has layers, like a person's. The recent messages and what Recall brings up for a reply are its working memory, what the character holds in mind while answering; the rest is long-term memory, split the way people's is: what happened, what is true, what they concluded, and what they mean to do.
+Each character's memory of a story has layers, like a person's. The recent messages and what Recall brings up for a reply are its working memory, what the character holds in mind while answering; the rest is long-term memory, split the way people's is: what happened, what is true, what they concluded, and what they mean to do.
 
 - **Recent messages:** the last stretch of the conversation, sent as it is.
 - **Scene:** where they are, who is present, the time and how much has passed, and the physical situation, such as an injury, the weather, a locked door, or who is holding the lantern. Models lose these inside prose, which is how a character sits down twice or someone who left the room speaks, so the scene is kept apart and sent with every step. It is one entry, replaced by each reflection rather than added to, so it is where the state of the moment goes.
 - **Summary:** the story so far, in a paragraph or a few, covering what has left the recent messages.
 - **Episodes:** what happened that the character would still remember days later, one entry per event, such as "Mara burned her brother's letter after you read it aloud", with the messages it came from, when in the story it happened, how important it was to the character, and how strongly it affected them. Passing an object or crossing a room is not an episode.
 - **Facts:** what stays true, about the user's character, the world, and other people, such as "Mara's sister is called Ana", "the cat is called Tuppence", or "you are afraid of deep water". A state that lasts only for the moment, such as "Pip is holding the lantern", is the scene's, not a fact. A fact that changes gets a new value, never a second fact beside the old one, and keeps its earlier values as its history: a change is part of the story, and a revision can drop a detail the story still needs, such as the time a stopped watch showed. A value that a correction by the user replaced, or that a deletion removed, was never true, and is not kept in the history.
-- **Beliefs:** what the character has concluded, especially about the user's character, such as "they keep their promises, even when it costs them". Beliefs are formed from episodes over time, cite the episodes behind them, and are revised when new episodes contradict them. They are the opinions about you that change with what you do.
+- **Beliefs:** what the character has concluded about people, the user's character above all, such as "they keep their promises, even when it costs them". Beliefs are formed from episodes over time, cite the episodes behind them, and are revised when new episodes contradict them. They are the opinions about you that change with what you do.
+- **Grudges:** what someone did to the character that they have not got over, as [Grudges](#grudges) describes.
 - **Intentions:** real plans, promises, and goals, the character's own and those made to them, such as "confront my brother at the harbour" or "you promised not to tell the crew", each open, kept, or broken. What someone is about to do in the next line is not an intention. They are what makes a character follow through and want something beyond the next message, and a promise broken is an episode that beliefs are formed from.
 
-Reflect writes the scene, episodes, facts, and intentions after every reply, and the emotional state last. It writes and revises beliefs every few replies, from the episodes since the last time. It rewrites the summary only when messages are about to leave the recent messages, and then retires a large block at once, so the start of the prompt changes rarely, which [Cost](#cost) depends on. The recent messages are the latest ones that fit a budget, and the summary is rewritten when the messages it does not cover fill most of that budget, retiring the oldest of them until about half remains, as the [fixed values](#fixed-values) set. The window keeps a minimum of latest messages even when they exceed the budget, so it can still show some the summary already covers.
+Reflect writes the scene, episodes, facts, intentions, and grudges after every reply, and the emotional state last. It writes and revises beliefs every few replies, from the episodes since the last time. It rewrites the summary only when messages are about to leave the recent messages, and then retires a large block at once, so the start of the prompt changes rarely, which [Cost](#cost) depends on. The recent messages are the latest ones that fit a budget, and the summary is rewritten when the messages it does not cover fill most of that budget, retiring the oldest of them until about half remains, as the [fixed values](#fixed-values) set. The window keeps a minimum of latest messages even when they exceed the budget, so it can still show some the summary already covers.
 
 A failed summary rewrite fails nothing else: the reflection keeps everything else it wrote, the earlier summary stays, memory does not count as behind, and the story says the summary could not be updated. The summary is asked for again a few replies later, as the [fixed values](#fixed-values) set, so a model that cannot write one costs a failed request every few replies rather than on every one. Until a rewrite succeeds, the messages that left the recent ones reach the character only through what Recall finds. The wait is counted while the story is open, so opening it again asks at once. Rejected: failing the whole reflection, as it first did, which with a model that kept retelling the story instead of summarising it stopped memory for good and charged the user for the same failed request on every reply ([#57](https://github.com/gustavohrm/racter/issues/57)). Rejected: taking the summary as plain text and keeping whatever came back, which would put such a retelling at the start of every request.
 
@@ -87,6 +134,7 @@ The personality is the character's definition written for the steps that read it
 - **Voice:** how they talk: register, rhythm, favourite words, what they never say.
 - **Limits:** what they would never do, whatever the user asks of them.
 - **Under stress:** how they react when threatened, cornered, embarrassed, or hurt.
+- **How they forgive:** what it takes, how long, and what they never forgive, such as "quickly, and brings it up for years" or "says it is fine; it is not".
 - **Temperament:** the emotional state they return to when nothing is happening, in the terms of [Emotions](#emotions).
 
 Appraise and Check read all of it. Speak reads the voice and the limits. Rejected: **a free-text description alone**, which is what the model drifts away from: nothing in it tells a step which parts must hold.
@@ -96,22 +144,51 @@ Appraise and Check read all of it. Speak reads the voice and the limits. Rejecte
 The emotional state is written by Reflect and read by Appraise:
 
 - **Mood:** a few sentences on how the character feels right now and why, such as "shaken, and angry at you for reading the letter, though relieved it is gone".
-- **Relationship:** a few levels toward the user's character, such as trust, affection, and tension, each on a short named scale.
+- **Relationship:** a few levels toward each person who matters, the user's character and every other member of the cast, such as trust, affection, and tension, each on a short named scale. Minor characters have no levels; what the character thinks of them is a belief.
 
 Change is bounded in code, not left to the model. Appraise proposes a change with its cause; Racter applies it at most one step per level per reply, and with nothing pushing them, the levels drift back toward the character's temperament over the story. One rude line can sour a mood; it cannot flip trust from its top to its bottom.
 
+- **The ends are hard to reach.** The nearer a level is to either end, the more replies in a row have to push it before it takes the next step, while a step back toward the middle always takes one. Without this, a few kind replies put trust at its top, where a rescue has nothing left to change ([#68](https://github.com/gustavohrm/racter/issues/68)).
+- **Feelings for someone keep while they are away.** Only replies in a scene with that person count toward the drift, so a week apart does not cure anything by itself.
+
 Rejected: **six emotions as numbers from 0 to 100**, which the first draft of this spec had. Models do not keep numbers consistent, so a score jumps from 20 to 85 and back on one sentence, and a single "liking" number cannot hold "trusts you but is furious with you".
+
+## Grudges
+
+Levels alone forgive everything. They drift back whatever pushed them, so a betrayal wears off after a few quiet replies as an awkward joke does, and a character who is meant to be stubborn is not. A grudge is what does not wear off by itself.
+
+- It holds who it is against, what they did, with the episode behind it, how deep it goes (a slight, a hurt, or a betrayal), what would mend it, and whether it is open, softened, or forgiven.
+- **It starts** when something crosses what the character values or fears, never for every rude line. Appraise proposes it, Check reads it against the personality, and Reflect stores it, as with any change of emotion.
+- **While it is open,** trust and affection toward that person do not drift up and tension does not drift down, however many quiet replies go by. Every open or softened grudge goes to Appraise with each reply, as open intentions do, so it is there without anything having to recall it.
+- **It moves for a reason:** an apology, an act that costs something, time together, an explanation that changes what happened. How much it takes is the personality's, in how they forgive. It moves one stage a reply at most, and Check sends back a forgiveness the story gives no cause for. A character may never forgive, and may say they have when they have not.
+- **Forgiven is not forgotten.** The episode stays, the levels are free to recover at their own pace, and the same thing done again opens the grudge again, one degree deeper.
+
+It works the same between two characters as toward the user.
+
+Rejected: **stopping the drift for good**, which freezes a passing mood along with a betrayal. Rejected: **leaving it to beliefs**, which are written every few replies, reach a reply only when Recall finds them, and hold back no level.
+
+## Directions
+
+A direction is a note from the user to the simulation about how to play, such as "when her brother comes up, she gets sad" or "slow down, no time skips". What it is and how it is managed is [Stories](stories.md#directions)'s; this is what it does:
+
+- **Every direction in force goes in, as written,** to each step that decides or writes: Turn, Recall, Appraise, Check, and Speak, placed last, where a model attends most. One given to a single character goes only to that character's steps, and to Turn. The model judges whether a condition such as "when her brother comes up" is met.
+- **Earlier versions the user kept** go to Appraise beside the current one, marked as no longer true and with how long ago each stopped: a character who has moved on from a death plays differently from one who never minded it. They never go to Speak, which would only blur what to do now.
+- **It is not memory.** Characters do not know of directions, never mention them, and Reflect stores none. What a character does because of one is part of the story, and is remembered like the rest.
+- **It outranks the emotional rules and not the bounds in code.** "She forgives him" is a cause for a grudge to move, and it still moves one stage a reply.
+- The appraisal says which directions it followed, and the details panel shows them.
+
+Rejected: **finding the directions that apply by search**, as Recall finds memories: a miss drops the user's instruction in silence, to save a few hundred tokens.
 
 ## What the user sees
 
-The story's details panel, closed by default, shows the scene, the mood and the relationship, the intentions, the beliefs, the facts, the episodes, and the summary. The user can correct each of them, and delete each but the mood and the relationship, which a character always has: with no reply yet they show the character's temperament, and a correction there works before the first message. The next reply uses the correction. It also shows the last reply's appraisal, the character's inner state behind what they said, and what Recall found for it.
+The story's details panel, closed by default, shows, for the character picked in it, the scene, the mood and the relationships, the grudges, the intentions, the beliefs, the facts, the episodes, and the summary. The user can correct each of them, and delete each but the mood and the relationships, which a character always has: with no reply yet they show the character's temperament, and a correction there works before the first message. The next reply uses the correction. It also shows the last reply's appraisal, the character's inner state behind what they said, and what Recall found for it.
 
 ## Cost
 
 A reply is several requests instead of one, so the steps are built for prompt caching, which providers bill at a fraction of the normal price when a request starts with the same text as a recent one:
 
-- Every step's request starts with the same text, in this order: the character and personality, the persona, the scenario, the summary, and the messages. A story only grows at its end, so each reply reuses nearly everything the last one sent, and the steps of one reply reuse each other's.
-- What changes goes last: the scene, recalled memories and open intentions, the emotional state, the appraisal, and the step's own instruction.
+- Every step's request for a character starts with the same text, in this order: the character and personality, the persona, the scenario and how the cast know each other, the summary, and the messages they heard. Each character of a cast has such a start of their own. Turn's request is short, and has its own. A story only grows at its end, so each reply reuses nearly everything the last one sent, and the steps of one reply reuse each other's.
+- What changes goes last: the scene, recalled memories, open intentions and grudges, the emotional state, the appraisal, the directions, and the step's own instruction.
 - The summary, which changes the start, is rewritten rarely and in large blocks, as [Memory](#memory) describes.
 
 Through OpenRouter, OpenAI, Google, and DeepSeek models cache on their own, and Anthropic models cache where the request marks it, which Racter does. A model served without caching costs the full price for each step. Racter shows what a reply costs only where it was measured, as [Providers](providers.md#what-racter-knows-about-a-model) records.
@@ -128,7 +205,9 @@ Settled by the evaluation, and recorded here when they are. Until then, the [sta
 
 - How many recent messages to send, and whether that is fixed or computed from the model's context window.
 - How often beliefs are revised, how many recalled memories reach Appraise, and how much one reflection may add.
-- Which relationship levels a character has, and their scales.
+- Which relationship levels a character has, their scales, and how hard the ends are to reach.
+- Whether a grudge holds and mends as a person's would, and whether an open one should also cap how far a level can rise.
+- How many messages in a row a round should allow, and how long a quiet character can go without reflecting.
 - Whether Check earns its latency on every reply, and whether a check of the finished reply catches enough more to be worth revising text the user is reading.
 - Whether a cheaper model can take Recall or Reflect without lowering the scores.
 - Whether the embedding model searches stories written in other languages than English well enough, as [Architecture](../architecture.md#embeddings) records.
@@ -140,9 +219,13 @@ Until a run settles a question above, the simulation plays on these values, chos
 - **Recent messages:** as many of the latest messages as fit in a quarter of the model's context window, and never fewer than 12, counted at four characters per token.
 - **Relationship:** trust, affection, and tension, each on seven named steps, from the lowest to the highest, with the middle step as neutral. The names are the interface's, and Appraise and Reflect see the same ones.
 - **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament.
+- **Reaching the ends:** the first step away from the middle takes one reply that proposes it, the second takes 2, and the third takes 3, with no reply between them proposing the other way.
+- **A round** has at most 3 messages from characters. The user can set a story to 1 or to 6.
+- **Turn** reads the latest 12 messages.
+- **A quiet character** reflects before answering once they have heard more than 12 messages since their last reflection.
 - **Beliefs** are written and revised every 5 replies.
 - **Recall** writes at most 4 queries, and the 10 best matches reach Appraise.
-- **Reflect** adds at most 3 episodes, 3 facts, and 2 intentions per reply, not counting revisions of known facts and intentions.
+- **Reflect** adds at most 3 episodes, 3 facts, 2 intentions, and 1 grudge per reply, not counting revisions of known ones.
 - **Check** runs on every reply, and sends an appraisal back at most once.
 
 ### Fixed values
@@ -151,17 +234,18 @@ These are engineering bounds, not questions for the evaluation, so they are set 
 
 - **Summary:** rewritten when the messages it does not cover fill 80% of the recent-messages budget, retiring the oldest down to 50%, and asked for again 5 replies after a rewrite fails.
 - **Fact history:** a recalled fact brings at most its 3 latest earlier values.
+- **Direction history:** a direction brings at most its 2 latest kept versions.
 - **Recall ranking:** reciprocal rank fusion with a damping of 60, the latest message's lists counted 3 times, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, a recency that halves every 100 messages, and each list's first 2 matches kept for the places the score does not take.
 
 ## Structured answers
 
-Recall, Appraise, Check, Reflect, and drafting a character's personality each ask the model for an answer in a fixed shape, checked against a schema written with `@codenhub/validation`. Models differ in what they promise about that shape, so the request uses the strongest promise the model makes, as the provider lists it:
+Turn, Recall, Appraise, Check, Reflect, and drafting a character's personality each ask the model for an answer in a fixed shape, checked against a schema written with `@codenhub/validation`. Models differ in what they promise about that shape, so the request uses the strongest promise the model makes, as the provider lists it:
 
 1. A model that supports structured outputs is sent the schema and held to it by the provider.
 2. A model with only a JSON mode is asked for JSON, with the schema in the instruction.
 3. Any other model is asked for JSON in the instruction alone.
 
-Every answer is checked against the schema whatever the model promised, and an answer that fails is asked for again once, with the failure named. An answer cut off at the [longest a request may get](providers.md#replies) is asked for again without being sent back, since the player would pay for the runaway text a second time. A second failure fails the step, as [A reply](#a-reply) says a failed step does. Rejected: only offering models that support structured outputs, which would drop most models tuned for roleplay, the ones people choose for how they write. Rejected: a separate model for the analytical steps, which is an open question above for the evaluation to settle, not a default.
+Every answer is checked against the schema whatever the model promised, and an answer that fails is asked for again once, with the failure named. An answer cut off at the [longest a request may get](providers.md#replies) is asked for again without being sent back, since the player would pay for the runaway text a second time. A second failure fails the step, as [A reply](#a-reply) and [Who speaks](#who-speaks) say a failed step does. Rejected: only offering models that support structured outputs, which would drop most models tuned for roleplay, the ones people choose for how they write. Rejected: a separate model for the analytical steps, which is an open question above for the evaluation to settle, not a default.
 
 ## Contract
 

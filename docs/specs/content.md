@@ -36,7 +36,7 @@ Paid use, if it is built, has a notice of its own, accepted before its first req
 - Racter adds no content filter, refusal, or warning of its own to a prompt or a reply.
 - The system message Racter writes sets up the roleplay and nothing else. It does not ask the model to refuse or allow any kind of content.
 - When a provider refuses or filters a reply, Racter shows what the provider returned and, when the provider reports a content filter as the reason the reply ended, says so in one plain sentence.
-- What a user writes in their own scenario and personas is theirs to write, and Racter sends it as written.
+- What a user writes in their own characters, scenarios, personas, and [directions](stories.md#directions) is theirs to write, and Racter sends it as written.
 
 ## Where help is
 

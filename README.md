@@ -6,7 +6,7 @@ Build someone. Give them a past, a temper, a sense of humour, and opinions about
 
 Racter is free and has no server: your browser talks straight to your provider with your key, and your stories stay in your browser. Nobody at Racter can read your stories, because there is nobody at Racter and nowhere for the stories to go. A paid option for people without a key is planned, and [the rules it has to follow](docs/architecture.md#accounts-sync-and-paid-use) came first: your own key and no account stays free, complete, and none of our business.
 
-It is not built yet. The [roadmap](docs/roadmap.md) says what comes first: one-to-one stories with characters who remember you now, and later whole universes where a story gets written around you, with pictures and voices. The holding page in the app says it with less patience.
+It is not built yet. The [roadmap](docs/roadmap.md) says what comes first: stories with one character or a whole table of them, who remember you, interrupt each other, and hold it against you, and later whole universes to put them in, with pictures and voices. The holding page in the app says it with less patience.
 
 ## How it works
 
