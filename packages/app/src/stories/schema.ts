@@ -1,4 +1,4 @@
-import { array, boolean, number, object, oneOf, optional, string, type Infer } from "@codenhub/validation";
+import { array, boolean, check, number, object, oneOf, optional, string, type Infer } from "@codenhub/validation";
 
 /*
  * The records docs/specs/stories.md defines, as schemas. Every value read from storage is checked against
@@ -13,8 +13,20 @@ export const PERSONALITY_TEXT_MAX = 2000;
 export const TITLE_MAX = 200;
 export const MODEL_ID_MAX = 200;
 export const MESSAGE_MAX = 100_000;
+/** Together, more characters than this lose track of each other, and a reply knows too little of each. */
+export const CAST_MAX = 8;
 
-const ID = string({ min: 1, max: 64 });
+export const ID = string({ min: 1, max: 64 });
+/**
+ * Names the user's character wherever a person is named: a message's author, whom a feeling is for, whose
+ * promise it is. Anyone else there is a character of the cast, by id.
+ */
+export const USER = "user";
+// Checked where a story names a character: `CharacterSchema` is written as JSON Schema, which holds no check.
+const CHARACTER_ID = string(
+  { min: 1, max: 64 },
+  check((id: string) => id !== USER),
+);
 const NAME = string({ min: 1, max: NAME_MAX });
 const LONG_TEXT = string({ max: LONG_TEXT_MAX });
 const PERSONALITY_TEXT = string({ max: PERSONALITY_TEXT_MAX });
@@ -84,11 +96,24 @@ export const PersonaSchema = object({
 });
 export type Persona = Infer<typeof PersonaSchema>;
 
+/** A character's place in a story. */
+export const CastMemberSchema = object({
+  characterId: CHARACTER_ID,
+  /** Set on a character who takes no part for now, and whose memory is kept. */
+  isSetAside: optional(boolean()),
+});
+export type CastMember = Infer<typeof CastMemberSchema>;
+
 export const StorySchema = object({
   id: ID,
-  characterId: ID,
+  /** Who the model plays, in the order they joined. */
+  cast: array(
+    CastMemberSchema,
+    { min: 1, max: CAST_MAX },
+    check((cast) => new Set(cast.map(({ characterId }) => characterId)).size === cast.length),
+  ),
   personaId: ID,
-  /** Empty means the character's name is shown instead. */
+  /** Empty means the names of the cast are shown instead. */
   title: string({ max: TITLE_MAX }),
   scenario: LONG_TEXT,
   modelId: string({ min: 1, max: MODEL_ID_MAX }),
@@ -97,9 +122,6 @@ export const StorySchema = object({
   updatedAt: TIME,
 });
 export type Story = Infer<typeof StorySchema>;
-
-export const MESSAGE_AUTHORS = ["user", "character"] as const;
-export type MessageAuthor = (typeof MESSAGE_AUTHORS)[number];
 
 /** What the pipeline kept about how a reply was decided, for the details panel. */
 export const ThoughtsSchema = object({
@@ -111,7 +133,10 @@ export type Thoughts = Infer<typeof ThoughtsSchema>;
 export const MessageSchema = object({
   id: ID,
   storyId: ID,
-  author: oneOf(MESSAGE_AUTHORS),
+  /** {@link USER}, or the character who said it. */
+  author: ID,
+  /** The characters who heard it, besides the one who said it. The user reads every message. */
+  heardBy: array(CHARACTER_ID, { max: CAST_MAX }),
   text: string({ max: MESSAGE_MAX }),
   createdAt: TIME,
   /** Set on a reply the user stopped before it finished. */
@@ -123,6 +148,18 @@ export const MessageSchema = object({
   useId: optional(ID),
 });
 export type Message = Infer<typeof MessageSchema>;
+
+/** The characters who hear what `author` says now: everyone in the story but the author and who is set aside. */
+export function listListeners(story: Story, author: string): string[] {
+  return story.cast
+    .filter(({ characterId, isSetAside }) => !isSetAside && characterId !== author)
+    .map(({ characterId }) => characterId);
+}
+
+/** Whether a character knows what a message says, because they heard it or said it. */
+export function hasHeard(message: Message, characterId: string): boolean {
+  return message.author === characterId || message.heardBy.includes(characterId);
+}
 
 /**
  * What a model was used for: a `reply` it wrote or was kept from writing, a reply that was paid for in part and

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { character } from "../storage/fixtures";
-import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { RELATIONSHIP_LEVELS, USER, type Relationship } from "../stories/schema";
 import { STARTING_VALUES } from "./constants";
 import {
   HIGHEST_STEP,
@@ -9,6 +9,7 @@ import {
   RELATIONSHIP_STEP_NAMES,
   applyEmotionProposal,
   createInitialEmotions,
+  feelingsToward,
   nameRelationshipStep,
   type Emotions,
   type EmotionRules,
@@ -22,8 +23,16 @@ const BOUNDED: EmotionRules = {
 const REST = { trust: 0, affection: 0, tension: 0 };
 const NO_CHANGE = { trust: 0, affection: 0, tension: 0 };
 
-function emotions(relationship: Emotions["relationship"], quiet = 0): Emotions {
-  return { mood: "Calm", relationship, quietReplies: { trust: quiet, affection: quiet, tension: quiet } };
+function feelings(person: string, levels: Relationship, quiet = 0) {
+  return { person, levels, quietReplies: { trust: quiet, affection: quiet, tension: quiet } };
+}
+
+function emotions(levels: Relationship, quiet = 0): Emotions {
+  return { mood: "Calm", relationships: [feelings(USER, levels, quiet)] };
+}
+
+function toward(state: Emotions, person: string = USER) {
+  return feelingsToward(state, person, REST);
 }
 
 describe("emotions", () => {
@@ -39,67 +48,106 @@ describe("emotions", () => {
     const personality = character().personality;
     expect(createInitialEmotions(personality)).toEqual({
       mood: personality.temperament.mood,
-      relationship: personality.temperament.relationship,
-      quietReplies: { trust: 0, affection: 0, tension: 0 },
+      relationships: [feelings(USER, personality.temperament.relationship)],
     });
   });
 
   it("moves a level at most one step in a reply, however large the proposed change", () => {
     const next = applyEmotionProposal(
       emotions(REST),
-      { change: { trust: 3, affection: -2, tension: 1 }, mood: "Shaken" },
+      { person: USER, change: { trust: 3, affection: -2, tension: 1 }, mood: "Shaken" },
       REST,
       BOUNDED,
     );
-    expect(next.relationship).toEqual({ trust: 1, affection: -1, tension: 1 });
+    expect(toward(next).levels).toEqual({ trust: 1, affection: -1, tension: 1 });
     expect(next.mood).toBe("Shaken");
   });
 
   it("keeps every level on the scale", () => {
     const next = applyEmotionProposal(
       emotions({ trust: 3, affection: -3, tension: 0 }),
-      { change: { trust: 1, affection: -1, tension: 0 }, mood: "" },
+      { person: USER, change: { trust: 1, affection: -1, tension: 0 }, mood: "" },
       REST,
       BOUNDED,
     );
-    expect(next.relationship).toMatchObject({ trust: 3, affection: -3 });
+    expect(toward(next).levels).toMatchObject({ trust: 3, affection: -3 });
+  });
+
+  it("rests at temperament toward someone it holds nothing about yet", () => {
+    const temperament = { trust: 1, affection: 0, tension: -1 };
+    expect(feelingsToward(emotions(REST), "B", temperament)).toEqual(feelings("B", temperament));
+  });
+
+  it("moves what it feels toward one person, and leaves the others as they were", () => {
+    const first = applyEmotionProposal(
+      emotions(REST, 2),
+      { person: "B", change: { trust: -1, affection: 0, tension: 1 }, mood: "" },
+      REST,
+      BOUNDED,
+    );
+    expect(first.relationships).toEqual([
+      feelings(USER, REST, 2),
+      {
+        person: "B",
+        levels: { trust: -1, affection: 0, tension: 1 },
+        quietReplies: { trust: 0, affection: 1, tension: 0 },
+      },
+    ]);
+
+    const second = applyEmotionProposal(
+      first,
+      { person: "B", change: { trust: -1, affection: 0, tension: 0 }, mood: "" },
+      REST,
+      BOUNDED,
+    );
+    expect(second.relationships.map(({ person, levels }) => [person, levels.trust])).toEqual([
+      [USER, 0],
+      ["B", -2],
+    ]);
   });
 
   it("keeps the mood when the proposal gives none", () => {
-    expect(applyEmotionProposal(emotions(REST), { change: NO_CHANGE, mood: "  " }, REST, BOUNDED).mood).toBe("Calm");
+    expect(
+      applyEmotionProposal(emotions(REST), { person: USER, change: NO_CHANGE, mood: "  " }, REST, BOUNDED).mood,
+    ).toBe("Calm");
   });
 
   it("drifts a quiet level one step toward temperament after six quiet replies, and not before", () => {
     let state = emotions({ trust: 3, affection: 0, tension: 0 });
     const history: number[] = [];
     for (let reply = 0; reply < 12; reply++) {
-      state = applyEmotionProposal(state, { change: NO_CHANGE, mood: "" }, REST, BOUNDED);
-      history.push(state.relationship.trust);
+      state = applyEmotionProposal(state, { person: USER, change: NO_CHANGE, mood: "" }, REST, BOUNDED);
+      history.push(toward(state).levels.trust);
     }
     expect(history).toEqual([3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 1]);
   });
 
   it("restarts the count of quiet replies when a level changes", () => {
     let state = emotions(REST, 5);
-    state = applyEmotionProposal(state, { change: { trust: 1, affection: 0, tension: 0 }, mood: "" }, REST, BOUNDED);
-    expect(state.quietReplies.trust).toBe(0);
-    expect(state.quietReplies.affection).toBe(0);
-    expect(state.relationship.affection).toBe(0);
+    state = applyEmotionProposal(
+      state,
+      { person: USER, change: { trust: 1, affection: 0, tension: 0 }, mood: "" },
+      REST,
+      BOUNDED,
+    );
+    expect(toward(state).quietReplies.trust).toBe(0);
+    expect(toward(state).quietReplies.affection).toBe(0);
+    expect(toward(state).levels.affection).toBe(0);
   });
 
   it("applies the whole change within the scale, and never drifts, when emotions are not bounded", () => {
     const rules = { ...BOUNDED, isBounded: false };
     const changed = applyEmotionProposal(
       emotions(REST),
-      { change: { trust: 3, affection: -5, tension: 0 }, mood: "" },
+      { person: USER, change: { trust: 3, affection: -5, tension: 0 }, mood: "" },
       REST,
       rules,
     );
-    expect(changed.relationship).toEqual({ trust: 3, affection: -3, tension: 0 });
+    expect(toward(changed).levels).toEqual({ trust: 3, affection: -3, tension: 0 });
     let quiet = changed;
     for (let reply = 0; reply < 10; reply++) {
-      quiet = applyEmotionProposal(quiet, { change: NO_CHANGE, mood: "" }, REST, rules);
+      quiet = applyEmotionProposal(quiet, { person: USER, change: NO_CHANGE, mood: "" }, REST, rules);
     }
-    expect(quiet.relationship).toEqual(changed.relationship);
+    expect(toward(quiet).levels).toEqual(toward(changed).levels);
   });
 });

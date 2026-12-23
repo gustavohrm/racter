@@ -26,8 +26,8 @@ async function setup({
 } = {}) {
   const services = createTestServices({ provider: createScriptedProvider({ models }) });
   await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
-  await services.storage.stories.put(story({ id: "s1", characterId: "c1", title: "The Night Heron" }));
-  await services.storage.stories.put(story({ id: "s2", characterId: "c1", title: "" }));
+  await services.storage.stories.put(story({ id: "s1", cast: [{ characterId: "c1" }], title: "The Night Heron" }));
+  await services.storage.stories.put(story({ id: "s2", cast: [{ characterId: "c1" }], title: "" }));
   await Promise.all(uses.map((use) => services.storage.uses.put(use)));
   renderScreen(
     <Routes>

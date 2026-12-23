@@ -7,6 +7,7 @@ import {
 } from "@racter/app/ai/types";
 import { STARTING_VALUES } from "@racter/app/simulation";
 import { planSummaryRetirement, recentMessageBudget, selectRecentMessages } from "@racter/app/simulation/window";
+import { USER } from "@racter/app/stories/schema";
 
 import type { Transcript } from "./data.ts";
 import { EvalError } from "./files.ts";
@@ -99,7 +100,7 @@ export function estimatePlay(session: Session, cached: boolean): number {
   const values = { ...STARTING_VALUES, ...options.values };
   const messages = messagesFor(transcript);
   const cast = JSON.stringify([transcript.character, transcript.persona]).length;
-  const firstUser = messages.findIndex((m) => m.author === "user");
+  const firstUser = messages.findIndex((m) => m.author === USER);
   let through: string | undefined;
   let replies = 0;
   let total = 0;
@@ -110,7 +111,7 @@ export function estimatePlay(session: Session, cached: boolean): number {
     const cost = (output: number, extra = 0) => price(model, { input: input + extra, output });
     const reflectionCost = (number: number, extra: number) =>
       cost(REFLECTION, extra) + (number % values.beliefRevisionInterval === 0 ? cost(ANSWER, extra) : 0);
-    if (firstUser >= 0 && index > firstUser && message.author === "character") {
+    if (firstUser >= 0 && index > firstUser && message.author !== USER) {
       replies++;
       const retiring = planSummaryRetirement(window);
       if (!cached) {

@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import type { ModelUse } from "../stories/schema";
+import { nameCast } from "../stories/story-labels";
 import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
 import { Link } from "../ui/link";
@@ -50,8 +51,7 @@ function ModelRecord({ modelId }: { modelId: string }) {
       storage.characters.list(),
     ]);
     const own = uses.filter((use) => use.modelId === modelId);
-    const names = new Map(characters.map((character) => [character.id, character.name]));
-    const titles = new Map(stories.map((story) => [story.id, story.title || names.get(story.characterId)]));
+    const titles = new Map(stories.map((story) => [story.id, story.title || nameCast(story, characters)]));
     const refused = own
       .filter((use) => use.refusal !== undefined)
       .sort((a, b) => b.at - a.at)

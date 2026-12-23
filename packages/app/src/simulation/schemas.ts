@@ -1,6 +1,6 @@
 import { array, number, object, oneOf, string, type Infer } from "@codenhub/validation";
 
-import { INTENTION_HOLDERS, INTENTION_STATUSES } from "../memory/schema";
+import { INTENTION_STATUSES } from "../memory/schema";
 
 /*
  * The shapes the structured steps ask the model for, as docs/specs/simulation.md#structured-answers requires.
@@ -42,6 +42,9 @@ export const CheckAnswerSchema = object({
   note: TEXT,
 });
 export type CheckAnswer = Infer<typeof CheckAnswerSchema>;
+
+/** Whose intention it is, in the words Reflect answers with; memory stores the person. */
+const INTENTION_HOLDERS = ["character", "user"] as const;
 
 /** Reflect: what one exchange changed in the character's memory. */
 export const ReflectionSchema = object({

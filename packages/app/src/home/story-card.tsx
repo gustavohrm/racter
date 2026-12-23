@@ -17,19 +17,22 @@ const QUOTE_MAX = 220;
 export function StoryCard({
   story,
   character,
+  name,
   isLatest,
   lastMessage,
   onDelete,
 }: {
   story: Story;
+  /** Whose picture the story shows. */
   character: Character | undefined;
+  /** The names of its cast. */
+  name: string;
   isLatest: boolean;
   lastMessage: Message | undefined;
   onDelete: (label: string) => void;
 }) {
   const t = useT();
   const { now } = useServices();
-  const name = character?.name ?? t("home.unknownCharacter");
   const label = story.title || name;
   const played = t("home.played", { when: formatSince(story.updatedAt, now()) });
 

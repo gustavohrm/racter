@@ -1,5 +1,5 @@
 import { SINGLE_ENTRY_IDS, type MemoryVersion } from "../memory/schema";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 
 /*
  * Which messages are replies, and which replies memory has caught up with.
@@ -14,8 +14,8 @@ import type { Message } from "../stories/schema";
 
 /** The story's replies, oldest first. */
 export function listReplies(messages: readonly Message[]): Message[] {
-  const firstUser = messages.findIndex(({ author }) => author === "user");
-  return firstUser < 0 ? [] : messages.slice(firstUser + 1).filter(({ author }) => author === "character");
+  const firstUser = messages.findIndex(({ author }) => author === USER);
+  return firstUser < 0 ? [] : messages.slice(firstUser + 1).filter(({ author }) => author !== USER);
 }
 
 /** The latest message a reflection finished after, or `undefined` when none has. */

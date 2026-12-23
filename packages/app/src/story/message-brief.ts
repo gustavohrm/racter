@@ -1,4 +1,5 @@
 import type { DraftBrief } from "../drafting";
+import { USER } from "../stories/schema";
 import type { Character, Message, Persona, Story } from "../stories/schema";
 
 /** The latest messages are what the next one answers; the rest of a long story would only cost more to send. */
@@ -28,7 +29,7 @@ export function buildMessageBrief({
 }): DraftBrief {
   const log = messages.slice(-MESSAGES_SENT).map(({ author, text }) => {
     const said = text.length > MESSAGE_SENT_MAX ? `…${text.slice(-MESSAGE_SENT_MAX)}` : text;
-    return `${author === "user" ? personaName : characterName}: ${said}`;
+    return `${author === USER ? personaName : characterName}: ${said}`;
   });
   return {
     kind: "message",

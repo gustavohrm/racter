@@ -2,6 +2,7 @@ import type { PromptMessage } from "../ai/types";
 import type { MemoryEntryOf } from "../memory/schema";
 import {
   RELATIONSHIP_LEVELS,
+  USER,
   type Character,
   type Message,
   type Persona,
@@ -9,7 +10,7 @@ import {
   type Story,
 } from "../stories/schema";
 import type { SimulationValues } from "./constants";
-import { nameRelationshipStep, type Emotions } from "./emotions";
+import { feelingsToward, nameRelationshipStep, type Emotions } from "./emotions";
 import type { Appraisal } from "./schemas";
 
 /*
@@ -145,16 +146,17 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
       section(
         "Open intentions",
         notes.intentions
-          .map(({ text, holder }) => `- ${text} (${holder === "character" ? name : cast.persona.name}'s)`)
+          .map(({ text, holder }) => `- ${text} (${holder === USER ? cast.persona.name : name}'s)`)
           .join("\n"),
       ),
     );
   }
   if (notes.emotions) {
+    const { levels } = feelingsToward(notes.emotions, USER, cast.character.personality.temperament.relationship);
     parts.push(
       section(
         `How ${name} feels`,
-        `Mood: ${notes.emotions.mood}\nToward ${cast.persona.name}: ${describeRelationship(notes.emotions.relationship)}`,
+        `Mood: ${notes.emotions.mood}\nToward ${cast.persona.name}: ${describeRelationship(levels)}`,
       ),
     );
   }
@@ -171,7 +173,7 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
 /** A whole request: the stable start, the recent messages with the breakpoint on the last, and the notes. */
 export function composePrompt({ cast, summary, recent, notes, task }: PromptInput): Prompt {
   const messages: PromptMessage[] = recent.map((message) => ({
-    role: message.author === "user" ? "user" : "assistant",
+    role: message.author === USER ? "user" : "assistant",
     content: message.text,
   }));
   const last = messages.at(-1);
@@ -313,7 +315,7 @@ export function writeSummaryTask(
 ): { reference: string; task: string } {
   const { character, persona } = cast;
   const lines = retiring.map(
-    (message) => `${message.author === "user" ? persona.name : character.name}: ${message.text.replaceAll("\n", " ")}`,
+    (message) => `${message.author === USER ? persona.name : character.name}: ${message.text.replaceAll("\n", " ")}`,
   );
   return {
     reference: section("Messages leaving the recent ones", lines.join("\n")),

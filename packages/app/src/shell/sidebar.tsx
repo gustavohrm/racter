@@ -2,6 +2,7 @@ import { useLocation } from "react-router";
 
 import { Lockup } from "../brand/lockup";
 import { useT } from "../i18n";
+import { nameCast } from "../stories/story-labels";
 import { Avatar } from "../ui/avatar";
 import { IconButton } from "../ui/icon-button";
 import { Link } from "../ui/link";
@@ -77,8 +78,8 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
           </h2>
           <ul>
             {recent.map((story) => {
-              const character = characters.get(story.characterId);
-              const name = character?.name ?? t("home.unknownCharacter");
+              const character = characters.get(story.cast[0]!.characterId);
+              const name = nameCast(story, library?.characters ?? []);
               const to = `/stories/${story.id}`;
               return (
                 <li key={story.id}>

@@ -268,8 +268,8 @@ describe("deleting a character", () => {
     dialogs.confirm.mockResolvedValue(false);
     const { services } = setup();
     await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
-    await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
-    await services.storage.stories.put(story({ id: "s2", characterId: "c1" }));
+    await services.storage.stories.put(story({ id: "s1", cast: [{ characterId: "c1" }] }));
+    await services.storage.stories.put(story({ id: "s2", cast: [{ characterId: "c1" }] }));
     renderEditor(services, "/characters/c1");
     await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
@@ -283,11 +283,35 @@ describe("deleting a character", () => {
     await expect(services.storage.characters.get("c1")).resolves.toBeDefined();
   });
 
+  it("refuses while they share a story with others, and lists those stories instead of asking", async () => {
+    dialogs.alert.mockResolvedValue(undefined);
+    const { services } = setup();
+    await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
+    await services.storage.characters.put(character({ id: "c2", name: "Baker" }));
+    const cast = [{ characterId: "c1" }, { characterId: "c2", isSetAside: true }];
+    await services.storage.stories.put(story({ id: "s1", cast, title: "Landfall" }));
+    await services.storage.stories.put(story({ id: "s2", cast, title: "" }));
+    renderEditor(services, "/characters/c1");
+    await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
+
+    await waitFor(() => {
+      expect(dialogs.alert).toHaveBeenCalledOnce();
+    });
+    const [message, options] = dialogs.alert.mock.calls[0] as [string, { title: string }];
+    expect(options.title).toBe("Keeper shares a story with others");
+    expect(message).toContain("Landfall");
+    expect(message).toContain("Keeper and Baker");
+    expect(dialogs.confirm).not.toHaveBeenCalled();
+    await expect(services.storage.characters.get("c1")).resolves.toBeDefined();
+    await expect(services.storage.stories.list()).resolves.toHaveLength(2);
+  });
+
   it("deletes the character and their stories once confirmed, and returns to the list", async () => {
     dialogs.confirm.mockResolvedValue(true);
     const { services } = setup();
     await services.storage.characters.put(character({ id: "c1" }));
-    await services.storage.stories.put(story({ id: "s1", characterId: "c1" }));
+    await services.storage.stories.put(story({ id: "s1", cast: [{ characterId: "c1" }] }));
     renderEditor(services, "/characters/c1");
     await userEvent.click(await screen.findByRole("button", { name: /^More for/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete character" }));
@@ -302,7 +326,7 @@ describe("a saved character's page", () => {
   it("lists their stories, and offers a new one", async () => {
     const { services } = setup();
     await services.storage.characters.put(character({ id: "c1", name: "Keeper" }));
-    await services.storage.stories.put(story({ id: "s1", characterId: "c1", title: "Landfall" }));
+    await services.storage.stories.put(story({ id: "s1", cast: [{ characterId: "c1" }], title: "Landfall" }));
     renderEditor(services, "/characters/c1");
 
     const list = await screen.findByRole("list", { name: "Stories with this character" });

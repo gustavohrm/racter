@@ -1,5 +1,11 @@
-import type { MemoryEntryOf } from "../memory/schema";
-import { RELATIONSHIP_LEVELS, type Personality, type Relationship, type RelationshipLevel } from "../stories/schema";
+import type { Feelings, MemoryEntryOf } from "../memory/schema";
+import {
+  RELATIONSHIP_LEVELS,
+  USER,
+  type Personality,
+  type Relationship,
+  type RelationshipLevel,
+} from "../stories/schema";
 
 /** The emotional state docs/specs/simulation.md#emotions describes, as Reflect stores it. */
 export type Emotions = Omit<MemoryEntryOf<"emotions">, "kind">;
@@ -28,8 +34,9 @@ export function nameRelationshipStep(level: RelationshipLevel, step: number): st
   return RELATIONSHIP_STEP_NAMES[level][clampStep(step) - LOWEST_STEP]!;
 }
 
-/** A change Appraise or Reflect proposes: how many steps each level should move, and the mood that results. */
+/** A change Appraise or Reflect proposes: how many steps each level toward `person` should move, and the mood. */
 export interface EmotionProposal {
+  person: string;
   change: Readonly<Record<RelationshipLevel, number>>;
   mood: string;
 }
@@ -66,9 +73,17 @@ export function boundChange(
 export function createInitialEmotions(personality: Personality): Emotions {
   return {
     mood: personality.temperament.mood,
-    relationship: { ...personality.temperament.relationship },
-    quietReplies: { trust: 0, affection: 0, tension: 0 },
+    relationships: [atRest(USER, personality.temperament.relationship)],
   };
+}
+
+function atRest(person: string, temperament: Relationship): Feelings {
+  return { person, levels: { ...temperament }, quietReplies: { trust: 0, affection: 0, tension: 0 } };
+}
+
+/** What a character feels toward `person`: their temperament, until the story has moved it. */
+export function feelingsToward(emotions: Emotions, person: string, temperament: Relationship): Feelings {
+  return emotions.relationships.find((feelings) => feelings.person === person) ?? atRest(person, temperament);
 }
 
 /**
@@ -79,7 +94,7 @@ export function createInitialEmotions(personality: Personality): Emotions {
  * A level moves at most `maxChange` steps toward the proposal, and never past the ends of its scale. A level
  * with no change proposed counts one more quiet reply; once it has `driftAfterQuietReplies` in a row, it moves
  * one step toward the temperament and the count starts again. Proposing any change, even one the scale's end
- * stops, ends the quiet stretch.
+ * stops, ends the quiet stretch. What is felt toward anyone else stays as it is.
  *
  * @param current - The state after the previous reply.
  * @param proposal - What this reply proposes.
@@ -93,25 +108,33 @@ export function applyEmotionProposal(
   temperament: Relationship,
   rules: EmotionRules,
 ): Emotions {
-  const relationship = { ...current.relationship };
-  const quietReplies = { ...current.quietReplies };
+  const { person } = proposal;
+  const before = feelingsToward(current, person, temperament);
+  const levels = { ...before.levels };
+  const quietReplies = { ...before.quietReplies };
   const bounded = boundChange(proposal.change, rules.maxChange);
   for (const level of RELATIONSHIP_LEVELS) {
     const proposed = Math.trunc(proposal.change[level]);
     if (proposed !== 0) {
       const step = rules.isBounded ? bounded[level] : proposed;
-      relationship[level] = clampStep(current.relationship[level] + step);
+      levels[level] = clampStep(before.levels[level] + step);
       quietReplies[level] = 0;
       continue;
     }
     if (!rules.isBounded) {
       continue;
     }
-    quietReplies[level] = current.quietReplies[level] + 1;
+    quietReplies[level] = before.quietReplies[level] + 1;
     if (quietReplies[level] >= rules.driftAfterQuietReplies) {
-      relationship[level] = current.relationship[level] + Math.sign(temperament[level] - current.relationship[level]);
+      levels[level] = before.levels[level] + Math.sign(temperament[level] - before.levels[level]);
       quietReplies[level] = 0;
     }
   }
-  return { mood: proposal.mood.trim() || current.mood, relationship, quietReplies };
+  const after = { person, levels, quietReplies };
+  return {
+    mood: proposal.mood.trim() || current.mood,
+    relationships: current.relationships.includes(before)
+      ? current.relationships.map((feelings) => (feelings === before ? after : feelings))
+      : [...current.relationships, after],
+  };
 }

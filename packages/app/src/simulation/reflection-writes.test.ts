@@ -21,8 +21,7 @@ function emotions(id: string, afterMessageId: string, mood: string, source: "ref
     entry: {
       kind: "emotions",
       mood,
-      relationship: { trust: 0, affection: 0, tension: 0 },
-      quietReplies: { trust: 0, affection: 0, tension: 0 },
+      relationships: [],
     },
   });
 }

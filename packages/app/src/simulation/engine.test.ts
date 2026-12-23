@@ -4,6 +4,7 @@ import { ProviderError } from "../ai/types";
 import { createFakeEmbedder } from "../memory/fake";
 import type { MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError } from "../memory/types";
+import { USER } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import { SimulationError } from "./errors";
 import {
@@ -62,9 +63,9 @@ describe("a reply", () => {
       "check",
     ]);
     const messages = await playground.storage.messages.list(STORY_ID);
-    expect(messages.map(({ author, text }) => [author, text])).toEqual([
-      ["user", "Hello, keeper."],
-      ["character", "Who goes there?"],
+    expect(messages.map(({ author, heardBy, text }) => [author, heardBy, text])).toEqual([
+      [USER, ["C"], "Hello, keeper."],
+      ["C", [], "Who goes there?"],
     ]);
     expect(lastEvent(events)).toEqual({ type: "done", message: messages[1], isMemoryBehind: false });
   });
@@ -333,7 +334,7 @@ describe("the baseline", () => {
   type TextEntry = MemoryEntryOf<"fact" | "belief" | "intention" | "episode">;
   const fact = (text: string): TextEntry => ({ kind: "fact", text });
   const belief = (text: string): TextEntry => ({ kind: "belief", text, episodeIds: [] });
-  const intention = (text: string): TextEntry => ({ kind: "intention", text, holder: "user", status: "open" });
+  const intention = (text: string): TextEntry => ({ kind: "intention", text, holder: USER, status: "open" });
   const episode = (text: string): TextEntry => ({ kind: "episode", text, messageIds: [], importance: 3, intensity: 3 });
   const scene: MemoryEntry = { kind: "scene", place: "The lighthouse", present: [], time: "Dusk", situation: "Fog" };
 
@@ -483,7 +484,7 @@ describe("Reflect", () => {
     // The character's temperament is trust 1, affection 0, tension -1.
     expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry).toMatchObject({
       mood: "Hurt",
-      relationship: { trust: 0, affection: 1, tension: -1 },
+      relationships: [{ person: USER, levels: { trust: 0, affection: 1, tension: -1 } }],
     });
   });
 
@@ -802,6 +803,7 @@ describe("corrections and vectors", () => {
       {
         id: playground.ids(),
         storyId: STORY_ID,
+        characterId: "C",
         entryId: "e1",
         afterMessageId: reply!.id,
         source: "reflect",

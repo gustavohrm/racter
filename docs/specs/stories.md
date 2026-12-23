@@ -120,6 +120,8 @@ Rejected: **writing in the field itself**, which the first version of this spec 
 - **Models:** the tested models first, then every other, with a page for each, as [Providers](providers.md#what-racter-knows-about-a-model) describes.
 - **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the account's credits at the provider, the light or dark theme as a picture of each, the default persona with a way to the others, and the notice about where everything is stored, which also says whether the browser agreed to keep it.
 
+A record that cannot be read is left out of its list, and the screen that would list it says how many there are: Stories, Characters, Personas, and Models each for their own, and a story for its messages and memory. Stories offers to delete the ones it cannot read, after a confirmation, because a story owns everything under it and nothing depends on it. Rejected: the same offer for characters and personas, since a story may still use one, and deleting it would break that story for good.
+
 Each screen and each story has its own path, so reloading or going back lands where the user was, as [Architecture](../architecture.md#routing) records.
 
 ## What the model sees
@@ -177,5 +179,7 @@ The storage contract, designed with the first story feature as [Architecture](..
 - Deleting a character who shares a story with others is refused. Any other deletes its stories first, each as above, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone. Deleting again finishes the job.
 - Deleting a persona that a story uses is refused.
 - Deleting a message deletes the memory versions written from it on, and leaves the story's other messages alone.
+- Every list leaves out what cannot be read, and the ids left out are listed on their own. Reading never changes or deletes them, and a story that cannot be read can still be deleted.
+- When a newer Racter wrote what is stored, every operation is refused and nothing changes, as [Architecture](../architecture.md#storage) describes. The suite can write neither a broken record nor a newer version through the contract, so the store's own tests cover this rule and the one before it.
 - Deleting a story or a character leaves the record of what its models did.
 - Getting or deleting what does not exist is not an error.

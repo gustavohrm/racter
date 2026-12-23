@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { ErrorAlert } from "../ui/error-alert";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
+import { UnreadableNotice } from "../unreadable/unreadable-notice";
 import { countUses } from "./count-uses";
 import type { UseCount } from "./count-uses";
 import { FavoriteStar } from "./favorite-star";
@@ -149,6 +150,7 @@ export function ModelsPage() {
 
       {models.status === "failed" ? <ErrorAlert message={models.message} onRetry={reload} /> : null}
       {uses.status === "failed" ? <ErrorAlert message={uses.message} onRetry={reloadUses} /> : null}
+      <UnreadableNotice kind="uses" />
       {models.status !== "failed" && !isReady ? <Loading label={t("models.loading")} /> : null}
       {isReady ? (
         <>

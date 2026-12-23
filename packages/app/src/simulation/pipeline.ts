@@ -2,7 +2,7 @@ import type { ModelInfo, TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import type { MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
-import { MessageSchema, type Message, type Thoughts } from "../stories/schema";
+import { listListeners, MessageSchema, type Message, type Thoughts } from "../stories/schema";
 import {
   MAX_APPRAISAL_TOOL_CALLS,
   MAX_ENTRIES_SHOWN,
@@ -379,7 +379,8 @@ export async function* runPipeline(
     const message: Message = {
       id: deps.ids(),
       storyId: cast.story.id,
-      author: "character",
+      author: cast.character.id,
+      heardBy: listListeners(cast.story, cast.character.id),
       text,
       createdAt: deps.now(),
       ...flags,

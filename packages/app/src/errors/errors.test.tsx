@@ -7,6 +7,7 @@ import { PROVIDER_ERROR_KINDS, ProviderError } from "../ai/types";
 import { i18n, t } from "../i18n";
 import { EmbedderError } from "../memory/types";
 import { SIMULATION_ERROR_CODES, SimulationError } from "../simulation/errors";
+import { StorageError } from "../storage/errors";
 import { registerErrors } from "./register-errors";
 import { ScreenErrorBoundary } from "./screen-error-boundary";
 import { toAppError } from "./to-app-error";
@@ -65,6 +66,13 @@ describe("toAppError", () => {
 
   it("marks a store write as safe to repeat, since every write replaces a whole record", () => {
     expect(toAppError(new StoreError("store.write_failed")).isRetryable).toBe(true);
+  });
+
+  it("tells the user to reload when a newer Racter wrote what is stored", () => {
+    const error = toAppError(new StorageError("storage.newer-format"));
+
+    expect(error.message).toMatch(/Reload/);
+    expect(error.isRetryable).toBe(false);
   });
 
   it("gives an embedder failure its own message", () => {

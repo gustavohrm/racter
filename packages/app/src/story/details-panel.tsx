@@ -9,7 +9,7 @@ import type { CurrentMemory, StoryStatus } from "../simulation";
 import { parseAppraisal } from "../simulation";
 import { createInitialEmotions } from "../simulation/emotions";
 import type { Character, Message, Persona, Story } from "../stories/schema";
-import { RELATIONSHIP_LEVELS } from "../stories/schema";
+import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
@@ -68,6 +68,7 @@ export function DetailsPanel({
   const [memory, setMemory] = useState<CurrentMemory | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const storyId = story.id;
+  const characterId = story.cast[0]!.characterId;
   const [round, setRound] = useState(0);
   const [query, setQuery] = useState("");
   const id = useId();
@@ -128,6 +129,7 @@ export function DetailsPanel({
             <MemoryEntryRow
               key={item.entryId}
               entry={item.entry}
+              characterId={characterId}
               label={label}
               onSave={(entry: MemoryEntry) => correct({ entryId: item.entryId, entry }, "saved")}
               onDelete={() => remove(item, label)}
@@ -138,7 +140,7 @@ export function DetailsPanel({
     );
   }
 
-  const lastReply = [...messages].reverse().find((message) => message.author === "character");
+  const lastReply = [...messages].reverse().find((message) => message.author !== USER);
   const appraisal = parseAppraisal(lastReply?.thoughts);
   const emotions = memory?.emotions;
   const temperament = !emotions && character ? createInitialEmotions(character.personality) : undefined;
@@ -185,6 +187,7 @@ export function DetailsPanel({
                 <ul className="memories">
                   <MemoryEntryRow
                     entry={emotions.entry}
+                    characterId={characterId}
                     label={t("story.details.mood")}
                     onSave={(entry) => correct({ entry }, "saved")}
                   />
@@ -194,6 +197,7 @@ export function DetailsPanel({
                   <ul className="memories">
                     <MemoryEntryRow
                       entry={{ kind: "emotions", ...temperament }}
+                      characterId={characterId}
                       label={t("story.details.mood")}
                       onSave={(entry) => correct({ entry }, "saved")}
                     />
@@ -209,6 +213,7 @@ export function DetailsPanel({
                 <ul className="memories">
                   <MemoryEntryRow
                     entry={memory.scene.entry}
+                    characterId={characterId}
                     label={t("story.details.scene")}
                     onSave={(entry) => correct({ entry }, "saved")}
                     onDelete={() => remove(memory.scene!, t("story.details.scene"))}

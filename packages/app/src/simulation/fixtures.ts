@@ -15,7 +15,7 @@ import type { Embedder } from "../memory/types";
 import { character, persona, story } from "../storage/fixtures";
 import { createStoreStorage } from "../storage/store";
 import type { Storage } from "../storage/types";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 import {
   createStoryEngine,
   type ReplyEvent,
@@ -246,7 +246,7 @@ export interface Playground {
   embedder: Embedder;
   ids: () => string;
   /** Saves messages as they are, alternating the user and the character from `first`. */
-  seed(texts: readonly string[], first?: Message["author"]): Promise<Message[]>;
+  seed(texts: readonly string[], first?: "user" | "character"): Promise<Message[]>;
   /** Saves memory versions as they are. */
   seedMemory(versions: readonly MemoryVersion[]): Promise<void>;
   /** Opens another tab on the story, reading and writing through `storage` when given, such as a wrapped one. */
@@ -294,13 +294,17 @@ export async function createPlayground(settings: PlaygroundOptions = {}): Promis
       return { engine: createEngine(overrides.storage ?? storage, tabProvider), provider: tabProvider };
     },
     async seed(texts, first = "user") {
-      const messages = texts.map((text, index): Message => ({
-        id: ids(),
-        storyId: STORY_ID,
-        author: (index % 2 === 0) === (first === "user") ? "user" : "character",
-        text,
-        createdAt: ++clock,
-      }));
+      const messages = texts.map((text, index): Message => {
+        const isUser = (index % 2 === 0) === (first === "user");
+        return {
+          id: ids(),
+          storyId: STORY_ID,
+          author: isUser ? USER : "C",
+          heardBy: isUser ? ["C"] : [],
+          text,
+          createdAt: ++clock,
+        };
+      });
       for (const message of messages) {
         // Saved in order, as a story is written.
         // oxlint-disable-next-line no-await-in-loop

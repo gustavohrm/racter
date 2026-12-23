@@ -11,6 +11,7 @@ import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
 import { PageHead } from "../ui/page-head";
 import { Portrait } from "../ui/portrait";
+import { UnreadableNotice } from "../unreadable/unreadable-notice";
 
 const SUMMARY_MAX = 110;
 
@@ -40,6 +41,7 @@ export function CharactersPage() {
 
       {characters.status === "failed" ? <ErrorAlert message={characters.message} onRetry={reload} /> : null}
       {characters.status === "loading" ? <Loading /> : null}
+      <UnreadableNotice kind="characters" />
       {isEmpty ? (
         <Empty art={<CastArt />} text={t("characters.empty")}>
           {makeOne}

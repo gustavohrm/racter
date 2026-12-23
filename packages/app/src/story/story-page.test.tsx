@@ -8,7 +8,7 @@ import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
 import { createStepProvider, STORY_ID, type StepProvider } from "../simulation/fixtures";
 import { character, message, persona, story, version } from "../storage/fixtures";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices } from "../test/services";
 import { StoryPage } from "./story-page";
@@ -35,11 +35,11 @@ function seeded(position: number, author: Message["author"], text: string, overr
   return message({ id: `a-${position}`, author, text, createdAt: position, thoughts: undefined, ...overrides });
 }
 
-const OPENING = seeded(1, "character", "See that sail?");
+const OPENING = seeded(1, "C", "See that sail?");
 const QUESTION = seeded(2, "user", "Who sails it?");
-const ANSWER = seeded(3, "character", "A fishing boat.");
+const ANSWER = seeded(3, "C", "A fishing boat.");
 const FOLLOW_UP = seeded(4, "user", "Where from?");
-const SECOND_ANSWER = seeded(5, "character", "Up the coast.");
+const SECOND_ANSWER = seeded(5, "C", "Up the coast.");
 
 /** An opening, then two exchanges: two replies that memory has not reflected yet. */
 const TWO_EXCHANGES = [OPENING, QUESTION, ANSWER, FOLLOW_UP, SECOND_ANSWER];
@@ -137,13 +137,7 @@ describe("the story's messages", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Landfall" })).toBeVisible();
     const items = within(log()).getAllByRole("listitem");
-    expect(items.map((item) => item.getAttribute("data-author"))).toEqual([
-      "character",
-      "user",
-      "character",
-      "user",
-      "character",
-    ]);
+    expect(items.map((item) => item.getAttribute("data-author"))).toEqual(["C", "user", "C", "user", "C"]);
     expect(within(items[1]!).getByText("Sailor")).toBeVisible();
     expect(within(items[2]!).getByText("Keeper")).toBeVisible();
   });
@@ -414,11 +408,7 @@ describe("changing a message", () => {
 
 describe("what a reply can contain", () => {
   it("does not render raw HTML from a reply", async () => {
-    const hostile = seeded(
-      3,
-      "character",
-      'Hello <b>there</b> <img src="x" onerror="alert(1)"> <script>boom()</script>',
-    );
+    const hostile = seeded(3, "C", 'Hello <b>there</b> <img src="x" onerror="alert(1)"> <script>boom()</script>');
     const { services } = await setup({ messages: [OPENING, QUESTION, hostile] });
     renderStory(services);
 
@@ -431,7 +421,7 @@ describe("what a reply can contain", () => {
   });
 
   it("opens a link in a new tab without handing over the opener", async () => {
-    const withLink = seeded(3, "character", "See [the chart](https://example.com/chart).");
+    const withLink = seeded(3, "C", "See [the chart](https://example.com/chart).");
     const { services } = await setup({ messages: [OPENING, QUESTION, withLink] });
     renderStory(services);
 
@@ -444,7 +434,7 @@ describe("what a reply can contain", () => {
 
   it("shows an image as its description, and loads nothing", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
-    const withImage = seeded(3, "character", "![a lighthouse at dusk](https://example.com/light.png)");
+    const withImage = seeded(3, "C", "![a lighthouse at dusk](https://example.com/light.png)");
     const { services } = await setup({ messages: [OPENING, QUESTION, withImage] });
     renderStory(services);
 
@@ -455,7 +445,7 @@ describe("what a reply can contain", () => {
   });
 
   it("styles an action between asterisks apart from the speech around it", async () => {
-    const withAction = seeded(3, "character", "*She lifts the lamp.* Watch your step.");
+    const withAction = seeded(3, "C", "*She lifts the lamp.* Watch your step.");
     const { services } = await setup({ messages: [OPENING, QUESTION, withAction] });
     renderStory(services);
 
@@ -508,6 +498,51 @@ describe("the details panel", () => {
     expect(screen.queryByText("Gull number 3.")).not.toBeInTheDocument();
   });
 
+  it("changes whose plan it is, and what they feel toward the player and nobody else", async () => {
+    const { services } = await setup({ messages: WAITING_FOR_A_REPLY });
+    const quietReplies = { trust: 2, affection: 2, tension: 2 };
+    const levels = { trust: 0, affection: 0, tension: 0 };
+    const toBaker = { person: "B", levels, quietReplies };
+    await services.storage.memory.add([
+      version({
+        id: "0-1",
+        entryId: "plan",
+        afterMessageId: QUESTION.id,
+        entry: { kind: "intention", text: "Mend the lamp.", holder: "C", status: "open" },
+      }),
+      version({
+        id: "0-2",
+        entryId: "emotions",
+        afterMessageId: QUESTION.id,
+        entry: { kind: "emotions", mood: "Calm", relationships: [{ person: USER, levels, quietReplies }, toBaker] },
+      }),
+    ]);
+    renderStory(services);
+    await userEvent.click(await screen.findByRole("button", { name: "Details" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Mend the lamp." }));
+    const holder = screen.getByRole("combobox", { name: "Who holds it" });
+    expect(holder).toHaveDisplayValue("The character");
+    await userEvent.selectOptions(holder, "You");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Edit Mood" }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Trust" }), "2");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    });
+
+    const { intentions, emotions } = await services.engine.readMemory(STORY_ID);
+    expect(intentions[0]?.entry.holder).toBe(USER);
+    expect(emotions?.entry.relationships).toEqual([
+      { person: USER, levels: { ...levels, trust: 2 }, quietReplies },
+      toBaker,
+    ]);
+  });
+
   it("uses a correction in the next reply", async () => {
     const { services, provider } = await setup({ messages: WAITING_FOR_A_REPLY });
     await services.storage.memory.add([version({ afterMessageId: QUESTION.id })]);
@@ -549,7 +584,7 @@ describe("what the character remembers", () => {
 
   it("says the story so far could not be updated when the summary fails, without saying memory is behind", async () => {
     const long = Array.from({ length: 15 }, (_, index) =>
-      seeded(index + 1, index % 2 === 0 ? "character" : "user", `${index} ${"x".repeat(1000)}`, {
+      seeded(index + 1, index % 2 === 0 ? "C" : "user", `${index} ${"x".repeat(1000)}`, {
         id: `a-${String(index + 1).padStart(2, "0")}`,
       }),
     );

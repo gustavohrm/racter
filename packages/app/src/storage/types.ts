@@ -8,6 +8,9 @@ import type { Character, Message, ModelUse, Persona, Story } from "../stories/sc
  *
  * Every method returns a copy: changing a returned object never changes what is stored. Getting or deleting
  * what does not exist is not an error. Storing a record with an id already stored replaces it.
+ *
+ * When what is stored was written by a newer Racter than this one, every method rejects with a `StorageError`
+ * of code `storage.newer-format` and changes nothing, as docs/architecture.md#storage describes.
  */
 
 /** The characters the model plays. */
@@ -18,18 +21,22 @@ export interface CharacterRecords {
   get(id: string): Promise<Character | undefined>;
   put(character: Character): Promise<void>;
   /**
-   * Deletes the character and every story that uses it.
+   * Deletes the character and every story it is alone in, unless it shares a story with others.
+   *
+   * @returns `in-use`, with the ids of the stories it shares, when it was refused, and nothing was deleted.
    *
    * @remarks
    * Its stories go first, each as {@link StoryRecords.delete} deletes one, and the character last, so a
    * failure in between leaves a character with fewer stories, never a story whose character is gone. Deleting
    * again finishes the job.
    */
-  delete(id: string): Promise<void>;
+  delete(id: string): Promise<Deletion>;
+  /** The ids of characters that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(): Promise<string[]>;
 }
 
-/** What deleting a persona did. */
-export type PersonaDeletion = { status: "deleted" } | { status: "in-use"; storyIds: string[] };
+/** What deleting a character or a persona did. */
+export type Deletion = { status: "deleted" } | { status: "in-use"; storyIds: string[] };
 
 /** The personas the user plays. */
 export interface PersonaRecords {
@@ -45,7 +52,9 @@ export interface PersonaRecords {
    * @returns `in-use`, with the ids of the stories that use it, when it was refused; losing a persona must
    * never delete a story.
    */
-  delete(id: string): Promise<PersonaDeletion>;
+  delete(id: string): Promise<Deletion>;
+  /** The ids of personas that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(): Promise<string[]>;
 }
 
 /** Stories, and the messages and memory under each. */
@@ -60,9 +69,11 @@ export interface StoryRecords {
    *
    * @remarks
    * The story's own record goes first, so a failure in between leaves records no story points to, never a
-   * story with parts missing.
+   * story with parts missing. A story that cannot be read is deleted the same way.
    */
   delete(id: string): Promise<void>;
+  /** The ids of stories that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(): Promise<string[]>;
 }
 
 /** The messages of each story. */
@@ -77,16 +88,25 @@ export interface MessageRecords {
    * The story's other messages stay. Rebuilding memory from that point is the reply pipeline's job.
    */
   delete(storyId: string, messageId: string): Promise<void>;
+  /** The ids of the story's messages that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(storyId: string): Promise<string[]>;
 }
 
 /** The memory versions of each story. Versions are added, never rewritten. */
 export interface MemoryRecords {
-  /** The story's memory versions, in the order they were written, which their ids sort in. */
-  list(storyId: string): Promise<MemoryVersion[]>;
+  /**
+   * The story's memory versions, in the order they were written, which their ids sort in.
+   *
+   * @param characterId - Lists what this character remembers, and what belongs to the story, without what the
+   * others remember. Left out, lists it all.
+   */
+  list(storyId: string, characterId?: string): Promise<MemoryVersion[]>;
   /** Adds versions, which may belong to different stories. */
   add(versions: readonly MemoryVersion[]): Promise<void>;
   /** Discards every version of the story written after the given message or any later one. */
   discardFrom(storyId: string, messageId: string): Promise<void>;
+  /** The ids of the story's versions that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(storyId: string): Promise<string[]>;
 }
 
 /** What each model did, which the Models page counts. Deleting a story or a character never touches these. */
@@ -96,6 +116,8 @@ export interface ModelUseRecords {
   /** @returns The use, or `undefined` when none has that id. */
   get(id: string): Promise<ModelUse | undefined>;
   put(use: ModelUse): Promise<void>;
+  /** The ids of uses that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(): Promise<string[]>;
 }
 
 /** The providers Racter can store a key for. */

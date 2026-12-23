@@ -29,7 +29,7 @@ async function setup(last: { use?: Partial<ModelUse>; message?: Partial<Message>
   const plain = { modelId: TEST_MODEL.id, storyId: STORY_ID, refusal: undefined };
   await services.storage.uses.put(modelUse({ ...plain, id: "u0" }));
   await services.storage.uses.put(modelUse({ ...plain, id: "u1", ...last.use }));
-  const reply = { author: "character", thoughts: undefined } as const;
+  const reply = { author: "C", thoughts: undefined } as const;
   await services.storage.messages.put(message({ ...reply, id: "a-0", text: "Go on.", createdAt: 1, useId: "u0" }));
   await services.storage.messages.put(
     message({ ...reply, id: "a-1", text: "I can't continue.", createdAt: 2, useId: "u1", ...last.message }),

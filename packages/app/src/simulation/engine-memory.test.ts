@@ -2,7 +2,7 @@ import { StoreError } from "@codenhub/store";
 import { describe, expect, it } from "vitest";
 
 import type { MemoryVersion } from "../memory/schema";
-import type { Message } from "../stories/schema";
+import { USER, type Message } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import {
   STORY_ID,
@@ -147,7 +147,7 @@ describe("emotions", () => {
     // The character's temperament is trust 1, affection 0, tension -1.
     expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry).toMatchObject({
       mood: "Betrayed",
-      relationship: { trust: 0, affection: 0, tension: 0 },
+      relationships: [{ person: USER, levels: { trust: 0, affection: 0, tension: 0 } }],
     });
   });
 
@@ -158,7 +158,7 @@ describe("emotions", () => {
     await play(playground, "I lied to you.");
 
     expect(lastContent(requestsNamed(playground, "speak")[0]!)).toContain("Relationship: trust -3");
-    expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry.relationship.trust).toBe(-2);
+    expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry.relationships[0]!.levels.trust).toBe(-2);
   });
 
   it("move as Reflect proposes for a reply the user edited, whose appraisal no longer fits it", async () => {
@@ -177,7 +177,7 @@ describe("emotions", () => {
     expect((await playground.storage.messages.list(STORY_ID)).at(-1)!.thoughts).toBeUndefined();
     expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry).toMatchObject({
       mood: "Warm",
-      relationship: { trust: 1, affection: 1, tension: -1 },
+      relationships: [{ person: USER, levels: { trust: 1, affection: 1, tension: -1 } }],
     });
   });
 });
@@ -189,6 +189,7 @@ describe("what Reflect may revise", () => {
     const versions = Array.from({ length: count }, (_, index): MemoryVersion => ({
       id: playground.ids(),
       storyId: STORY_ID,
+      characterId: "C",
       entryId: `fact-${index}`,
       afterMessageId: reply!.id,
       source: "user",
@@ -253,6 +254,59 @@ describe("what Reflect may revise", () => {
   });
 });
 
+describe("whose memory it is", () => {
+  it("writes the scene as the story's, the rest as the character's, and each intention as its person's", async () => {
+    const playground = await createPlayground();
+    playground.provider.answer(
+      "reflection",
+      reflection({
+        facts: [{ ref: "", text: "The tide is out." }],
+        intentions: [
+          { ref: "", text: "Mend the lamp.", holder: "character", status: "open" },
+          { ref: "", text: "Sail at dawn.", holder: "user", status: "open" },
+        ],
+      }),
+    );
+
+    await play(playground, "Hello.");
+    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.correctMemory(STORY_ID, { entry: { kind: "fact", text: "The gull is lame." } });
+    await playground.engine.correctMemory(STORY_ID, {
+      entry: { kind: "scene", place: "The gallery", present: [], time: "Dusk", situation: "Rain" },
+    });
+
+    const versions = await playground.storage.memory.list(STORY_ID);
+    expect(versions.map(({ entry }) => entry.kind)).toEqual(
+      expect.arrayContaining(["scene", "fact", "intention", "emotions"]),
+    );
+    for (const { entry, characterId } of versions) {
+      expect(characterId).toBe(entry.kind === "scene" ? undefined : "C");
+    }
+    const memory = await playground.engine.readMemory(STORY_ID);
+    expect(memory.intentions.map(({ entry }) => [entry.text, entry.holder])).toEqual([
+      ["Mend the lamp.", "C"],
+      ["Sail at dawn.", USER],
+    ]);
+  });
+
+  it("does not write an open intention again when Reflect returns it unchanged", async () => {
+    const playground = await createPlayground();
+    const mend = { text: "Mend the lamp.", holder: "character" as const, status: "open" as const };
+    playground.provider.answer(
+      "reflection",
+      reflection({ intentions: [{ ref: "", ...mend }] }),
+      reflection({ intentions: [{ ref: "I1", ...mend }] }),
+    );
+
+    await play(playground, "Hello.");
+    await play(playground, "Hello again.");
+    await playground.engine.whenIdle(STORY_ID);
+
+    const versions = await playground.storage.memory.list(STORY_ID);
+    expect(versions.filter(({ entry }) => entry.kind === "intention")).toHaveLength(1);
+  });
+});
+
 describe("what one reflection may add", () => {
   const episode = (text: string) => ({ text, importance: 3, intensity: 3 });
   const intention = (text: string, ref = "") => ({ ref, text, holder: "character" as const, status: "open" as const });
@@ -266,7 +320,7 @@ describe("what one reflection may add", () => {
       ...intentions.map((text) => ({
         kind: "intention" as const,
         text,
-        holder: "character" as const,
+        holder: "C",
         status: "open" as const,
       })),
     ];
@@ -274,6 +328,7 @@ describe("what one reflection may add", () => {
       entries.map((entry, index): MemoryVersion => ({
         id: playground.ids(),
         storyId: STORY_ID,
+        characterId: "C",
         entryId: `known-${index}`,
         afterMessageId: reply!.id,
         source: "user",
@@ -481,6 +536,7 @@ describe("a fact's history", () => {
     const fact = (message: Message, text: string): MemoryVersion => ({
       id: playground.ids(),
       storyId: STORY_ID,
+      characterId: "C",
       entryId: "watch",
       afterMessageId: message.id,
       source: "reflect",

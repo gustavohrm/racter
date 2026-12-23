@@ -14,7 +14,7 @@ import {
   type Infer,
 } from "@codenhub/validation";
 import { PIPELINE_VERSIONS } from "@racter/app/simulation";
-import { CharacterSchema, PersonaSchema, MESSAGE_AUTHORS } from "@racter/app/stories/schema";
+import { CharacterSchema, PersonaSchema } from "@racter/app/stories/schema";
 
 import { checked, EvalError, hash, readJson } from "./files.ts";
 
@@ -25,7 +25,8 @@ export const RunName = string({ max: 100 }, pattern(/^\d{4}-\d\d-\d\d-[a-z0-9-]+
 export const Model = string({ max: 200 }, pattern(/^[\w.-]+\/[\w.:~-]+$/));
 const Text = string({ trim: true, min: 1, max: 100000 });
 const Checks = string({ trim: true, min: 1, max: 2000 });
-export const Message = object({ author: oneOf(MESSAGE_AUTHORS), text: Text });
+/** A transcript has one character, so it names who spoke by part, and `messagesFor` writes who that is. */
+export const Message = object({ author: oneOf(["user", "character"]), text: Text });
 export const Point = number({ int: true, min: 1, max: 600 });
 export const Item = object({
   point: Point,

@@ -6,3 +6,6 @@ export const SavedKeySchema = object({
   key: string({ min: 1, max: 4096 }),
   addedAt: number({ int: true, min: 0 }),
 });
+
+/** What says which version of the format everything else is stored in. A newer Racter may add to it. */
+export const FormatSchema = object({ version: number({ int: true, min: 1 }) });
