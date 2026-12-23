@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-16
+last_updated: 2026-12-23
 scope: How code keeps the project's security commitments, for anyone writing or reviewing a change.
 ---
 
@@ -10,7 +10,7 @@ This document says how code handles secrets, untrusted input, and what leaves th
 
 Racter has no server. What it protects lives in the user's browser: the user's API keys, which spend the user's money, and their stories, which exist nowhere else. The threats are a script that is not Racter's running in Racter's page, a key sent anywhere but its own provider, and a key or story leaking into something the user shares, such as a bug report or an export. [Architecture](../architecture.md) states the design this rests on, and [Providers](../specs/providers.md#keys) what users are promised about keys; where either disagrees with this document, they win and this one is fixed.
 
-Sections that start with "When the project serves web requests" or that describe a server, such as sessions, authorization, and stored tokens the project issues, do not apply until Racter has a server, which the [roadmap](../roadmap.md#ruled-out) rules out.
+Sections that start with "When the project serves web requests" or that describe a server, such as sessions, authorization, and stored tokens the project issues, do not apply until Racter has a server, which only [accounts, sync, and paid use](../architecture.md#accounts-sync-and-paid-use) would bring. They apply to that server from its first line.
 
 ## Secrets
 
@@ -72,7 +72,7 @@ A user's provider key is a recoverable secret: Racter must send it back to the p
 
 - **Stored unencrypted, in IndexedDB, as an exception** to [Recoverable secrets](#secrets). It is scoped to provider keys in the browser. Encrypting it would need a key to encrypt with, and in the browser that key sits in the same origin as the ciphertext: any script able to read IndexedDB can read the key and call the same decrypt function. It would protect against nothing a same-origin script cannot undo, and it would make a guarantee look stronger than it is. A passphrase the user types on every visit would protect a stolen disk image, at the cost of typing it every visit; it is not planned, and a user who needs it can ask through an issue. The protection that counts is keeping foreign script out of the page, below.
 - **Sent to its own provider's origin only**, in the header that provider expects, never in a URL. [Providers](../specs/providers.md#supported-providers) is the list.
-- **Never in a log, an error, a model list, or an export.** An export of stories, when it exists, leaves keys out.
+- **Never in a log, an error, a model list, an export, or a synced record.** Racter's own server never receives one, encrypted or not.
 - **Shown masked** once saved, such as `sk-or-…a3f9`, and never copied back to the clipboard by Racter.
 - **Deleted on request**, from Settings, at once and for good.
 
