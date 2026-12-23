@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 scope: How Racter is named, sounds, and looks, and why each choice was made.
 ---
 
@@ -10,7 +10,7 @@ This guideline records Racter's brand decisions and how to apply them: the name,
 
 ## Name
 
-The product is called **Racter** (RAK-ter), with a capital R in prose and nowhere in all caps. Where a system needs another form it is `racter`: the repository (`gustavohrm/racter`), the Worker, and the private workspace scope (`@racter/app`, `@racter/web`, never published). It ships at `racter.coden.dev`.
+The product is called **Racter** (RAK-ter), with a capital R in prose and nowhere in all caps. Where a system needs another form it is `racter`: the repository (`gustavohrm/racter`), the Worker, and the private workspace scope (`@racter/app`, `@racter/web`, never published). It ships at `racter.app`, and `racter.chat` leads there.
 
 The one-to-many mode on the [roadmap](../roadmap.md) keeps the name Lore. Inside Racter it names a mode, not a product, so the apps called Lore below do not matter to it.
 
@@ -24,7 +24,7 @@ Chosen on 2026-12-05 after a naming pass, replacing Lore. It is two syllables an
 
 - **Obscure.** Few people know the reference; the name has to work as a sound first and a story second.
 - **Spelling by ear.** Someone who hears it once may type "Rakter" or "Racker".
-- **Domain.** Every .com is gone, `racter.com` included. `racter.app`, `racter.chat`, and the npm name `racter` had no registration on 2026-12-05; none of them is registered for the project yet.
+- **Domain.** Every .com is gone, `racter.com` included, so the address is `racter.app`. It and `racter.chat` are registered for the project before the first deployment. The npm name `racter` is free and not needed, since nothing is published.
 - **Near neighbours.** Parrotbox.ai runs a tribute chatbot of the original Racter on one page, and a dormant Java framework for Messenger bots on GitHub uses the name. No trademark search was done; this is a personal project, not a company.
 
 ### Rejected names
@@ -88,7 +88,7 @@ Each with the same sentence in Racter's voice and in a nearby wrong one.
 >
 > Wrong: "Hang tight! Our AI magic is working hard for you! ✨"
 
-**Honest about money.** Racter is free; the models are not. Say who pays, every time it matters.
+**Honest about money.** Racter is free; the models are not. Say who pays, and whom, every time it matters.
 
 > Right: "Racter costs nothing. Your provider bills you per word, so a slow-burn romance is, technically, a subscription."
 >

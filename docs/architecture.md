@@ -1,19 +1,19 @@
 ---
 status: APPROVED
-last_updated: 2026-12-22
-scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, and the desktop host.
+last_updated: 2026-12-23
+scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, accounts and paid use, and the desktop host.
 ---
 
 # Architecture
 
-Racter runs entirely on the user's device. The browser talks straight to the model provider with the user's own key, stores everything in the browser's own storage, and never sends a key or a story to anything Racter runs. There is no Racter server, which is both the privacy story and the reason this costs nothing to host.
+Racter runs entirely on the user's device. The browser talks straight to the model provider with the user's own key, stores everything in the browser's own storage, and never sends a key or a story to anything Racter runs. There is no Racter server, which is both the privacy story and the reason this costs nothing to host. [Accounts, sync, and paid use](#accounts-sync-and-paid-use), once built, add one beside this design and never under it: without an account, everything in this paragraph stays true.
 
 ## Layout
 
 A pnpm workspace with one shared package and its hosts:
 
 - `packages/app` (`@racter/app`): the product. React interface, domain types, the contracts the app reaches the outside world through, and everything that decides what Racter does.
-- `apps/web` (`@racter/web`): the browser host. A Vite build of the app, served by Cloudflare at `racter.coden.dev`.
+- `apps/web` (`@racter/web`): the browser host. A Vite build of the app, served by Cloudflare at `racter.app`, with `racter.chat` redirecting to it.
 - `apps/eval` (`@racter/eval`): a Node host that runs the app's reply pipeline against scripted stories to measure it, as [Evaluation](specs/evaluation.md) describes. It ships nothing to users.
 
 A desktop and mobile host is planned, as [Desktop and mobile](#desktop-and-mobile) describes, which is why the app is a package of its own rather than the web app's `src/`.
@@ -88,7 +88,9 @@ The store is key-value, with no indexes and no transactions across keys, so the 
 - Writes to the same key from two tabs overwrite each other, and the last one wins. With one record per message and per memory entry, that reaches only records that are rewritten whole, such as a story's own record. Memory is stored as versions that are added, never rewritten, as [Simulation](specs/simulation.md#memory) records.
 - Changes to one story are made one at a time across tabs, under a browser lock named for the story (the Web Locks API). This covers a reply, a regeneration, an edit, a delete, a memory correction, a reflection, a re-embedding, and a change of the story's model. Without the lock, a tab that read the story before another tab changed it writes from what it read, which restores a deleted story, a deleted fact, or memory of a message the user edited away. A send made while another tab holds the lock waits and shows as thinking. Within one tab the changes queue in the order they were made, and the browser lock is taken after that, so a tab never waits on itself. A browser without the API falls back to the queue within the tab. Rejected: one tab per story, with a takeover screen in the others, which adds a screen state and a takeover flow to prevent what the lock already prevents.
 
-Every value read is checked against a schema written with `@codenhub/validation`, which the store accepts as a Standard Schema, because what an older version of Racter wrote, or someone edited by hand, can be wrong. Imports, once they exist, are checked with the same schemas.
+Every value read is checked against a schema written with `@codenhub/validation`, which the store accepts as a Standard Schema, because what an older version of Racter wrote, or someone edited by hand, can be wrong. An [imported file](specs/stories.md#export-and-import) is checked with the same schemas.
+
+What is stored carries the version of its format, and so does an exported file. A change that would make an older record fail its schema comes with the step that upgrades one, run when Racter opens or the file is imported, and data from a newer version than the app knows is left alone, with a message to reload. A record that still fails its schema is reported, never left out in silence: a story missing from the list looks deleted to the person who wrote it. The first deployment is version 1, so nothing older is upgraded.
 
 Why `@codenhub/store` rather than a wrapper of our own: this reverses the earlier choice of an in-house IndexedDB wrapper, which rejected `@codenhub/store` because it was backed by `localStorage` only. Since 0.2 it has an IndexedDB driver, and the layout above covers what it lacks. The package is marked experimental; a defect found in it is worked around here and fixed upstream, as [Contributing](../CONTRIBUTING.md#a-defect-found-mid-task) describes. Rejected: the in-house wrapper, which buys an atomic delete with code nothing else runs. Rejected: Dexie, a capable library whose size and API surface buy nothing those needs use.
 
@@ -187,7 +189,27 @@ The content security policy's `connect-src` lists exactly the origins of the pro
 
 Every provider Racter supports or plans to accepts requests straight from a browser. Anthropic's API requires the `anthropic-dangerous-direct-browser-access: true` header to do so; the name is a warning to apps that would ship their own key in the page. Racter ships no key, which is the case the header exists for.
 
-Rejected: **a server that proxies provider requests.** It would hide nothing a user needs hidden, would see every key and every story, would make Racter a custodian of secrets, and would cost money every month. The browser-only design avoids all of it.
+Rejected: **a server that proxies requests made with the user's own key.** It would hide nothing a user needs hidden, would see every key and every story, would make Racter a custodian of secrets, and would cost money every month. The browser-only design avoids all of it.
+
+The app is served from its final address from the first deployment, because the browser ties everything in [Storage](#storage) to the address: a move leaves every story behind, and only an export by hand brings one along.
+
+## Accounts, sync, and paid use
+
+None of this is built. The [roadmap](roadmap.md#planned-not-the-focus-accounts-sync-and-paid-use) says when it may be and what has to be answered first. These rules are settled now, so that nothing built before it stands in its way and no version of it weakens what Racter promises without it.
+
+- **Everything works without an account.** The app never asks for one to play, to export, or to use the user's own key.
+- **The user's own key never reaches Racter.** Its requests go from the browser to the provider, signed in or not, and the key is left out of sync, so each device is connected on its own.
+- **Synced data is encrypted in the browser, with a key Racter never has.** Racter's server holds the account's email address, encrypted records, and their sizes and times. A recovery key is shown once, when sync is turned on. Losing it, with no signed-in device left, loses the synced copy for good, and the interface says so before turning sync on. What is still in a browser is unaffected.
+- **Paid use passes through Racter, and Racter says so.** The provider's key is Racter's, so the request goes through Racter's server, which sees the text on its way. It keeps none of it and logs none of it: what is stored is the model, the tokens, the cost, and the time, which billing needs. "Racter never sees the story" is true of the user's own key only, and is never said of paid use.
+- **The user chooses between the two, and Racter never switches.** A key that fails or runs dry is an error to show, not a reason to send the story through Racter instead.
+- **Cards never reach Racter.** The payment processor's own page takes them.
+- **Leaving is complete.** Deleting an account deletes its synced records and its email address, and leaves the stories in the browser where they are.
+
+It fits the design as it stands. Paid use is one more implementation of the provider contract, and sync sits behind the storage contract, so stories and the reply pipeline know about neither. The server is a Worker of its own at an address of its own, so the one that serves the app still runs none of Racter's code, and the content security policy gains exactly one origin.
+
+What encryption does not cover: whoever serves a web app can serve a changed one, so a user of sync still trusts the code Racter ships. The encryption protects synced stories from a leaked database, from a curious look, and from a demand for what the server holds. The source is public, and anyone may host it for themselves, for whoever wants to trust less than that.
+
+Rejected: **no accounts, ever**, and export alone for moving stories. It leaves out people who play on a phone and a computer, for whom a file moved by hand every evening is no answer, and people who will never open an account with a model provider. Rejected: **sync that Racter can read**, which would make recovering a lost password easy, and would make one breach publish everybody's stories. Rejected: **an account for everyone**, which would collect an email address from people who need nothing from a server.
 
 ## Desktop and mobile
 

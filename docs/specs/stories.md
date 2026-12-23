@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-22
-scope: Characters, personas, and stories in the Chat mode, the screens that create, play, list, and delete them, what the model is sent, and what Racter stores and where.
+last_updated: 2026-12-23
+scope: Characters, personas, and stories in the Chat mode, the screens that create, play, list, and delete them, what the model is sent, what Racter stores and where, and how it is exported.
 ---
 
 # Stories
@@ -109,7 +109,7 @@ For each reply, the model is sent the character, the persona, which it MUST NOT 
 
 ## What is stored
 
-Everything stays in the browser that created it. Racter has no server and no account, so nothing is synced, backed up, or recoverable anywhere else.
+Everything stays in the browser that created it. Racter has no server and no account, so nothing is synced or recoverable anywhere else, and the only backup is one the user [exports](#export-and-import). Accounts that sync are planned, optional, and unable to read what they sync, as [Architecture](../architecture.md#accounts-sync-and-paid-use) records.
 
 | What        | Where          | Contains                                                                                                                 |
 | ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -132,7 +132,19 @@ The browser can delete all of it without asking Racter: clearing site data, a pr
 
 Until 2026-12-22 the notice was also a card inside the first story, shown until it was dismissed. It stood between the player and the scene at the moment the story had to win them over, and said again what the page before it had just said.
 
-Exporting and importing is planned, as the [roadmap](../roadmap.md) records. Until then, a story lives exactly as long as the browser's storage does.
+## Export and import
+
+A story exists in one browser, and the browser may drop it. A file is the copy that does not depend on either.
+
+- **One story,** from its menu: the story, its messages and memory, and the character and persona it uses, so it plays on in another browser as it was.
+- **Everything,** from Settings: every character, persona, and story, the preferences, and the record of what each model did.
+- **Never the key.** A file is made to be moved and shared, and a key in it would be spent by whoever finds it. Both exports say that the key is left out, and that the file is not encrypted: anyone who has it can read the stories in it.
+- The vectors that search by meaning uses are left out, and computed again when the story opens, as [Simulation](simulation.md#recall) describes.
+- **Importing** takes either file, in Settings. The whole file is checked before anything is written, against a size limit and the same schemas as what is stored, and a file that fails says so and changes nothing. A file from an older version of Racter is upgraded first, as [Architecture](../architecture.md#storage) describes.
+- **An import never changes or deletes what is already there.** A record identical to one already stored is skipped, so importing the same file twice adds nothing. One that differs, such as an older copy of a story played further since, comes in beside it as a copy, and the player deletes the one they do not want. An imported story keeps the character and persona it came with, copied or not.
+- The notice about where everything is stored offers the export right there.
+
+Rejected: an import that replaces what it finds, which turns restoring an old backup into losing the month since. Rejected: a file encrypted with a password, for now, since a forgotten password loses the backup at the moment it is needed.
 
 ## Contract
 
