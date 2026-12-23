@@ -40,7 +40,8 @@ export type ReplyEvent =
   /** More of the reply, as it streams. */
   | { type: "text"; text: string }
   /**
-   * The reply is saved, with `isStopped` when the user stopped it or it reached the length a message keeps, or
+   * The reply is saved, with `isStopped` when the user stopped it, it reached the length a message keeps, or the
+   * model reached the longest answer it may give, or
    * `isFiltered` when the provider's filter ended it. `message` is `undefined` when it was stopped before a word
    * was written.
    */
