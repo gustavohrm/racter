@@ -255,6 +255,19 @@ describe("what Reflect may revise", () => {
   });
 });
 
+describe("the scene", () => {
+  // Models left it in the kitchen, "a few minutes later", after the story had moved to a mountain or a week on.
+  it("is written only once the model has checked whether the story moved", async () => {
+    const playground = await createPlayground();
+
+    await play(playground, "*a week later, at the pier* You came.");
+
+    expect(lastContent(requestsNamed(playground, "reflection")[0]!)).toContain(
+      "first check whether the story has since moved to another place, or to a later hour or day",
+    );
+  });
+});
+
 describe("whose memory it is", () => {
   it("is the character's, the scene included, with each intention its person's", async () => {
     const playground = await createPlayground();
