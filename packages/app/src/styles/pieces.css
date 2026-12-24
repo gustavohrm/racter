@@ -259,9 +259,7 @@ summary.sheet-row > i {
   height: 4rem;
   border-radius: 1.125rem;
   background: var(--color-raised);
-  box-shadow:
-    0 0 0 1px var(--color-hairline),
-    0 10px 24px -12px light-dark(#0004, #000);
+  box-shadow: 0 0 0 1px var(--color-hairline);
   font-size: 1.75rem;
 }
 .art-app > svg {

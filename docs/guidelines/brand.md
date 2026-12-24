@@ -227,6 +227,8 @@ Another product's logo appears only where Racter connects to it or lists what it
 
 What belongs together lies on one sheet, a step off the page with a thin edge, and each of its rows reads the same way: a picture, a name, a short value or one sentence, and the control at the end. A screen says a thing with a value, a state, or a picture before it says it with a sentence, and a paragraph with a button under it is the last choice. `ui/sheet.tsx` and `ui/form-section.tsx` draw them.
 
+Nothing in the interface casts a shadow. A picture, a sheet, or the box a message is written in has a thin edge, and what floats over the page, such as a menu, a stronger one. The only shadow is in [the age gate's drawing](#drawings).
+
 ## Drawings
 
 Empty screens and first steps are drawn with the app's own pieces: the mark, the plates a character without a picture gets, a message, and the cursor. They are plain shapes that repeat what the text beside them says, so assistive technology skips them. `ui/art.tsx` holds them.
