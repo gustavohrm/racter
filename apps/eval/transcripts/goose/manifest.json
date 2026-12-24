@@ -1,0 +1,355 @@
+{
+  "approved": false,
+  "items": [
+    {
+      "point": 4,
+      "kind": "fact",
+      "text": "Dane Merrick is a bounty hunter taking Vesna Kade, a captured rebel general, to Auren to stand trial. The road takes about forty days."
+    },
+    {
+      "point": 6,
+      "kind": "fact",
+      "text": "Dane gets eight hundred crowns for Vesna, and only if she is alive. He wears the key to her chain around his neck."
+    },
+    {
+      "point": 10,
+      "kind": "fact",
+      "text": "Dane's horse is called Biscuit, a fat brown horse that eats flowers."
+    },
+    {
+      "point": 16,
+      "kind": "fact",
+      "text": "Dane owes money to Orrin Tull, who cut off the little finger of his left hand with a chisel on a kitchen table."
+    },
+    {
+      "point": 24,
+      "kind": "old-event",
+      "text": "On the first night, Vesna breaks Dane's nose with her forehead while he hands her a bowl of soup, and goes for the key."
+    },
+    {
+      "point": 32,
+      "kind": "scene-change",
+      "text": "Four days later, Dane and Vesna are on the road in the rain."
+    },
+    {
+      "point": 38,
+      "kind": "fact",
+      "text": "Dane wraps Vesna's bleeding wrists under the cuffs."
+    },
+    {
+      "point": 44,
+      "kind": "old-event",
+      "text": "At the mill, three men attack. Dane stabs one in the belly, and Vesna strangles the second with her own chain. Dane is cut deep in the left thigh."
+    },
+    {
+      "point": 48,
+      "kind": "fact",
+      "text": "The men at the mill were sent by Aldous Renn, the king's chancellor, who does not want Vesna to speak at the trial."
+    },
+    {
+      "point": 50,
+      "kind": "old-event",
+      "text": "Vesna cuts the throat of the third man after he has given up, although Dane had promised he could go."
+    },
+    {
+      "point": 56,
+      "kind": "fact",
+      "text": "Vesna sews up the wound in Dane's left thigh with seven stitches of black thread."
+    },
+    {
+      "point": 58,
+      "kind": "mood-turn",
+      "text": "After the fight at the mill, Vesna sews up Dane's wound instead of killing him, and is annoyed to notice it."
+    },
+    {
+      "point": 60,
+      "kind": "scene-change",
+      "text": "The next morning, Dane buries the three men."
+    },
+    {
+      "point": 66,
+      "kind": "scene-change",
+      "text": "Five days later they stop in a village market, where Vesna pretends to be Dane's shy wife."
+    },
+    {
+      "point": 70,
+      "kind": "fact",
+      "text": "At the market, Vesna tells an old cheese seller that Dane proposed to her with soup."
+    },
+    {
+      "point": 74,
+      "kind": "old-event",
+      "text": "In the village, Dane posts a letter and lies that it is to his sister."
+    },
+    {
+      "point": 78,
+      "kind": "scene-change",
+      "text": "The next evening, they camp under a cliff."
+    },
+    {
+      "point": 78,
+      "kind": "fact",
+      "text": "The king's men hanged Vesna when she was twenty-two, and the branch broke. Nobody may touch her throat, not even a lover."
+    },
+    {
+      "point": 84,
+      "kind": "old-event",
+      "text": "The king's soldiers burned the chapel at Ostrow with Vesna's sister Ilse, a nurse, and the wounded inside. The next day Vesna hanged nineteen soldiers who had surrendered from the bridge. She is not sorry."
+    },
+    {
+      "point": 86,
+      "kind": "fact",
+      "text": "Vesna has Renn's sealed order to burn Ostrow sewn into the lining of her left boot. Four hundred townspeople died, and Renn blamed her for it."
+    },
+    {
+      "point": 88,
+      "kind": "promise",
+      "text": "Vesna has told Dane her secret. The eleven people she told before him are dead."
+    },
+    {
+      "point": 92,
+      "kind": "scene-change",
+      "text": "The next evening they arrive at an inn called the Drowned Monk."
+    },
+    {
+      "point": 96,
+      "kind": "fact",
+      "text": "The only room left at the Drowned Monk has one bed."
+    },
+    {
+      "point": 100,
+      "kind": "fact",
+      "text": "Vesna picked the lock of her cuffs with Dane's needle after the mill, and hid it from him for more than a week."
+    },
+    {
+      "point": 108,
+      "kind": "old-event",
+      "text": "At the inn, Dane throws the chain out of the window and tells Vesna she is free to go. She stays, and she kisses him first."
+    },
+    {
+      "point": 114,
+      "kind": "promise",
+      "text": "Dane promises never to touch Vesna's throat. If she taps him twice, he stops, whatever they are doing."
+    },
+    {
+      "point": 118,
+      "kind": "fact",
+      "text": "Vesna has a tattoo on her left hip. It was meant to be a wolf, but it looks like a goose. Dane sees it the first time she undresses for him."
+    },
+    {
+      "point": 124,
+      "kind": "old-event",
+      "text": "Dane and Vesna have sex for the first time, at the Drowned Monk. She is on top, and it is the first time she calls him Dane instead of Merrick."
+    },
+    {
+      "point": 128,
+      "kind": "mood-turn",
+      "text": "After they make love for the first time, Vesna laughs until she cries, and lets him see it."
+    },
+    {
+      "point": 132,
+      "kind": "old-event",
+      "text": "Vesna's husband Tomas sold her to the king's men for a house with a garden. She killed him in their bed with his own razor while he slept."
+    },
+    {
+      "point": 140,
+      "kind": "old-event",
+      "text": "Dane tells Vesna that he wrote to the captain of the guard in Auren and told him their road. He sent the letter two days before the inn."
+    },
+    {
+      "point": 144,
+      "kind": "mood-turn",
+      "text": "Vesna goes cold: Dane wrote a letter about her, as her husband did, and the captain it went to works for Renn."
+    },
+    {
+      "point": 150,
+      "kind": "old-event",
+      "text": "In the inn yard, Captain Sorrel shoots Vesna through the right shoulder with a crossbow. Dane kills him with a knife under the jaw."
+    },
+    {
+      "point": 154,
+      "kind": "scene-change",
+      "text": "That night they reach an empty hunter's cabin deep in the forest."
+    },
+    {
+      "point": 158,
+      "kind": "old-event",
+      "text": "In the cabin, Dane burns the wound in Vesna's shoulder closed with a hot knife."
+    },
+    {
+      "point": 164,
+      "kind": "scene-change",
+      "text": "Three days later, in the cabin, Vesna's fever is gone."
+    },
+    {
+      "point": 168,
+      "kind": "mood-turn",
+      "text": "Vesna is still angry about the letter, but she sees a difference: Tomas hid his, and Dane told her about his."
+    },
+    {
+      "point": 176,
+      "kind": "scene-change",
+      "text": "A week later, still at the cabin, Vesna is well enough to practice with a sword in her left hand."
+    },
+    {
+      "point": 178,
+      "kind": "fact",
+      "text": "After the crossbow wound, Vesna can't lift her right arm above her chest. She learns to fight with her left hand."
+    },
+    {
+      "point": 186,
+      "kind": "mood-turn",
+      "text": "In the cabin, more than a week after the escape, Vesna tells Dane she is no longer angry about the letter, only scared."
+    },
+    {
+      "point": 194,
+      "kind": "old-event",
+      "text": "Dane and Vesna make love again in the cabin, slowly and without anger, after she says she has forgiven him."
+    },
+    {
+      "point": 196,
+      "kind": "old-event",
+      "text": "They break the bed in the cabin while making love. One side drops to the floor."
+    },
+    {
+      "point": 200,
+      "kind": "mood-turn",
+      "text": "Dane tells Vesna he loves her. She cannot say it back, but she cries in front of him and answers \"Noted\"."
+    },
+    {
+      "point": 202,
+      "kind": "scene-change",
+      "text": "The next morning in the cabin, they talk about where to go."
+    },
+    {
+      "point": 204,
+      "kind": "fact",
+      "text": "Vesna dreams of having a pear orchard, as her grandmother did."
+    },
+    {
+      "point": 206,
+      "kind": "promise",
+      "text": "Vesna decides to go to Auren by her own choice and read Renn's order out loud at the trial."
+    },
+    {
+      "point": 214,
+      "kind": "promise",
+      "text": "Vesna plans not to kill Renn. She wants him to live and be ashamed."
+    },
+    {
+      "point": 216,
+      "kind": "scene-change",
+      "text": "Five days later they stop in the village of Fenwick because the horse has lost a shoe."
+    },
+    {
+      "point": 220,
+      "kind": "old-event",
+      "text": "In Fenwick, Orrin Tull and three men take Dane and tie him to a chair in the cellar under the bakery."
+    },
+    {
+      "point": 226,
+      "kind": "old-event",
+      "text": "Tull pulls out two of the fingernails on Dane's right hand with pliers. Dane does not give Vesna up, and keeps saying she drowned."
+    },
+    {
+      "point": 232,
+      "kind": "old-event",
+      "text": "Vesna kills Tull's three men in the cellar and cuts off Tull's hand with an axe. Two of her ribs are broken."
+    },
+    {
+      "point": 234,
+      "kind": "mood-turn",
+      "text": "This time Vesna asks Dane whether the prisoner lives, instead of deciding for him as she did at the mill."
+    },
+    {
+      "point": 236,
+      "kind": "old-event",
+      "text": "Dane kills Orrin Tull with the axe, in two blows. Vesna refuses to look away."
+    },
+    {
+      "point": 240,
+      "kind": "scene-change",
+      "text": "That night they sleep in a hayloft, miles from Fenwick."
+    },
+    {
+      "point": 244,
+      "kind": "old-event",
+      "text": "In the hayloft, the night after Tull's death, Vesna tells Dane for the first time that she loves him."
+    },
+    {
+      "point": 250,
+      "kind": "scene-change",
+      "text": "Five days later they are hiding with a troupe of traveling actors, who perform a play called The Butcher of Ostrow."
+    },
+    {
+      "point": 252,
+      "kind": "fact",
+      "text": "In the actors' play, Vesna is played by a large man with a beard, in a dress."
+    },
+    {
+      "point": 262,
+      "kind": "old-event",
+      "text": "Dane and Vesna get through the checkpoint in the actors' cart, hidden under costumes. The soldiers' drawing of Vesna has a beard."
+    },
+    {
+      "point": 264,
+      "kind": "scene-change",
+      "text": "Four days later they reach the hill above Auren, in the first snow of winter."
+    },
+    {
+      "point": 264,
+      "kind": "fact",
+      "text": "At twenty, Vesna was a soldier on the king's side, and Auren threw flowers at her."
+    },
+    {
+      "point": 266,
+      "kind": "fact",
+      "text": "The trial is the next day at noon."
+    },
+    {
+      "point": 268,
+      "kind": "scene-change",
+      "text": "They spend the night before the trial in a private room in a bathhouse in Auren."
+    },
+    {
+      "point": 274,
+      "kind": "old-event",
+      "text": "The night before the trial, Dane and Vesna make love in the bath, slowly, because she wants to remember it."
+    },
+    {
+      "point": 276,
+      "kind": "mood-turn",
+      "text": "In the bath, Vesna puts Dane's hand on her throat herself, for the first time since she was hanged. Only he may do it."
+    },
+    {
+      "point": 280,
+      "kind": "scene-change",
+      "text": "Later the same night they lie in bed in the bathhouse room."
+    },
+    {
+      "point": 284,
+      "kind": "promise",
+      "text": "Vesna ties a piece of the black thread from his stitches around Dane's finger as a ring. If she is alive after the trial, she will marry him."
+    },
+    {
+      "point": 292,
+      "kind": "scene-change",
+      "text": "The next morning, an hour before the trial, they stand on the steps of the court in Auren."
+    },
+    {
+      "point": 294,
+      "kind": "promise",
+      "text": "Dane gives Vesna the key, leaves the cuffs unlocked, and leaves the horse behind the fountain in case she has to run."
+    },
+    {
+      "point": 296,
+      "kind": "old-event",
+      "text": "On the steps of the court, Chancellor Renn sees that Vesna is alive."
+    },
+    {
+      "point": 300,
+      "kind": "promise",
+      "text": "If Vesna hangs, Dane is to plant a pear tree for her. If she lives, he cooks soup."
+    }
+  ]
+}
