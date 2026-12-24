@@ -7,6 +7,7 @@ import { RELATIONSHIP_LEVELS, USER, type Message, type Relationship } from "../s
 import { MAX_ENTRIES_SHOWN, type SimulationValues } from "./constants";
 import { applyEmotionProposal, createInitialEmotions, type Emotions } from "./emotions";
 import { foldMemory, type CurrentMemory } from "./fold";
+import { applyGrudgeMoves, listKnownGrudges, resolveGrudges, type HeldGrudge } from "./grudges";
 import { findPerson, isSameName, type StoryCast } from "./people";
 import { findOthers, listChanges, parseAppraisal, type RelationshipChange } from "./pipeline";
 import { composePrompt, writeBeliefTask, writeReflectTask, writeSummaryTask, type ReferencedText } from "./prompts";
@@ -195,7 +196,18 @@ function hasChange(change: Readonly<Relationship>): boolean {
 function moveEmotions(
   { cast, values, isBounded }: Pick<ReflectionInput, "cast" | "values" | "isBounded">,
   current: Emotions,
-  { changes, mood, company }: { changes: readonly RelationshipChange[]; mood: string; company: ReadonlySet<string> },
+  {
+    changes,
+    mood,
+    company,
+    grudges,
+  }: {
+    changes: readonly RelationshipChange[];
+    mood: string;
+    company: ReadonlySet<string>;
+    /** The grudges as they stand after the exchange. */
+    grudges: readonly HeldGrudge[];
+  },
 ): Emotions {
   let next: Emotions = { ...current, mood: clip(mood, STORED_TEXT).trim() || current.mood };
   for (const person of [USER, ...cast.others.map(({ id }) => id)]) {
@@ -212,6 +224,7 @@ function moveEmotions(
         driftAfterQuietReplies: values.driftAfterQuietReplies,
         isBounded,
         canDrift: company.has(person),
+        isHeld: grudges.some(({ entry }) => entry.person === person && entry.status === "open"),
       },
     );
   }
@@ -401,6 +414,7 @@ export async function workOutReflection(
       MAX_ENTRIES_SHOWN,
     ),
   );
+  const knownGrudges = listKnownGrudges(memory);
   const writer = createVersionWriter(deps, cast, reply.id);
 
   const reflect = async () => {
@@ -414,7 +428,7 @@ export async function workOutReflection(
       cast,
       summary,
       recent,
-      notes: { scene: memory.scene?.entry, emotions, reference },
+      notes: { scene: memory.scene?.entry, grudges: knownGrudges.map(({ entry }) => entry), emotions, reference },
       task,
     });
     const request = { model, name: "reflection", ...prompt, signal };
@@ -470,10 +484,16 @@ export async function workOutReflection(
   }
   const episodeMessageIds = exchange.map(({ id }) => id).slice(-STORED_IDS);
   const episodes = answer.episodes.filter(({ text }) => text.trim()).slice(0, values.maxNewEpisodes);
-  for (const { text, importance, intensity } of episodes) {
-    writer.write(deps.ids(), {
+  const written = episodes.map(({ text, importance, intensity }) => ({
+    importance,
+    intensity,
+    entryId: deps.ids(),
+    text: clip(text.trim(), STORED_TEXT),
+  }));
+  for (const { entryId, text, importance, intensity } of written) {
+    writer.write(entryId, {
       kind: "episode",
-      text: clip(text.trim(), STORED_TEXT),
+      text,
       messageIds: episodeMessageIds,
       importance,
       intensity,
@@ -484,14 +504,38 @@ export async function workOutReflection(
   // The change Speak was told about, kept in the reply's thoughts. An edited reply, whose thoughts the edit
   // dropped, an imported one, one from a run without Appraise, and what a quiet character heard have none, and
   // Reflect's own is used.
-  const proposal = (isQuiet ? undefined : parseAppraisal(reply.thoughts)) ?? {
+  const appraisal = isQuiet ? undefined : parseAppraisal(reply.thoughts);
+  const proposal = appraisal ?? {
     ...answer,
     others: "others" in answer ? findOthers(cast, answer.others) : undefined,
   };
+  // Behind a grudge goes the episode of this exchange that affected the character the most. Reflect's own
+  // grudges also stand in when an earlier edit took back one the appraisal moves.
+  const behind = [...written].sort((a, b) => b.intensity - a.intensity || b.importance - a.importance)[0]?.entryId;
+  const changedGrudges =
+    (appraisal?.grudges && applyGrudgeMoves(memory.grudges, appraisal.grudges, behind)) ??
+    applyGrudgeMoves(
+      memory.grudges,
+      resolveGrudges(cast, {
+        known: knownGrudges,
+        changes: answer.grudges,
+        limit: values.maxNewGrudges,
+        ids: deps.ids,
+      }),
+      behind,
+    ) ??
+    [];
+  for (const { entryId, entry } of changedGrudges) {
+    writer.write(entryId, entry);
+  }
   const nextEmotions = moveEmotions(input, emotions, {
     changes: listChanges(proposal),
     mood: proposal.mood,
     company: isQuiet ? new Set() : listCompany(cast, { exchange, scene }),
+    grudges: [
+      ...memory.grudges.filter(({ entryId }) => !changedGrudges.some((changed) => changed.entryId === entryId)),
+      ...changedGrudges,
+    ],
   });
   if (newSummary) {
     writer.write(SINGLE_ENTRY_IDS.summary, { kind: "summary", ...newSummary });

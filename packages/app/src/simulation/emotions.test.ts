@@ -160,4 +160,29 @@ describe("emotions", () => {
     expect(toward(after).levels).toEqual({ trust: 2, affection: 1, tension: 0 });
     expect(toward(after).quietReplies.trust).toBe(STARTING_VALUES.driftAfterQuietReplies - 1);
   });
+
+  it("does not recover while a grudge is open, and counts no quiet reply toward it", () => {
+    const rest = { trust: 1, affection: 1, tension: -1 };
+    let state = emotions({ trust: -2, affection: 0, tension: 2 });
+    for (let reply = 0; reply < 20; reply++) {
+      state = applyEmotionProposal(state, { person: USER, change: NO_CHANGE, mood: "" }, rest, {
+        ...BOUNDED,
+        isHeld: true,
+      });
+    }
+    expect(toward(state)).toEqual(feelings(USER, { trust: -2, affection: 0, tension: 2 }));
+  });
+
+  it("still cools while a grudge is open, and still moves for a reason", () => {
+    const held = { ...BOUNDED, isHeld: true };
+    const rest = { trust: -1, affection: 0, tension: 1 };
+    let state = emotions({ trust: 0, affection: 1, tension: 0 }, STARTING_VALUES.driftAfterQuietReplies - 1);
+
+    state = applyEmotionProposal(state, { person: USER, change: NO_CHANGE, mood: "" }, rest, held);
+    expect(toward(state).levels).toEqual({ trust: -1, affection: 0, tension: 1 });
+
+    const change = { trust: 1, affection: 1, tension: -1 };
+    state = applyEmotionProposal(state, { person: USER, change, mood: "" }, rest, held);
+    expect(toward(state).levels).toEqual({ trust: 0, affection: 1, tension: 0 });
+  });
 });

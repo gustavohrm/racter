@@ -1,4 +1,6 @@
 import {
+  GRUDGE_DEPTHS,
+  GRUDGE_STATUSES,
   INTENTION_STATUSES,
   PRESENT_ITEM_MAX,
   PRESENT_MAX,
@@ -26,6 +28,10 @@ export type FieldName =
   | "intensity"
   | "holder"
   | "status"
+  | "against"
+  | "depth"
+  | "mends"
+  | "stage"
   | "trust"
   | "affection"
   | "tension";
@@ -73,6 +79,12 @@ export function optionsOf(name: FieldName, circle: MemoryCircle): readonly strin
       return [circle.self.id, ...circle.others.map(({ id }) => id)];
     case "status":
       return INTENTION_STATUSES;
+    case "against":
+      return circle.others.map(({ id }) => id);
+    case "depth":
+      return GRUDGE_DEPTHS;
+    case "stage":
+      return GRUDGE_STATUSES;
     case "trust":
     case "affection":
     case "tension":
@@ -112,6 +124,14 @@ export function fieldsOf(kind: MemoryKind, circle: MemoryCircle): Field[] {
         { name: "holder", type: "select" },
         { name: "status", type: "select" },
       ];
+    case "grudge":
+      return [
+        { name: "text", type: "area", max: SHORT_TEXT_MAX },
+        { name: "against", type: "select" },
+        { name: "depth", type: "select" },
+        { name: "mends", type: "area", max: SHORT_TEXT_MAX },
+        { name: "stage", type: "select" },
+      ];
     case "summary":
       return [{ name: "text", type: "area", max: SUMMARY_TEXT_MAX }];
     case "fact":
@@ -139,6 +159,14 @@ export function toDraft(entry: MemoryEntry, circle: MemoryCircle): Draft {
       return { text: entry.text, importance: String(entry.importance), intensity: String(entry.intensity) };
     case "intention":
       return { text: entry.text, holder: entry.holder, status: entry.status };
+    case "grudge":
+      return {
+        text: entry.text,
+        against: entry.person,
+        depth: entry.depth,
+        mends: entry.mends,
+        stage: entry.status,
+      };
     case "summary":
     case "fact":
     case "belief":
@@ -209,6 +237,15 @@ export function fromDraft(draft: Draft, entry: MemoryEntry, circle: MemoryCircle
         text: draft.text ?? entry.text,
         holder: draft.holder || entry.holder,
         status: pick(draft.status, INTENTION_STATUSES, entry.status),
+      };
+    case "grudge":
+      return {
+        ...entry,
+        text: draft.text ?? entry.text,
+        person: draft.against || entry.person,
+        depth: pick(draft.depth, GRUDGE_DEPTHS, entry.depth),
+        mends: draft.mends ?? entry.mends,
+        status: pick(draft.stage, GRUDGE_STATUSES, entry.status),
       };
     case "summary":
     case "fact":

@@ -63,6 +63,7 @@ export function appraisal(overrides: Partial<Appraisal> = {}): Appraisal {
     action: "Asks who sails it.",
     relationshipChange: { trust: 0, affection: 0, tension: 0 },
     changeCause: "",
+    grudges: [],
     mood: "Watchful",
     ...overrides,
   };
@@ -74,6 +75,7 @@ export function reflection(overrides: Partial<Reflection> = {}): Reflection {
     episodes: [],
     facts: [],
     intentions: [],
+    grudges: [],
     relationshipChange: { trust: 0, affection: 0, tension: 0 },
     changeCause: "",
     mood: "Calm",

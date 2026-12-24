@@ -94,6 +94,23 @@ export const IntentionSchema = object({
   status: oneOf(INTENTION_STATUSES),
 });
 
+/** From the lightest: a grudge opened again after it was forgiven goes one deeper. */
+export const GRUDGE_DEPTHS = ["slight", "hurt", "betrayal"] as const;
+export const GRUDGE_STATUSES = ["open", "softened", "forgiven"] as const;
+
+export const GrudgeSchema = object({
+  /** Who it is against: `USER`, or a character's id. */
+  person: ID,
+  /** What they did. */
+  text: SHORT_TEXT,
+  /** The episodes behind it. */
+  episodeIds: IDS,
+  depth: oneOf(GRUDGE_DEPTHS),
+  /** What would mend it. */
+  mends: SHORT_TEXT,
+  status: oneOf(GRUDGE_STATUSES),
+});
+
 export const MemoryEntrySchema = tagged("kind", {
   scene: SceneSchema,
   summary: SummarySchema,
@@ -102,6 +119,7 @@ export const MemoryEntrySchema = tagged("kind", {
   fact: FactSchema,
   belief: BeliefSchema,
   intention: IntentionSchema,
+  grudge: GrudgeSchema,
 });
 export type MemoryEntry = Infer<typeof MemoryEntrySchema>;
 export type MemoryKind = MemoryEntry["kind"];

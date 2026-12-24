@@ -10,7 +10,7 @@ import {
   type Validator,
 } from "@codenhub/validation";
 
-import { INTENTION_STATUSES } from "../memory/schema";
+import { GRUDGE_DEPTHS, GRUDGE_STATUSES, INTENTION_STATUSES } from "../memory/schema";
 import { CAST_MAX, DIRECTIONS_MAX, ID } from "../stories/schema";
 
 /*
@@ -34,6 +34,35 @@ const RelationshipChangeSchema = object({ trust: CHANGE, affection: CHANGE, tens
 /** The change toward each other member of the cast, by name. */
 const OTHERS = array(object({ name: PERSON_NAME, relationshipChange: RelationshipChangeSchema }), { max: 16 });
 
+/** A grudge that starts, with an empty reference, or a known one that moves. */
+const GrudgeChangeSchema = object({
+  ref: REF,
+  person: PERSON_NAME,
+  text: TEXT,
+  depth: oneOf(GRUDGE_DEPTHS),
+  mends: TEXT,
+  status: oneOf(GRUDGE_STATUSES),
+});
+export type GrudgeChange = Infer<typeof GrudgeChangeSchema>;
+const GRUDGES = array(GrudgeChangeSchema, { max: 30 });
+
+/** The most a new grudge's text, and what would mend it, may hold, so a reply's thoughts can keep both whole. */
+export const GRUDGE_NEW_TEXT_MAX = 1000;
+
+/** A grudge that started or moved, as code settled it and a reply's thoughts keep it. */
+const GrudgeMoveSchema = object({
+  /** The grudge's entry in memory, which a new one gets here. */
+  id: ID,
+  isNew: boolean(),
+  person: ID,
+  text: string({ max: GRUDGE_NEW_TEXT_MAX }),
+  depth: oneOf(GRUDGE_DEPTHS),
+  mends: string({ max: GRUDGE_NEW_TEXT_MAX }),
+  /** Where it stands after the move. */
+  status: oneOf(GRUDGE_STATUSES),
+});
+export type GrudgeMove = Infer<typeof GrudgeMoveSchema>;
+
 /** Recall: what the character would think of in this moment, as short queries. */
 export const RecallAnswerSchema = object({
   queries: array(string({ min: 1, max: 300 }), { max: 8 }),
@@ -54,10 +83,11 @@ const AppraisalShape = {
 /** The references of the directions it followed. */
 const FOLLOWED = array(REF, { max: 2 * DIRECTIONS_MAX });
 
-const AppraisalSchema = object(AppraisalShape);
-const CastAppraisalSchema = object({ ...AppraisalShape, others: OTHERS });
-const DirectedAppraisalSchema = object({ ...AppraisalShape, directions: FOLLOWED });
-const DirectedCastAppraisalSchema = object({ ...AppraisalShape, others: OTHERS, directions: FOLLOWED });
+const AppraisalAnswerShape = { ...AppraisalShape, grudges: GRUDGES };
+const AppraisalSchema = object(AppraisalAnswerShape);
+const CastAppraisalSchema = object({ ...AppraisalAnswerShape, others: OTHERS });
+const DirectedAppraisalSchema = object({ ...AppraisalAnswerShape, directions: FOLLOWED });
+const DirectedCastAppraisalSchema = object({ ...AppraisalAnswerShape, others: OTHERS, directions: FOLLOWED });
 
 export type AppraisalAnswer = Infer<typeof AppraisalSchema> & {
   others?: Infer<typeof OTHERS>;
@@ -78,10 +108,11 @@ export function appraisalSchemaFor({
   return hasDirections ? DirectedAppraisalSchema : AppraisalSchema;
 }
 
-/** An appraisal as a reply's thoughts keep it, with the other characters by id. */
+/** An appraisal as a reply's thoughts keep it, with the other characters by id and the grudges as they moved. */
 export const StoredAppraisalSchema = object({
   ...AppraisalShape,
   others: optional(array(object({ person: ID, relationshipChange: RelationshipChangeSchema }), { max: CAST_MAX })),
+  grudges: optional(array(GrudgeMoveSchema, { max: 100 })),
 });
 export type Appraisal = Infer<typeof StoredAppraisalSchema>;
 
@@ -116,6 +147,7 @@ const ReflectionShape = {
     }),
     { max: 30 },
   ),
+  grudges: GRUDGES,
   relationshipChange: RelationshipChangeSchema,
   changeCause: TEXT,
   mood: TEXT,

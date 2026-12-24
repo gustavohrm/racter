@@ -23,6 +23,7 @@ const DRAFT = {
   voice: "Quiet",
   limits: "Stays near the light",
   underStress: "Counts the waves",
+  forgiveness: "Slowly, and brings it up for years",
   temperament: { mood: "Calm", relationship: { trust: 1, affection: 0, tension: -1 } },
 };
 // An obviously fake value: no provider could have issued it.
@@ -198,6 +199,17 @@ describe("drafting a personality", () => {
     });
   });
 
+  it("drafts how they forgive, and asks again when the draft leaves it out", async () => {
+    const { forgiveness, ...incomplete } = DRAFT;
+    const { services, ready } = setup({ objectReplies: [incomplete, DRAFT] });
+    await ready;
+    renderEditor(services);
+    await fillBasics();
+    await userEvent.click(screen.getByRole("button", { name: "Draft personality" }));
+
+    expect(await screen.findByLabelText("How they forgive")).toHaveValue(forgiveness);
+  });
+
   it("keeps everything the author typed when the draft fails", async () => {
     const { services, ready } = setup({ objectReplies: [{ raw: "not json at all" }, { raw: "still not" }] });
     await ready;
@@ -260,6 +272,26 @@ describe("drafting a personality", () => {
       expect(saved?.scenario).toBeUndefined();
       expect(saved?.openingMessage).toBeUndefined();
     });
+  });
+});
+
+describe("a character written before how they forgive was asked", () => {
+  it("opens as it is, and keeps it once it is written", async () => {
+    const { services } = setup();
+    await services.storage.characters.put(character({ id: "c1" }));
+    const { unmount } = renderEditor(services, "/characters/c1");
+    expect(await screen.findByText("Under stress")).toBeVisible();
+    expect(screen.queryByText("How they forgive")).not.toBeInTheDocument();
+    unmount();
+
+    renderEditor(services, "/characters/c1/edit");
+    const field = await screen.findByLabelText("How they forgive");
+    expect(field).toHaveValue("");
+    await userEvent.type(field, "Never.");
+    await userEvent.click(screen.getByRole("button", { name: "Save character" }));
+
+    expect(await screen.findByText("Never.")).toBeVisible();
+    expect((await services.storage.characters.get("c1"))?.personality.forgiveness).toBe("Never.");
   });
 });
 

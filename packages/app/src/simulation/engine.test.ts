@@ -358,6 +358,24 @@ describe("the baseline", () => {
     return lastContent(playground.provider.requests[0]!);
   }
 
+  it("counts the grudges, which always go, against the notes' budget", async () => {
+    const grudge: MemoryEntry = {
+      kind: "grudge",
+      person: USER,
+      text: "g".repeat(800),
+      episodeIds: [],
+      depth: "hurt",
+      mends: "m".repeat(600),
+      status: "open",
+    };
+    const text = "f".repeat(200);
+
+    expect(await baselineNotes(1_500, [fact(text)])).toContain(text);
+    const notes = await baselineNotes(1_500, [fact(text), grudge]);
+    expect(notes).toContain(grudge.text);
+    expect(notes).not.toContain(text);
+  });
+
   it("puts every episode and fact in the notes when they fit, not only the latest", async () => {
     const episodes = Array.from({ length: 13 }, (_, index) => episode(`Episode ${index + 1}.`));
     const facts = Array.from({ length: 41 }, (_, index) => fact(`Fact ${index + 1}.`));

@@ -42,6 +42,7 @@ export interface CurrentMemory {
   facts: CurrentFact[];
   beliefs: CurrentEntry<"belief">[];
   intentions: CurrentEntry<"intention">[];
+  grudges: CurrentEntry<"grudge">[];
 }
 
 type SingleKind = keyof typeof SINGLE_ENTRY_IDS;
@@ -93,6 +94,7 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
     facts: [],
     beliefs: [],
     intentions: [],
+    grudges: [],
   };
   const byFirstVersion = [...latest.entries()].sort(([a], [b]) => compareIds(first.get(a)!.id, first.get(b)!.id));
   for (const [entryId, version] of byFirstVersion) {
@@ -126,6 +128,9 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
         break;
       case "intention":
         memory.intentions.push({ ...current, entry });
+        break;
+      case "grudge":
+        memory.grudges.push({ ...current, entry });
         break;
     }
   }

@@ -56,7 +56,7 @@ export const RelationshipSchema = object({
 });
 export type Relationship = Infer<typeof RelationshipSchema>;
 
-export const PersonalitySchema = object({
+const PersonalityShape = {
   traits: PERSONALITY_TEXT,
   values: PERSONALITY_TEXT,
   fears: PERSONALITY_TEXT,
@@ -70,8 +70,17 @@ export const PersonalitySchema = object({
     /** Where each relationship level rests when nothing pushes it. */
     relationship: RelationshipSchema,
   }),
+};
+
+export const PersonalitySchema = object({
+  ...PersonalityShape,
+  /** How they forgive: what it takes, how long, and what they never forgive. Characters from before it have none. */
+  forgiveness: optional(PERSONALITY_TEXT),
 });
 export type Personality = Infer<typeof PersonalitySchema>;
+
+/** A personality as a draft writes it, with every part of it. */
+export const PersonalityDraftSchema = object({ ...PersonalityShape, forgiveness: PERSONALITY_TEXT });
 
 export const CharacterSchema = object({
   id: ID,

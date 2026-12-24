@@ -4,7 +4,8 @@ import { RELATIONSHIP_LEVELS, USER, type Message, type Relationship, type Story 
 import type { SimulationValues } from "./constants";
 import { feelingsToward, nameRelationshipStep, type Emotions } from "./emotions";
 import { joinNames, nameOf, type StoryCast } from "./people";
-import type { Appraisal } from "./schemas";
+import { directionRef, grudgeRef } from "./refs";
+import type { Appraisal, GrudgeMove } from "./schemas";
 
 /*
  * Every word Racter sends a model, in English, in one place.
@@ -12,8 +13,8 @@ import type { Appraisal } from "./schemas";
  * Each request starts with the same text, in the order docs/specs/simulation.md#cost gives: the character and
  * personality, the persona, the scenario, and the summary in the system message, then the recent messages,
  * the last of them marked as the cache breakpoint. What changes goes last, in one closing message: the scene,
- * what was recalled and the open intentions, the emotional state, the appraisal, the user's directions, and the
- * step's instruction.
+ * what was recalled, the open intentions and the grudges, the emotional state, the appraisal, the user's
+ * directions, and the step's instruction.
  *
  * A story of one character and a story of several are told apart by `cast.others`: with nobody else in it, every
  * prompt reads as a conversation between two, and with somebody, each message carries the name of who wrote it.
@@ -52,6 +53,8 @@ export interface PromptNotes {
   recalled?: readonly RecalledNote[];
   facts?: readonly string[];
   intentions?: readonly MemoryEntryOf<"intention">[];
+  /** In the order their references are given, the forgiven ones last. */
+  grudges?: readonly MemoryEntryOf<"grudge">[];
   emotions?: Emotions;
   appraisal?: Appraisal;
   /** Material only this step needs, such as the entries Reflect may revise, already written out. */
@@ -109,6 +112,7 @@ export function writeInstructions(cast: StoryCast, summary: string | undefined):
         `Voice: ${personality.voice}`,
         `Limits: ${personality.limits}`,
         `Under stress: ${personality.underStress}`,
+        ...(personality.forgiveness?.trim() ? [`How they forgive: ${personality.forgiveness}`] : []),
         `Temperament: ${personality.temperament.mood} At rest, toward ${others.length ? "anyone" : persona.name}: ${describeRelationship(personality.temperament.relationship)}.`,
       ].join("\n"),
     ),
@@ -132,11 +136,6 @@ export function writeInstructions(cast: StoryCast, summary: string | undefined):
     parts.push(`# The story so far\n${summary.trim()}`);
   }
   return parts.join("\n\n");
-}
-
-/** What a model answers with to name a direction, by its place among those in force. */
-export function directionRef(index: number): string {
-  return `d${index + 1}`;
 }
 
 /** The directions of one character, whose text goes to the model as the user wrote it. */
@@ -163,6 +162,16 @@ function writeDirections({ character: { name } }: StoryCast, directions: readonl
       ...ended.map((version) => `- ended, ${version}`),
     ].join("\n"),
   );
+}
+
+const DEPTH_WORDS = { slight: "a slight", hurt: "a hurt", betrayal: "a betrayal" } as const;
+
+function writeGrudge(
+  cast: StoryCast,
+  { person, text, depth, mends, status }: MemoryEntryOf<"grudge">,
+  index: number,
+): string {
+  return `[${grudgeRef(index)}] against ${nameOf(cast, person)}, ${DEPTH_WORDS[depth]}, ${status}: ${text}${mends.trim() ? ` What would mend it: ${mends}` : ""}`;
 }
 
 /** The notes and the task, in the fixed order. */
@@ -198,6 +207,9 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
         notes.intentions.map(({ text, holder }) => `- ${text} (${nameOf(cast, holder)}'s)`).join("\n"),
       ),
     );
+  }
+  if (notes.grudges?.length) {
+    parts.push(section("Grudges", notes.grudges.map((grudge, index) => writeGrudge(cast, grudge, index)).join("\n")));
   }
   if (notes.emotions) {
     const { emotions } = notes;
@@ -243,6 +255,22 @@ function writeChange(change: Readonly<Relationship>): string {
     .join(", ");
 }
 
+/** What became of a grudge, as in `forgives Ana "Read the letter aloud."`. */
+function writeGrudgeMove(cast: StoryCast, { isNew, person, text, depth, status }: GrudgeMove): string {
+  const about = `against ${nameOf(cast, person)}, ${DEPTH_WORDS[depth]}: "${text}"`;
+  if (isNew) {
+    return `starts one ${about}`;
+  }
+  switch (status) {
+    case "open":
+      return `holds again the one ${about}`;
+    case "softened":
+      return `softens on the one, but has not forgiven it, ${about}`;
+    case "forgiven":
+      return `lets go of the one ${about}`;
+  }
+}
+
 /** The appraisal as Speak and Check read it. */
 export function writeAppraisal(cast: StoryCast, appraisal: Appraisal): string {
   const changes = [{ person: USER, relationshipChange: appraisal.relationshipChange }, ...(appraisal.others ?? [])]
@@ -255,6 +283,9 @@ export function writeAppraisal(cast: StoryCast, appraisal: Appraisal): string {
     `Wants: ${appraisal.wants}`,
     `Does: ${appraisal.action}`,
     `Relationship: ${changes.join("; ") || "no change"}${appraisal.changeCause.trim() ? `, because ${appraisal.changeCause.trim()}` : ""}`,
+    ...(appraisal.grudges?.length
+      ? [`Grudges: ${appraisal.grudges.map((move) => writeGrudgeMove(cast, move)).join("; ")}`]
+      : []),
     `Mood: ${appraisal.mood}`,
   ].join("\n");
 }
@@ -263,6 +294,11 @@ const OUTSIDE = "Step outside the story for a moment; nothing you write here is 
 
 const CHANGE_RULE =
   "For trust, affection, and tension, give how many steps each should move because of this moment: -1, 0, or 1, and 0 unless something in the story causes it.";
+
+/** How grudges are asked for, which how the character forgives decides. */
+function writeGrudgeRule({ character: { name } }: StoryCast, maxNew: number): string {
+  return `"grudges", what ${name} starts to hold against somebody or lets go of, or an empty list, which it is most of the time. A new one, with an empty "ref", is only for something that crosses what ${name} values or fears, such as a promise broken or a secret told, never for every rude line: "person", who it is against, by name; "text", what they did, in one plain sentence that makes sense on its own; "depth", "slight", "hurt", or "betrayal"; "mends", what they could do or say in the story that would mend it; and "status", "open": at most ${count(maxNew, "new grudge")}. A known one is there only when it moves, with its "ref" and its new "status", and the rest as it was: "softened", and later "forgiven", for an apology, an act that costs something, time together, or an explanation that changes what happened, as much of it as how ${name} forgives asks for, and never for nothing; or "open" again when the same thing is done again. ${name} may say they forgive when they have not: give what they feel; `;
+}
 
 /** What the character is about to do, as in "Before Mara answers Ana's latest message". */
 function writeMoment({ character }: StoryCast, moment: Moment): string {
@@ -308,19 +344,21 @@ export function writeAppraiseTask(
     moment,
     hasTools,
     hasDirections,
+    maxNewGrudges,
     revision,
   }: {
     moment: Moment;
     hasTools: boolean;
     /** Whether any direction is in force, which the answer then says it followed or not. */
     hasDirections: boolean;
+    maxNewGrudges: number;
     revision?: { appraisal: Appraisal; note: string } | undefined;
   },
 ): string {
   const { character, persona } = cast;
   const isOfSeveral = cast.others.length > 0;
   const parts = [
-    `Think as ${character.name}, privately: ${isOfSeveral ? "nobody else ever" : `${persona.name} never`} sees this. Given who ${character.name} is, the scene, how they feel, their intentions, and what they recall, decide ${writeDecision(cast, moment)} Answer with: "notices", what ${character.name} notices; "feeling", how they feel about it and why; "wants", what they want now; "action", what they decide to do and say, in brief, the decision and not the prose; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what in the story causes that change, or an empty string; and "mood", their mood after this, in a sentence or two.`,
+    `Think as ${character.name}, privately: ${isOfSeveral ? "nobody else ever" : `${persona.name} never`} sees this. Given who ${character.name} is, the scene, how they feel, their intentions and grudges, and what they recall, decide ${writeDecision(cast, moment)} Answer with: "notices", what ${character.name} notices; "feeling", how they feel about it and why; "wants", what they want now; "action", what they decide to do and say, in brief, the decision and not the prose; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what in the story causes that change, or an empty string; ${writeGrudgeRule(cast, maxNewGrudges)}and "mood", their mood after this, in a sentence or two.`,
   ];
   if (hasDirections) {
     parts.push(
@@ -343,7 +381,7 @@ export function writeAppraiseTask(
 /** Check's instruction: a critic's verdict on the appraisal. */
 export function writeCheckTask(cast: StoryCast, { hasDirections }: { hasDirections: boolean }): string {
   const { character } = cast;
-  return `${OUTSIDE} Act as a critic of ${character.name}'s appraisal above. Does it contradict ${character.name}'s personality, the scene, the facts, or how they feel, such as a change of mood the story gives no cause for, a decision their limits rule out, or a fact they have wrong?${hasDirections ? " Following a direction is never a contradiction, whatever else it goes against." : ""} Answer with "verdict", "ok" or "contradiction", and "note": for a contradiction, one or two sentences saying what is wrong; for "ok", an empty string.`;
+  return `${OUTSIDE} Act as a critic of ${character.name}'s appraisal above. Does it contradict ${character.name}'s personality, the scene, the facts, or how they feel, such as a change of mood the story gives no cause for, a grudge let go for nothing or sooner than how they forgive allows, a decision their limits rule out, or a fact they have wrong?${hasDirections ? " Following a direction is never a contradiction, whatever else it goes against." : ""} Answer with "verdict", "ok" or "contradiction", and "note": for a contradiction, one or two sentences saying what is wrong; for "ok", an empty string.`;
 }
 
 function writeRequest({ character, persona }: StoryCast, moment: Moment): string {
@@ -409,7 +447,7 @@ export function writeReflectTask(
   }: {
     facts: readonly ReferencedText[];
     intentions: readonly ReferencedText[];
-    limits: Pick<SimulationValues, "maxNewEpisodes" | "maxNewFacts" | "maxNewIntentions">;
+    limits: Pick<SimulationValues, "maxNewEpisodes" | "maxNewFacts" | "maxNewIntentions" | "maxNewGrudges">;
     exchangeLength: number;
   },
 ): { reference: string; task: string } {
@@ -418,7 +456,7 @@ export function writeReflectTask(
   const people = joinNames([persona.name, ...cast.others.map(({ name }) => name)]);
   return {
     reference: [referenceList("Known facts", facts), referenceList("Known intentions", intentions)].join("\n\n"),
-    task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory.${isOfSeveral ? ` The latest exchange is the last ${count(exchangeLength, "message")} above.` : ""} Keep only what lasts, and never record again what the known facts and intentions already say. Answer with: "scene", where they are now ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation right now, such as an injury, the weather, a locked door, or who is holding what ("situation"); the scene is replaced each time, so the state of the moment goes there and nowhere else; "episodes", what happened in the latest exchange that ${character.name} would still remember days later, one per event, never an event from earlier messages, which is already recorded, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5: at most ${count(limits.maxNewEpisodes, "episode")}, or none; "facts", lasting truths about ${isOfSeveral ? people : persona.name}, the world, or other people that the known facts do not say, such as "the cat is called Tuppence", never a passing state such as who is holding what or where someone stands, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref": at most ${count(limits.maxNewFacts, "new fact")}, or none; "intentions", real plans, promises, and goals, ${isOfSeveral ? `with the name of whose it is, such as ${character.name}, as its "holder"` : `${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user")`}, never just what someone is about to do next, each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref": at most ${count(limits.maxNewIntentions, "new intention")}, or none; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what caused that change, or an empty string; and "mood", how ${character.name} feels now and why, in a sentence or two.`,
+    task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory.${isOfSeveral ? ` The latest exchange is the last ${count(exchangeLength, "message")} above.` : ""} Keep only what lasts, and never record again what the known facts and intentions already say. Answer with: "scene", where they are now ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation right now, such as an injury, the weather, a locked door, or who is holding what ("situation"); the scene is replaced each time, so the state of the moment goes there and nowhere else; "episodes", what happened in the latest exchange that ${character.name} would still remember days later, one per event, never an event from earlier messages, which is already recorded, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5: at most ${count(limits.maxNewEpisodes, "episode")}, or none; "facts", lasting truths about ${isOfSeveral ? people : persona.name}, the world, or other people that the known facts do not say, such as "the cat is called Tuppence", never a passing state such as who is holding what or where someone stands, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref": at most ${count(limits.maxNewFacts, "new fact")}, or none; "intentions", real plans, promises, and goals, ${isOfSeveral ? `with the name of whose it is, such as ${character.name}, as its "holder"` : `${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user")`}, never just what someone is about to do next, each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref": at most ${count(limits.maxNewIntentions, "new intention")}, or none; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what caused that change, or an empty string; ${writeGrudgeRule(cast, limits.maxNewGrudges)}and "mood", how ${character.name} feels now and why, in a sentence or two.`,
   };
 }
 

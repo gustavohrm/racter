@@ -15,10 +15,10 @@ import {
 } from "./constants";
 import { boundChange, createInitialEmotions, type Emotions } from "./emotions";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
+import { listHeldGrudges, listKnownGrudges, resolveGrudges } from "./grudges";
 import { findPerson, nameOf, type StoryCast } from "./people";
 import {
   composePrompt,
-  directionRef,
   writeAppraiseTask,
   writeBaselineReference,
   writeCheckTask,
@@ -30,6 +30,7 @@ import {
   type RecalledNote,
 } from "./prompts";
 import { LATEST_MESSAGE_WEIGHT, rankMemories, type RankedMemory } from "./recall";
+import { cleanRef, directionRef } from "./refs";
 import {
   appraisalSchemaFor,
   CheckAnswerSchema,
@@ -109,12 +110,18 @@ const MAX_MESSAGE_TEXT = 100_000;
 const MAX_THOUGHT_APPRAISAL = 10_000;
 const MAX_THOUGHT_RECALLED = 2000;
 
+/** The most of an appraisal's room its grudges may take. A reply moves one or two, which take far less. */
+const MAX_THOUGHT_GRUDGES = MAX_THOUGHT_APPRAISAL / 2;
+
 /**
- * Keeps an appraisal for the details panel, as JSON in the message's thoughts, shortened field by field when it
- * would not fit.
+ * Keeps an appraisal for the details panel and for Reflect, as JSON in the message's thoughts, shortened field by
+ * field when it would not fit. Grudges are kept whole or, past their share, left out, and Reflect's own are used.
  */
 export function serializeAppraisal(appraisal: Appraisal): string {
   const fitted = { ...appraisal };
+  if (JSON.stringify(fitted.grudges ?? []).length > MAX_THOUGHT_GRUDGES) {
+    delete fitted.grudges;
+  }
   const textFields = ["notices", "feeling", "wants", "action", "changeCause", "mood"] as const;
   let json = JSON.stringify(fitted);
   while (json.length > MAX_THOUGHT_APPRAISAL) {
@@ -185,18 +192,19 @@ function openIntentions(memory: CurrentMemory) {
   return memory.intentions.filter(({ entry }) => entry.status === "open").map(({ entry }) => entry);
 }
 
-// The baseline's notes, in the order docs/specs/evaluation.md#versions gives: the scene and the emotional state,
-// then the facts and open intentions, the beliefs, and the episodes, each kind newest first, until the next entry
+// The baseline's notes, in the order docs/specs/evaluation.md#versions gives: the scene, the emotional state, and
+// the grudges, then the facts and open intentions, the beliefs, and the episodes, each kind newest first, until the next entry
 // does not fit. Entries are measured by their text, headings aside; each kind keeps the order it was written in.
 function selectBaselineMemory(
   memory: CurrentMemory,
   { budget, notes }: { budget: number; notes: PromptNotes },
 ): { facts: string[]; intentions: MemoryEntryOf<"intention">[]; beliefs: string[]; episodes: string[] } {
-  const { scene, emotions } = notes;
+  const { scene, emotions, grudges = [] } = notes;
   let left =
     budget -
     (scene ? scene.place.length + scene.time.length + scene.situation.length + scene.present.join().length : 0) -
-    (emotions?.mood.length ?? 0);
+    (emotions?.mood.length ?? 0) -
+    grudges.reduce((sum, { text, mends }) => sum + text.length + mends.length, 0);
   let isFull = false;
   function fill<T extends { text: string }>(entries: readonly T[]): T[] {
     const kept: T[] = [];
@@ -262,7 +270,7 @@ function writeDirectionHistory(directions: readonly Direction[], messages: reado
 /** The directions an appraisal says it followed, each once, whatever else it answered with. */
 function findFollowed(inForce: readonly { text: string }[], refs: readonly string[]): string[] {
   const texts = refs.flatMap((ref) => {
-    const index = inForce.findIndex((_, at) => directionRef(at) === ref.replaceAll(/[[\]\s]/g, "").toLowerCase());
+    const index = inForce.findIndex((_, at) => directionRef(at) === cleanRef(ref));
     return index < 0 ? [] : [inForce[index]!.text];
   });
   return [...new Set(texts)];
@@ -332,9 +340,11 @@ export async function* runPipeline(
   const directions = listDirectionsFor(cast.story.directions, cast.character.id);
   const inForce = directions.filter(isInForce);
   const hasDirections = inForce.length > 0;
+  const known = listKnownGrudges(memory);
   const notes: PromptNotes = {
     scene: memory.scene?.entry,
     intentions: openIntentions(memory),
+    grudges: listHeldGrudges(memory).map(({ entry }) => entry),
     emotions: currentEmotions(memory, cast),
     directions: inForce.map(({ text }) => ({ text })),
   };
@@ -386,6 +396,8 @@ export async function* runPipeline(
       recalled = writeRecalledNotes(ranked, messages, recent);
     }
     const recallNotes: PromptNotes = { ...notes, recalled };
+    // What Appraise and Check can open again is there too.
+    const decisionNotes: PromptNotes = { ...recallNotes, grudges: known.map(({ entry }) => entry) };
 
     if (steps.appraise) {
       const hasTools = steps.tools && model.supports.tools;
@@ -395,11 +407,18 @@ export async function* runPipeline(
       const appraise = async (revision?: { appraisal: Appraisal; note: string }): Promise<Appraisal> => {
         const prompt = composePrompt({
           ...base,
-          notes: { ...recallNotes, directions: writeDirectionHistory(directions, messages) },
-          task: writeAppraiseTask(cast, { moment, hasTools, hasDirections, revision }),
+          notes: { ...decisionNotes, directions: writeDirectionHistory(directions, messages) },
+          task: writeAppraiseTask(cast, {
+            moment,
+            hasTools,
+            hasDirections,
+            maxNewGrudges: values.maxNewGrudges,
+            revision,
+          }),
         });
         const {
           others,
+          grudges,
           directions: refs = [],
           ...decided
         } = await deps.provider.generateObject({
@@ -411,7 +430,17 @@ export async function* runPipeline(
           signal,
         });
         followed = findFollowed(inForce, refs);
-        return { ...decided, ...(others ? { others: findOthers(cast, others) } : {}) };
+        return {
+          ...decided,
+          ...(others ? { others: findOthers(cast, others) } : {}),
+          // Settled here, so Check judges, Speak writes to, and Reflect applies the same moves.
+          grudges: resolveGrudges(cast, {
+            known,
+            changes: grudges,
+            limit: values.maxNewGrudges,
+            ids: deps.ids,
+          }),
+        };
       };
       yield { type: "thinking", step: "appraise" };
       appraisal = await appraise();
@@ -422,7 +451,7 @@ export async function* runPipeline(
           const facts = memory.facts.slice(-MAX_ENTRIES_SHOWN).map(({ entry }) => entry.text);
           const prompt = composePrompt({
             ...base,
-            notes: { ...recallNotes, facts, appraisal },
+            notes: { ...decisionNotes, facts, appraisal },
             task: writeCheckTask(cast, { hasDirections }),
           });
           // Each check reads the appraisal the previous one sent back, so they run in turn.

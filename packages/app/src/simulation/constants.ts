@@ -42,6 +42,9 @@ export const MAX_NEW_FACTS = 3;
 /** At most this many new intentions per reflection. */
 export const MAX_NEW_INTENTIONS = 2;
 
+/** At most this many new grudges per reply, or per reflection on what a quiet character heard. */
+export const MAX_NEW_GRUDGES = 1;
+
 /** At most this many messages from characters in a row, in a story that says nothing about it. */
 export const MAX_ROUND_MESSAGES = 3;
 
@@ -72,6 +75,7 @@ export interface SimulationValues {
   maxNewEpisodes: number;
   maxNewFacts: number;
   maxNewIntentions: number;
+  maxNewGrudges: number;
   maxRoundMessages: number;
   turnMessages: number;
   maxQuietMessages: number;
@@ -91,6 +95,7 @@ export const STARTING_VALUES: Readonly<SimulationValues> = Object.freeze({
   maxNewEpisodes: MAX_NEW_EPISODES,
   maxNewFacts: MAX_NEW_FACTS,
   maxNewIntentions: MAX_NEW_INTENTIONS,
+  maxNewGrudges: MAX_NEW_GRUDGES,
   maxRoundMessages: MAX_ROUND_MESSAGES,
   turnMessages: TURN_MESSAGES,
   maxQuietMessages: MAX_QUIET_MESSAGES,
@@ -145,5 +150,11 @@ export const LOT_ROUND_MESSAGES = 6;
 /** Turn sees the end of each message, at most this many characters of it: who it turns to is usually there. */
 export const TURN_MESSAGE_CHARACTERS = 2000;
 
-/** Check and Reflect see at most this many facts, and Reflect this many open intentions: the latest written. */
+/**
+ * Check and Reflect see at most this many facts, Reflect this many open intentions, and every step this many
+ * grudges that are not forgiven: the latest written.
+ */
 export const MAX_ENTRIES_SHOWN = 40;
+
+/** The steps that can open a grudge again see this many forgiven ones, the latest written. */
+export const FORGIVEN_GRUDGES_SHOWN = 5;

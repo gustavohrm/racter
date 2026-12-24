@@ -1621,6 +1621,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
                 ...memory.facts,
                 ...memory.beliefs,
                 ...memory.intentions,
+                ...memory.grudges,
               ].find((item) => item?.entryId === correction.entryId);
               if (!current) {
                 throw new SimulationError("simulation.not-found");

@@ -27,6 +27,9 @@ export interface MessageItemProps {
   isNew: boolean;
   /** Whether a tap brought its actions out, which only a touch screen needs. */
   isPicked: boolean;
+  /** Whether the reader was brought here from the details; it takes the focus, and tells when it loses it. */
+  isShown: boolean;
+  onLeave: () => void;
   onPick: () => void;
   /** What the message can be drafted from while it is edited, or none for one the player does not write. */
   getDrafting?: () => { getBrief: () => DraftBrief; answered: Answered | undefined; modelId: string };
@@ -69,6 +72,8 @@ export function MessageItem({
   isBusy,
   isNew,
   isPicked,
+  isShown,
+  onLeave,
   onPick,
   getDrafting,
   onEdit,
@@ -81,6 +86,7 @@ export function MessageItem({
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
   const [isCorrectingHeard, setIsCorrectingHeard] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const heardButton = useRef<HTMLButtonElement>(null);
@@ -100,6 +106,13 @@ export function MessageItem({
     }
     wasEditing.current = isEditing;
   }, [isEditing]);
+
+  useEffect(() => {
+    if (isShown) {
+      row.current?.scrollIntoView?.({ block: "center" });
+      row.current?.focus({ preventScroll: true });
+    }
+  }, [isShown]);
 
   async function save() {
     if (draft === undefined || !draft.trim()) {
@@ -129,7 +142,12 @@ export function MessageItem({
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- losing the focus only takes the mark away
     <li
+      ref={row}
+      tabIndex={isShown ? -1 : undefined}
+      data-shown={isShown ? "" : undefined}
+      onBlur={isShown ? onLeave : undefined}
       className={`message ${isUser ? "message-user" : "message-character"}`}
       data-author={message.author}
       data-new={isNew ? "" : undefined}

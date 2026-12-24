@@ -12,4 +12,5 @@ export const FACETS: readonly { id: Facet; icon: string; hue: number }[] = [
   { id: "voice", icon: "ic-phosphor-duotone-chat-teardrop-text", hue: 230 },
   { id: "limits", icon: "ic-phosphor-duotone-hand-palm", hue: 60 },
   { id: "underStress", icon: "ic-phosphor-duotone-lightning", hue: 110 },
+  { id: "forgiveness", icon: "ic-phosphor-duotone-bandaids", hue: 340 },
 ];

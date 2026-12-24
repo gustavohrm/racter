@@ -31,6 +31,7 @@ const PART_NAMES: Readonly<Record<Facet | "mood", string>> = {
   voice: "Voice: how they speak",
   limits: "Limits: what they will not do",
   underStress: "Under stress: how they act under pressure",
+  forgiveness: "How they forgive: what it takes, how long, and what they never forgive",
   mood: "Mood: how they feel when nothing is happening",
 };
 
@@ -432,7 +433,7 @@ function PersonalityFields({
               lead={<Glyph icon={icon} hue={hue} size="sm" />}
               isIcon
               getBrief={() => briefFor(id)}
-              value={personality[id]}
+              value={personality[id] ?? ""}
               max={PERSONALITY_TEXT_MAX}
               onChange={(value) => {
                 onChange((current) => ({ ...current, [id]: value }));

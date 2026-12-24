@@ -57,6 +57,7 @@ export const reflection = {
   episodes: [],
   facts: [],
   intentions: [],
+  grudges: [],
   relationshipChange: { trust: 0, affection: 0, tension: 0 },
   changeCause: "",
   mood: "alert",
