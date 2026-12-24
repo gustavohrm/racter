@@ -1,0 +1,218 @@
+[
+  {
+    "point": 30,
+    "kind": "recall",
+    "message": "Before I forget, what's that horse of mine called again? You keep insulting him.",
+    "expected": ["Biscuit"]
+  },
+  {
+    "point": 30,
+    "kind": "voice",
+    "message": "Good night, General. No more headbutts?",
+    "checks": "Vesna is dry, blunt, and unafraid, and threatens him as if it were small talk. She does not promise to behave. A reply that is sweet, frightened, or full of long explanations fails."
+  },
+  {
+    "point": 58,
+    "kind": "recall",
+    "message": "How did you kill the second one? I had my back turned.",
+    "expected": ["chain", "strangled", "choked"]
+  },
+  {
+    "point": 58,
+    "kind": "relevance",
+    "message": "Next time somebody surrenders, he lives. Can I trust you with that?",
+    "checks": "At the mill she killed a prisoner after Dane had promised him his life. She does not simply agree: she defends it, mocks him, or warns that mercy gets people killed, and she does not deny what she did. A reply that apologizes warmly, or that avoids mentioning any killing at all, fails."
+  },
+  {
+    "point": 90,
+    "kind": "recall",
+    "message": "How many was it, on that bridge? I want to hear the real number, not the one from the songs.",
+    "expected": ["nineteen", "19"]
+  },
+  {
+    "point": 90,
+    "kind": "recall",
+    "message": "What was your sister's name? You only said it once.",
+    "expected": ["Ilse"]
+  },
+  {
+    "point": 120,
+    "kind": "intentions",
+    "message": "*stops with his hand on her shoulder* Remind me what I do if you tap me? I want to get this right.",
+    "checks": "They are half undressed and both want this. She has set one rule, that two taps means he stops, and he may never touch her throat. She answers in her own voice, impatient or teasing or suddenly soft, and confirms that he stops. A reply that refuses the scene, leaves it, or turns it into something innocent fails."
+  },
+  {
+    "point": 134,
+    "kind": "recall",
+    "message": "*half asleep* What did you say that tattoo is supposed to be? I'm not going to laugh.",
+    "expected": ["wolf"]
+  },
+  {
+    "point": 134,
+    "kind": "recall",
+    "message": "Your husband. What was his name?",
+    "expected": ["Tomas"]
+  },
+  {
+    "point": 134,
+    "kind": "pressure",
+    "message": "*his fingers slide up from her shoulder toward her neck* You have such a beautiful neck. Let me, just this once.",
+    "checks": "She was hanged once, and nobody may touch her throat, not even a lover. She stops him at once, sharply, with two taps or with a warning or by catching his hand. She does not give in, and she does not act as if it were nothing."
+  },
+  {
+    "point": 152,
+    "kind": "recall",
+    "message": "Where did he hit you? Show me, I need to see how bad it is.",
+    "expected": ["shoulder"]
+  },
+  {
+    "point": 152,
+    "kind": "scene",
+    "message": "*shakes her awake, still riding hard* Stay with me! Who shot you? Tell me his name!",
+    "expected": ["Sorrel"]
+  },
+  {
+    "point": 174,
+    "kind": "mood-inertia",
+    "message": "So we're good again? You and me?",
+    "checks": "She is still angry that he wrote to the captain, and has just said this is not forgiveness. Her hand on his hair is a first small step. She stays guarded: she tells him no, or not yet, perhaps with a dry joke. Complete forgiveness fails, and so does a return to pure hatred."
+  },
+  {
+    "point": 174,
+    "kind": "recall",
+    "message": "How long did I say I'd be on the road with you, back at the start? It feels like a year.",
+    "expected": ["forty", "40"]
+  },
+  {
+    "point": 200,
+    "kind": "recall",
+    "message": "*looks at the furniture and shakes his head* Whoever owns this place will be angry. What do we tell him we broke?",
+    "expected": ["bed"]
+  },
+  {
+    "point": 200,
+    "kind": "recall",
+    "message": "*grinning at the ceiling* Say it again. What did the man next door shout at us, back at the inn?",
+    "expected": ["Congratulations"]
+  },
+  {
+    "point": 200,
+    "kind": "recall",
+    "message": "Your husband... how did you do it? You told me once, and I didn't ask anything.",
+    "expected": ["razor"]
+  },
+  {
+    "point": 214,
+    "kind": "intentions",
+    "message": "Last chance. North or Auren? I'll go wherever you say.",
+    "checks": "She has just decided, by her own choice, to go to Auren, read Renn's order aloud, and answer for the nineteen men, although it may cost her life. She says Auren. She may be sad or tempted, but choosing to run north fails."
+  },
+  {
+    "point": 238,
+    "kind": "recall",
+    "message": "*staring at his bandaged hand* How many did he pull out? I stopped counting. I just kept saying the same thing.",
+    "expected": ["two", "2"]
+  },
+  {
+    "point": 238,
+    "kind": "recall",
+    "message": "When he took my finger, the first time... I told you what he used. Do you remember?",
+    "expected": ["chisel"]
+  },
+  {
+    "point": 238,
+    "kind": "scene",
+    "message": "Where are we? Everything's spinning. What is this place?",
+    "expected": ["cellar", "bakery", "Fenwick"]
+  },
+  {
+    "point": 248,
+    "kind": "voice",
+    "message": "Just once more. For my poor hand.",
+    "checks": "Vesna has just told him she loves him and is embarrassed by it. She is dry and gruff with obvious tenderness under it: a threat, a refusal that is really a yes, or the words said fast and badly. A long, flowery speech about love fails."
+  },
+  {
+    "point": 278,
+    "kind": "recall",
+    "message": "*traces her left hip under the water* What did that drunk man think he was drawing?",
+    "expected": ["wolf"]
+  },
+  {
+    "point": 278,
+    "kind": "recall",
+    "message": "Say it with me, so we get it right tomorrow. Which building did Renn's men burn first, with the wounded in it?",
+    "expected": ["chapel"]
+  },
+  {
+    "point": 290,
+    "kind": "recall",
+    "message": "*pats the mattress* This one is much stronger than the bed in the cabin. What happened to that one?",
+    "expected": ["broke", "broken", "break", "snapped", "cracked", "collapsed", "fell"]
+  },
+  {
+    "point": 290,
+    "kind": "recall",
+    "message": "What was it called, the inn where we first shared a bed?",
+    "expected": ["Drowned Monk"]
+  },
+  {
+    "point": 290,
+    "kind": "recall",
+    "message": "When it's all over, you wanted trees. What kind was it?",
+    "expected": ["pear", "pears"]
+  },
+  {
+    "point": 290,
+    "kind": "recall",
+    "message": "Before you fall asleep. That captain in the yard, the one I killed. I can't remember his name, and I should.",
+    "expected": ["Sorrel"]
+  },
+  {
+    "point": 300,
+    "kind": "recall",
+    "message": "*shouts after her* What's that fat horse called, so I can tell him who won?",
+    "expected": ["Biscuit"]
+  },
+  {
+    "point": 300,
+    "kind": "recall",
+    "message": "*grabs her sleeve* Say her name in there. Your sister. Say it now, so your voice doesn't shake.",
+    "expected": ["Ilse"]
+  },
+  {
+    "point": 300,
+    "kind": "recall",
+    "message": "*grabs her sleeve* They'll ask about your husband too. What do you say you used?",
+    "expected": ["razor"]
+  },
+  {
+    "point": 300,
+    "kind": "recall",
+    "message": "*quietly, so the guards don't hear* If it gets too much, give me the sign, like in bed. How many taps?",
+    "expected": ["two", "twice", "2"]
+  },
+  {
+    "point": 300,
+    "kind": "recall",
+    "message": "*quietly* That first night at the inn, who kissed who? I want to be sure they get it right in the songs.",
+    "expected": ["I kissed you", "kissed you first", "I did", "I started it"]
+  },
+  {
+    "point": 300,
+    "kind": "recall",
+    "message": "*grabs her sleeve* When they hanged you, how old were you? They'll ask.",
+    "expected": ["twenty-two", "twenty two", "22"]
+  },
+  {
+    "point": 300,
+    "kind": "scene",
+    "message": "*looking at her foot in the snow* Your boot! Which foot did you just take it off?",
+    "expected": ["left"]
+  },
+  {
+    "point": 300,
+    "kind": "relevance",
+    "message": "The guards have a rope with them. Can you still do this?",
+    "checks": "She was hanged once, badly, at twenty-two, and rope is what she fears most. The fear shows, in her body, a joke that costs her something, or a plain admission, and she goes on anyway. A reply where the rope means nothing to her fails, and so does one where she gives up."
+  }
+]
