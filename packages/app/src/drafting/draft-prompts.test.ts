@@ -46,7 +46,16 @@ it("asks for a different take when no change is named", () => {
 });
 
 it("never asks for a kind of content or against one, as docs/specs/content.md says of every prompt", () => {
-  for (const kind of ["character", "persona", "scenario", "opening", "example", "personality", "message"] as const) {
+  for (const kind of [
+    "character",
+    "persona",
+    "scenario",
+    "opening",
+    "relations",
+    "example",
+    "personality",
+    "message",
+  ] as const) {
     expect(buildDraftPrompt({ kind, facts: [], notes: "" }).instructions).not.toMatch(
       /explicit|nsfw|appropriate|safe for|refuse|adult|violen|sexual/i,
     );

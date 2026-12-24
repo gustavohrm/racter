@@ -20,7 +20,7 @@ function messages(texts: readonly string[]): Message[] {
 
 function tools(story_: readonly Message[]) {
   const list = createAppraisalTools({
-    cast: { character: character(), persona: persona(), story: story() },
+    cast: { character: character(), persona: persona(), story: story(), others: [] },
     messages: story_,
     episodes: [],
     embedder: createFakeEmbedder(),

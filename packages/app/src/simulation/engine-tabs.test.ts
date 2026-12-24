@@ -76,7 +76,9 @@ describe("two tabs on one story", () => {
     await playground.engine.whenIdle(STORY_ID);
 
     expect(playground.locks!.names.length).toBeGreaterThan(0);
-    expect(new Set(playground.locks!.names)).toEqual(new Set([`racter:story:${STORY_ID}`]));
+    expect(new Set(playground.locks!.names)).toEqual(
+      new Set([`racter:story:${STORY_ID}`, `racter:story:${STORY_ID}:reply`, `racter:story:${STORY_ID}:character:C`]),
+    );
   });
 
   it("use the browser's lock manager when given none", async () => {
@@ -167,7 +169,7 @@ describe("two tabs on one story", () => {
     await edit;
     await editor.engine.whenIdle(STORY_ID);
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.episodes.map(({ entry }) => entry.text)).toEqual(["They spoke of the calm."]);
   });
 
@@ -180,7 +182,7 @@ describe("two tabs on one story", () => {
     const tab = playground.openTab({
       storage: interceptRead(playground.storage, "memory", async (count) => {
         if (count === 2) {
-          deletion = editor.engine.correctMemory(STORY_ID, { entryId: "f1", isDeleted: true });
+          deletion = editor.engine.correctMemory(STORY_ID, { characterId: "C", entryId: "f1", isDeleted: true });
           await wait(WINDOW_MS);
         }
       }),
@@ -189,7 +191,7 @@ describe("two tabs on one story", () => {
     await tab.engine.reembed(STORY_ID);
     await deletion;
 
-    expect((await playground.engine.readMemory(STORY_ID)).facts).toEqual([]);
+    expect((await playground.engine.readMemory(STORY_ID, "C")).facts).toEqual([]);
   });
 
   it("never recreate a story the other tab deleted during a reply", async () => {

@@ -150,4 +150,14 @@ describe("emotions", () => {
     }
     expect(toward(quiet).levels).toEqual(toward(changed).levels);
   });
+
+  it("counts no quiet reply for somebody the reply had nothing to do with", () => {
+    const quiet = emotions({ trust: 2, affection: 0, tension: 0 }, STARTING_VALUES.driftAfterQuietReplies - 1);
+    const proposal = { person: USER, change: { trust: 0, affection: 1, tension: 0 }, mood: "" };
+
+    const after = applyEmotionProposal(quiet, proposal, REST, { ...BOUNDED, canDrift: false });
+
+    expect(toward(after).levels).toEqual({ trust: 2, affection: 1, tension: 0 });
+    expect(toward(after).quietReplies.trust).toBe(STARTING_VALUES.driftAfterQuietReplies - 1);
+  });
 });

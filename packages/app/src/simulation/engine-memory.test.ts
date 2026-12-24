@@ -67,7 +67,7 @@ describe("a reflection cut short", () => {
 
     expect(await playground.engine.getStatus(STORY_ID)).toMatchObject({ unreflectedReplies: 1, isMemoryBehind: true });
     await playground.engine.catchUp(STORY_ID);
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.episodes.map(({ entry }) => entry.text)).toEqual(["The sailor came ashore."]);
     expect(memory.emotions).toBeDefined();
     expect((await playground.engine.getStatus(STORY_ID)).unreflectedReplies).toBe(0);
@@ -86,7 +86,7 @@ describe("catching up", () => {
   it("reflects each reply from memory as it stood then, not from a correction made later", async () => {
     const playground = await createPlayground();
     await twoUnreflectedReplies(playground);
-    await playground.engine.correctMemory(STORY_ID, { entry: CELLAR });
+    await playground.engine.correctMemory(STORY_ID, { characterId: "C", entry: CELLAR });
     const before = requestsNamed(playground, "reflection").length;
 
     await playground.engine.catchUp(STORY_ID);
@@ -98,11 +98,11 @@ describe("catching up", () => {
   it("keeps a correction made after a later message over the replies it reflects again", async () => {
     const playground = await createPlayground();
     await twoUnreflectedReplies(playground);
-    await playground.engine.correctMemory(STORY_ID, { entry: CELLAR });
+    await playground.engine.correctMemory(STORY_ID, { characterId: "C", entry: CELLAR });
 
     await playground.engine.catchUp(STORY_ID);
 
-    expect((await playground.engine.readMemory(STORY_ID)).scene?.entry).toEqual(CELLAR);
+    expect((await playground.engine.readMemory(STORY_ID, "C")).scene?.entry).toEqual(CELLAR);
     expect((await playground.engine.getStatus(STORY_ID)).unreflectedReplies).toBe(0);
   });
 
@@ -145,7 +145,7 @@ describe("emotions", () => {
     const kept = done.type === "done" ? JSON.parse(done.message!.thoughts!.appraisal) : undefined;
     expect(kept.relationshipChange).toEqual({ trust: -1, affection: 0, tension: 1 });
     // The character's temperament is trust 1, affection 0, tension -1.
-    expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry).toMatchObject({
+    expect((await playground.engine.readMemory(STORY_ID, "C")).emotions?.entry).toMatchObject({
       mood: "Betrayed",
       relationships: [{ person: USER, levels: { trust: 0, affection: 0, tension: 0 } }],
     });
@@ -158,7 +158,7 @@ describe("emotions", () => {
     await play(playground, "I lied to you.");
 
     expect(lastContent(requestsNamed(playground, "speak")[0]!)).toContain("Relationship: trust -3");
-    expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry.relationships[0]!.levels.trust).toBe(-2);
+    expect((await playground.engine.readMemory(STORY_ID, "C")).emotions?.entry.relationships[0]!.levels.trust).toBe(-2);
   });
 
   it("move as Reflect proposes for a reply the user edited, whose appraisal no longer fits it", async () => {
@@ -175,7 +175,7 @@ describe("emotions", () => {
     await playground.engine.whenIdle(STORY_ID);
 
     expect((await playground.storage.messages.list(STORY_ID)).at(-1)!.thoughts).toBeUndefined();
-    expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry).toMatchObject({
+    expect((await playground.engine.readMemory(STORY_ID, "C")).emotions?.entry).toMatchObject({
       mood: "Warm",
       relationships: [{ person: USER, levels: { trust: 1, affection: 1, tension: -1 } }],
     });
@@ -217,7 +217,7 @@ describe("what Reflect may revise", () => {
     await reply;
     await playground.engine.whenIdle(STORY_ID);
 
-    const facts = (await playground.engine.readMemory(STORY_ID)).facts;
+    const facts = (await playground.engine.readMemory(STORY_ID, "C")).facts;
     expect(facts).toHaveLength(45);
     expect(facts.find(({ entryId }) => entryId === "fact-0")?.entry.text).toBe("Ana lost the harbour key.");
   });
@@ -226,6 +226,7 @@ describe("what Reflect may revise", () => {
     const playground = await createPlayground();
     await manyFacts(playground, 45);
     await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entryId: "fact-3",
       entry: { kind: "fact", text: "Gulls nest." },
     });
@@ -248,7 +249,7 @@ describe("what Reflect may revise", () => {
 
     await play(playground, "Hello.");
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.facts).toEqual([]);
     expect(memory.intentions).toEqual([]);
   });
@@ -270,8 +271,12 @@ describe("whose memory it is", () => {
 
     await play(playground, "Hello.");
     await playground.engine.whenIdle(STORY_ID);
-    await playground.engine.correctMemory(STORY_ID, { entry: { kind: "fact", text: "The gull is lame." } });
     await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
+      entry: { kind: "fact", text: "The gull is lame." },
+    });
+    await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entry: { kind: "scene", place: "The gallery", present: [], time: "Dusk", situation: "Rain" },
     });
 
@@ -282,7 +287,7 @@ describe("whose memory it is", () => {
     for (const { entry, characterId } of versions) {
       expect(characterId).toBe(entry.kind === "scene" ? undefined : "C");
     }
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.intentions.map(({ entry }) => [entry.text, entry.holder])).toEqual([
       ["Mend the lamp.", "C"],
       ["Sail at dawn.", USER],
@@ -367,7 +372,7 @@ describe("what one reflection may add", () => {
 
     expect(lastEvent(events)).toMatchObject({ type: "done" });
     expect(requestsNamed(playground, "reflection")).toHaveLength(1);
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.episodes.map(({ entry }) => entry.text)).toEqual(["One.", "Two.", "Three."]);
     expect(memory.facts.map(({ entry }) => entry.text)).toEqual(["A.", "B.", "C."]);
     expect(memory.intentions.map(({ entry }) => entry.text)).toEqual(["Go.", "Stay."]);
@@ -406,7 +411,7 @@ describe("what one reflection may add", () => {
 
     await finish();
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.facts.map(({ entry }) => entry.text)).toEqual([
       ...facts.map((text) => `${text} Changed.`),
       "New A.",
@@ -435,7 +440,7 @@ describe("what one reflection may add", () => {
 
     await play(playground, "Hello.");
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.episodes).toHaveLength(1);
     expect(memory.facts).toHaveLength(2);
     expect(memory.intentions).toHaveLength(1);
@@ -471,7 +476,7 @@ describe("beliefs", () => {
       ],
     });
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.beliefs.map(({ entry }) => [entry.text, entry.episodeIds])).toEqual([
       ["The sailor returns.", [memory.episodes[1]!.entryId]],
     ]);
@@ -493,7 +498,7 @@ describe("beliefs", () => {
     await play(playground, "One.");
     await play(playground, "Two.");
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.beliefs.map(({ entry }) => [entry.text, entry.episodeIds])).toEqual([
       ["The sailor always returns.", [memory.episodes[0]!.entryId]],
     ]);
@@ -504,7 +509,7 @@ describe("beliefs", () => {
 
     await fiveReplies(playground, { beliefs: [{ ref: "B3", text: "The sailor lies.", episodeRefs: ["E1"] }] });
 
-    expect((await playground.engine.readMemory(STORY_ID)).beliefs).toEqual([]);
+    expect((await playground.engine.readMemory(STORY_ID, "C")).beliefs).toEqual([]);
   });
 
   it("see the scene", async () => {

@@ -104,18 +104,29 @@ export const CastMemberSchema = object({
 });
 export type CastMember = Infer<typeof CastMemberSchema>;
 
+/** How much the characters talk among themselves before the user is up: one answer each time, a few, or a lot. */
+export const TALK_LEVELS = ["once", "few", "lot"] as const;
+export type TalkLevel = (typeof TALK_LEVELS)[number];
+/** What a story that says nothing about it plays with. */
+export const DEFAULT_TALK: TalkLevel = "few";
+
 export const StorySchema = object({
   id: ID,
-  /** Who the model plays, in the order they joined. */
+  /** Who the model plays, in the order they joined; at least one of them is not set aside, so somebody answers. */
   cast: array(
     CastMemberSchema,
     { min: 1, max: CAST_MAX },
     check((cast) => new Set(cast.map(({ characterId }) => characterId)).size === cast.length),
+    check((cast) => cast.some(({ isSetAside }) => !isSetAside)),
   ),
   personaId: ID,
   /** Empty means the names of the cast are shown instead. */
   title: string({ max: TITLE_MAX }),
   scenario: LONG_TEXT,
+  /** How the cast know each other, which is all a character is told about the others, so it holds no secret. */
+  relations: optional(LONG_TEXT),
+  /** Left out, it is {@link DEFAULT_TALK}. */
+  talk: optional(oneOf(TALK_LEVELS)),
   modelId: string({ min: 1, max: MODEL_ID_MAX }),
   createdAt: TIME,
   /** Moves with every message, so the most recently played story lists first. */

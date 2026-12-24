@@ -71,8 +71,16 @@
   font-size: 0.875rem;
   border-radius: 0.25rem;
 }
+/* The names of a cast give way before the title does. */
+span.story-with {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (hover: hover) {
-  .story-with:hover {
+  a.story-with:hover {
     color: var(--color-text);
   }
 }
@@ -91,6 +99,15 @@
   gap: 0.75rem;
   padding-block: 2rem 1.75rem;
   text-align: center;
+}
+.opening-cast {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.opening-cast:not([data-count="1"]) > .opening-frame {
+  width: 6rem;
 }
 .opening-frame {
   width: 8rem;
@@ -117,6 +134,9 @@
   text-wrap: pretty;
 }
 .story-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
   padding-block: 1rem;
   color: var(--color-quiet);
   text-align: center;
@@ -153,6 +173,21 @@
   border-radius: 1.25rem 1.25rem 0.375rem 1.25rem;
   background: light-dark(oklch(0% 0 none / 0.065), oklch(100% 0 none / 0.1));
 }
+.heard-by {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.heard-editor {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  margin-block-start: 0.75rem;
+  padding: 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--color-hover);
+  animation: rise 0.24s var(--ease-out);
+}
 .message-note {
   margin-block-start: 0.5rem;
   color: var(--color-quiet);
@@ -172,6 +207,11 @@
   text-decoration-color: var(--color-control-border);
   text-underline-offset: 0.2em;
   cursor: pointer;
+}
+/* These actions start the line, so a menu among them opens towards the page and not off it. */
+.message-actions .menu-list {
+  inset-inline: 0 auto;
+  transform-origin: top left;
 }
 .message-actions .refusal-mark[aria-pressed="true"] {
   color: var(--color-text);
@@ -360,6 +400,41 @@
 .composer {
   position: relative;
 }
+/* Who can be asked to speak: a press on a face, over the box. */
+.composer-cast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0 0.625rem 0.5rem;
+}
+.composer-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-out);
+}
+.composer-face:disabled {
+  cursor: default;
+}
+.composer-face:disabled:not([data-speaking]) > .avatar {
+  opacity: 0.5;
+}
+.composer-face:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.composer-face[data-speaking] > .avatar {
+  box-shadow:
+    0 0 0 2px var(--color-background),
+    0 0 0 4px var(--color-lamp);
+}
+/* Its tip goes above, clear of the box. */
+.composer-face[data-tip]::after {
+  inset-block: auto calc(100% + 6px);
+}
 .composer-box {
   display: flex;
   align-items: flex-end;
@@ -417,7 +492,7 @@
     transform 0.12s var(--ease-out);
 }
 /* The wand sits beside Send, the same size, and quieter. */
-.composer-box > .icon-btn.draft-icon {
+.composer-box > .icon-btn:is(.draft-icon, .composer-continue) {
   width: 2.25rem;
   height: 2.25rem;
   margin-inline-end: -0.25rem;
@@ -425,7 +500,7 @@
   font-size: 1.125rem;
 }
 /* Over an empty box its tip goes above, clear of the model's name. Over a written one it would hide the text. */
-.composer-input:placeholder-shown + .draft-icon::after {
+.composer-input:placeholder-shown ~ :is(.draft-icon, .composer-continue)::after {
   inset-block: auto calc(100% + 6px);
 }
 .composer-send:active:not(:disabled) {
@@ -485,7 +560,11 @@
   .composer-send {
     width: 2.75rem;
   }
-  .composer-box > .icon-btn.draft-icon {
+  .composer-face {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .composer-box > .icon-btn:is(.draft-icon, .composer-continue) {
     width: 2.75rem;
     height: 2.75rem;
   }
@@ -548,6 +627,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cast-picker {
+  padding: 0 0.875rem 0.875rem;
+}
+.cast-picker > .chips {
+  margin-block-start: 0;
 }
 .details-body {
   flex: 1;
@@ -710,6 +795,15 @@
   line-height: 1.35;
   letter-spacing: -0.015em;
   text-wrap: pretty;
+}
+.meters-title {
+  margin-block-start: 0.75rem;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.meters-title + .meters {
+  margin-block-start: 0.375rem;
 }
 .meters {
   display: grid;

@@ -44,7 +44,7 @@ test("a new user connects a key, makes a persona and a character, drafts a scene
 
   await page.goto("/stories/new");
   // The only character there is comes chosen, with the scene and the first line they start with.
-  await expect(page.getByRole("radio", { name: "Keeper" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Keeper" })).toBeChecked();
   await expect(page.getByLabel("Scenario", { exact: true })).toHaveValue("A storm is coming.");
   await page.getByRole("button", { name: "Improve: Scenario" }).click();
   await page.getByRole("button", { name: "Use this" }).click();

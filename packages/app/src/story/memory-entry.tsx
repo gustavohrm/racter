@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { RelationshipMeter } from "../characters/relationship-meter";
 import { describeStep } from "../characters/relationship-scale";
-import { useT } from "../i18n";
+import { t as translate, useT } from "../i18n";
 import type { MemoryEntry } from "../memory/schema";
 import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
 import { IconButton } from "../ui/icon-button";
@@ -11,12 +11,14 @@ import { State } from "../ui/sheet";
 import {
   fieldsOf,
   fromDraft,
-  levelsTowardUser,
+  keyOf,
+  levelsToward,
   optionsOf,
   toDraft,
   type Draft,
   type Field,
   type FieldName,
+  type MemoryCircle,
 } from "./memory-fields";
 
 const FIELD_LABELS = {
@@ -35,7 +37,6 @@ const FIELD_LABELS = {
   tension: "story.details.fields.tension",
 } as const satisfies Record<FieldName, string>;
 
-const HOLDER_LABELS = { character: "story.details.holders.character", user: "story.details.holders.user" } as const;
 const STATUS_LABELS = {
   open: "story.details.statuses.open",
   kept: "story.details.statuses.kept",
@@ -46,8 +47,8 @@ const STATUS_KINDS = { open: "plain", kept: "good", broken: "warning" } as const
 
 export interface MemoryEntryRowProps {
   entry: MemoryEntry;
-  /** Whose memory it is. */
-  characterId: string;
+  /** Whose memory it is, and who else is in the story. */
+  circle: MemoryCircle;
   /** A name for the entry in a button, so a screen reader knows which one it acts on. */
   label: string;
   /** Saves the change, and says whether it was kept, so a refused one stays open. */
@@ -57,7 +58,7 @@ export interface MemoryEntryRowProps {
 }
 
 /** One thing the character remembers, as the user can read it, change it, or delete it. */
-export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: MemoryEntryRowProps) {
+export function MemoryEntryRow({ entry, circle, label, onSave, onDelete }: MemoryEntryRowProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
@@ -83,7 +84,7 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
     }
     setIsSaving(true);
     try {
-      if (await onSave(fromDraft(draft, entry))) {
+      if (await onSave(fromDraft(draft, entry, circle))) {
         setDraft(undefined);
       }
     } finally {
@@ -93,7 +94,7 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
 
   function optionLabel(name: FieldName, value: string): string {
     if (name === "holder") {
-      return t(HOLDER_LABELS[value === USER ? "user" : "character"]);
+      return nameHolder(value, circle);
     }
     if (name === "status") {
       return t(STATUS_LABELS[value === "kept" ? "kept" : value === "broken" ? "broken" : "open"]);
@@ -112,13 +113,14 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
   }
 
   function renderField(field: Field) {
-    const id = `${prefix}-${field.name}`;
-    const value = draft?.[field.name] ?? "";
+    const key = keyOf(field);
+    const id = `${prefix}-${field.name}-${field.person ?? ""}`;
+    const value = draft?.[key] ?? "";
     const set = (next: string) => {
-      setDraft((current) => ({ ...current, [field.name]: next }));
+      setDraft((current) => ({ ...current, [key]: next }));
     };
     return (
-      <div key={field.name} className="field">
+      <div key={key} className="field">
         <label className="label" htmlFor={id}>
           {t(FIELD_LABELS[field.name])}
         </label>
@@ -132,7 +134,7 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
               set(event.target.value);
             }}
           >
-            {optionsOf(field.name, characterId).map((option) => (
+            {optionsOf(field.name, circle).map((option) => (
               <option key={option} value={option}>
                 {optionLabel(field.name, option)}
               </option>
@@ -166,6 +168,9 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
     );
   }
 
+  const fields = fieldsOf(entry.kind, circle);
+  const isShared = circle.others.length > 1;
+
   return (
     <li className="memory" data-kind={entry.kind}>
       {isEditing ? (
@@ -177,7 +182,15 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
             void save();
           }}
         >
-          {fieldsOf(entry.kind).map(renderField)}
+          {fields.filter(({ person }) => person === undefined || !isShared).map(renderField)}
+          {entry.kind === "emotions" && isShared
+            ? circle.others.map(({ id, name }) => (
+                <fieldset key={id} className="stack tight">
+                  <legend className="label">{t("story.details.toward", { name })}</legend>
+                  {fields.filter(({ person }) => person === id).map(renderField)}
+                </fieldset>
+              ))
+            : null}
           <div className="cluster">
             <button type="submit" className="btn primary sm" disabled={isSaving}>
               {t("story.details.save")}
@@ -196,7 +209,7 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
         </form>
       ) : (
         <>
-          <EntryText entry={entry} />
+          <EntryText entry={entry} circle={circle} />
           <div className="memory-actions">
             <IconButton
               ref={editButton}
@@ -204,7 +217,7 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
               label={t("story.details.editEntry", { label })}
               tip={t("story.details.edit")}
               onClick={() => {
-                setDraft(toDraft(entry));
+                setDraft(toDraft(entry, circle));
               }}
             />
             {onDelete ? (
@@ -222,8 +235,18 @@ export function MemoryEntryRow({ entry, characterId, label, onSave, onDelete }: 
   );
 }
 
+/** Who a promise or a plan belongs to. With one character in the story, "you" and "the character" say it. */
+function nameHolder(holder: string, { self, others }: MemoryCircle): string {
+  if (holder === USER) {
+    return translate("story.details.holders.user");
+  }
+  return others.length > 1
+    ? ([self, ...others].find(({ id }) => id === holder)?.name ?? translate("home.unknownCharacter"))
+    : translate("story.details.holders.character");
+}
+
 /** What an entry says, read-only. */
-function EntryText({ entry }: { entry: MemoryEntry }) {
+function EntryText({ entry, circle }: { entry: MemoryEntry; circle: MemoryCircle }) {
   const t = useT();
   switch (entry.kind) {
     case "scene":
@@ -253,11 +276,23 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
       return (
         <div className="mood">
           <p className="mood-text">{entry.mood}</p>
-          <ul className="meters" aria-label={t("story.details.relationship")}>
-            {RELATIONSHIP_LEVELS.map((level) => (
-              <RelationshipMeter key={level} level={level} value={levelsTowardUser(entry)[level]} />
-            ))}
-          </ul>
+          {circle.others.map(({ id, name }) => (
+            <Fragment key={id}>
+              {circle.others.length > 1 ? (
+                <h4 className="meters-title">{t("story.details.toward", { name })}</h4>
+              ) : null}
+              <ul
+                className="meters"
+                aria-label={
+                  circle.others.length > 1 ? t("story.details.toward", { name }) : t("story.details.relationship")
+                }
+              >
+                {RELATIONSHIP_LEVELS.map((level) => (
+                  <RelationshipMeter key={level} level={level} value={levelsToward(entry, id, circle)[level]} />
+                ))}
+              </ul>
+            </Fragment>
+          ))}
         </div>
       );
     case "intention":
@@ -266,7 +301,7 @@ function EntryText({ entry }: { entry: MemoryEntry }) {
           <p>{entry.text}</p>
           <p className="intention-meta">
             <State kind={STATUS_KINDS[entry.status]}>{t(STATUS_LABELS[entry.status])}</State>
-            {t(HOLDER_LABELS[entry.holder === USER ? "user" : "character"])}
+            {nameHolder(entry.holder, circle)}
           </p>
         </div>
       );

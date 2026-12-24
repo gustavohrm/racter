@@ -14,6 +14,8 @@ import { SINGLE_ENTRY_IDS, type MemoryVersion } from "../memory/schema";
  * - What an earlier attempt at the same reflection wrote before it was cut short is replaced: an entry the new
  *   attempt does not write again is returned to what it was without that attempt, or deleted when it had not
  *   existed.
+ * - The scene is the story's, so two characters' reflections write it. One of a later reply knows how things
+ *   stand now, so a reflection that finishes after it leaves the scene as it is.
  * - The emotional state goes in a write of its own, after the rest: it marks the reply reflected, as
  *   ./replies.ts reads it, so it is stored only once the rest is.
  */
@@ -26,7 +28,7 @@ export function memoryAtReply(versions: readonly MemoryVersion[], replyId: strin
 }
 
 export interface ReflectionWritesInput {
-  /** Every version the story has now. */
+  /** The character's own versions and the scene's, as they stand now. */
   versions: readonly MemoryVersion[];
   replyId: string;
   /** What the reflection worked out, the emotional state among them. */
@@ -57,8 +59,13 @@ export function planReflectionWrites({
   ids,
   now,
 }: ReflectionWritesInput): MemoryVersion[][] {
-  const isEarlierAttempt = (version: MemoryVersion) =>
-    version.source === "reflect" && version.afterMessageId >= replyId;
+  const isEarlierAttempt = ({ source, entryId, afterMessageId }: MemoryVersion) =>
+    source === "reflect" &&
+    (entryId === SINGLE_ENTRY_IDS.scene ? afterMessageId === replyId : afterMessageId >= replyId);
+  const isSceneNewer = versions.some(
+    ({ source, entryId, afterMessageId }) =>
+      source === "reflect" && entryId === SINGLE_ENTRY_IDS.scene && afterMessageId > replyId,
+  );
   const corrected = latestByEntry(
     versions,
     (version) => version.source === "user" && version.afterMessageId >= replyId,
@@ -68,7 +75,12 @@ export function planReflectionWrites({
   const copy = (version: MemoryVersion): MemoryVersion => ({ ...version, id: ids(), createdAt: now() });
 
   const marker = written.filter(({ entryId }) => entryId === SINGLE_ENTRY_IDS.emotions);
-  const rest = written.filter(({ entryId }) => entryId !== SINGLE_ENTRY_IDS.emotions && !corrected.has(entryId));
+  const rest = written.filter(
+    ({ entryId }) =>
+      entryId !== SINGLE_ENTRY_IDS.emotions &&
+      !corrected.has(entryId) &&
+      !(isSceneNewer && entryId === SINGLE_ENTRY_IDS.scene),
+  );
   const rewritten = new Set([...marker, ...rest].map(({ entryId }) => entryId));
   const replaced: MemoryVersion[] = [];
   for (const [entryId, latest] of current) {

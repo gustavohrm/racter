@@ -5,7 +5,10 @@ import { DraftWand } from "../drafting";
 import type { Answered, DraftBrief } from "../drafting";
 import { useT } from "../i18n";
 import { useServices } from "../services";
+import type { Person } from "../stories/people";
 import { MESSAGE_MAX } from "../stories/schema";
+import { Avatar } from "../ui/avatar";
+import { IconButton } from "../ui/icon-button";
 import { useMediaQuery } from "../ui/use-media-query";
 import { keepUnsent, readUnsent } from "./unsent";
 
@@ -23,12 +26,17 @@ export interface ComposerProps {
   background: string | undefined;
   /** What sits at the end of the line under the box. */
   aside: ReactNode;
-  /** Whether a reply is on its way, which turns Send into Stop. */
+  /** Whether a reply is on its way, which turns Send into Stop, or, with a cast, puts Stop beside it. */
   isReplying: boolean;
+  /** In a story where several characters take part, what the player can do about them. */
+  cast?: ComposerCast;
   /** Why nothing can be sent, or `undefined`. */
   disabledNote: string | undefined;
-  /** Sends the text; `restore` gives it back to the box when the message was never saved. */
-  onSend: (text: string, restore: () => void) => void;
+  /**
+   * Sends the text, for `answerFrom` to answer first when it is given; `restore` gives it back to the box when the
+   * message was never saved.
+   */
+  onSend: (said: { text: string; answerFrom?: string }, restore: () => void) => void;
   onStop: () => void;
   /** The story's model, which also drafts. */
   modelId: string;
@@ -40,13 +48,23 @@ export interface ComposerProps {
   about: string | undefined;
 }
 
+/** The characters who take part, and how the player has them speak. */
+export interface ComposerCast {
+  people: readonly Person[];
+  /** Who is speaking now, if anybody. */
+  speakingId: string | undefined;
+  /** Has the characters go on without a message, `answerFrom` first when it is given. */
+  onContinue: (answerFrom?: string) => void;
+}
+
 /**
  * Where the user writes their next message.
  *
  * @remarks
  * With a mouse and a keyboard, Enter sends and Shift+Enter starts a new line. On a touch screen the keyboard
  * has no Shift, so Enter starts a line and the button sends. The box keeps what was typed while a reply is on
- * its way, so the next message can be written meanwhile.
+ * its way, so the next message can be written meanwhile. With several characters, sending it then cuts in, and
+ * their pictures over the box have one of them speak next, in answer to what is in the box when there is something.
  */
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
   {
@@ -55,6 +73,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     background,
     aside,
     isReplying,
+    cast,
     disabledNote,
     onSend,
     onStop,
@@ -91,15 +110,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }, [isTouch]);
 
-  const canSend = !isReplying && !disabledNote && text.trim().length > 0;
+  const hasText = text.trim().length > 0;
+  const canSend = (!isReplying || cast !== undefined) && !disabledNote && hasText;
 
-  function send() {
+  function send(answerFrom?: string) {
     if (!canSend) {
       return;
     }
     const sent = text;
     setText("");
-    onSend(sent, () => {
+    onSend({ text: sent, ...(answerFrom ? { answerFrom } : {}) }, () => {
       setText((current) => (current ? current : sent));
     });
   }
@@ -121,6 +141,32 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       }}
     >
       {disabledNote ? <p className="hint">{disabledNote}</p> : null}
+      {cast && !disabledNote ? (
+        <ul className="composer-cast" aria-label={t("story.composer.cast")}>
+          {cast.people.map(({ id, name, picture, hue }) => (
+            <li key={id}>
+              <button
+                type="button"
+                className="composer-face"
+                aria-label={t("story.composer.answerNext", { name })}
+                data-tip={t("story.composer.answerNext", { name })}
+                data-speaking={id === cast.speakingId ? "" : undefined}
+                // While they talk, only something to say cuts in on them: a press alone would be easily an accident.
+                disabled={isReplying && !hasText}
+                onClick={() => {
+                  if (hasText) {
+                    send(id);
+                  } else {
+                    cast.onContinue(id);
+                  }
+                }}
+              >
+                <Avatar picture={picture} hue={hue} name={name} size="sm" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div className="composer-box" data-disabled={disabledNote ? "" : undefined}>
         <label className="visually-hidden" htmlFor="composer-box">
           {t("story.composer.label")}
@@ -157,6 +203,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             isDisabled={isReplying}
           />
         )}
+        {cast && !isReplying && !disabledNote ? (
+          <IconButton
+            icon="ic-phosphor-fast-forward"
+            className="composer-continue"
+            label={t("story.composer.continue")}
+            onClick={() => {
+              cast.onContinue();
+            }}
+          />
+        ) : null}
         {isReplying ? (
           <button
             key="stop"
@@ -167,7 +223,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           >
             <span className="stop-mark" aria-hidden="true" />
           </button>
-        ) : (
+        ) : null}
+        {isReplying && !canSend ? null : (
           <button
             key="send"
             type="submit"

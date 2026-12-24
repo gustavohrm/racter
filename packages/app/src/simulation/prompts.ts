@@ -1,16 +1,9 @@
 import type { PromptMessage } from "../ai/types";
 import type { MemoryEntryOf } from "../memory/schema";
-import {
-  RELATIONSHIP_LEVELS,
-  USER,
-  type Character,
-  type Message,
-  type Persona,
-  type Relationship,
-  type Story,
-} from "../stories/schema";
+import { RELATIONSHIP_LEVELS, USER, type Message, type Relationship, type Story } from "../stories/schema";
 import type { SimulationValues } from "./constants";
 import { feelingsToward, nameRelationshipStep, type Emotions } from "./emotions";
+import { joinNames, nameOf, type StoryCast } from "./people";
 import type { Appraisal } from "./schemas";
 
 /*
@@ -21,16 +14,21 @@ import type { Appraisal } from "./schemas";
  * the last of them marked as the cache breakpoint. What changes goes last, in one closing message: the scene,
  * what was recalled and the open intentions, the emotional state, the appraisal, and the step's instruction.
  *
+ * A story of one character and a story of several are told apart by `cast.others`: with nobody else in it, every
+ * prompt reads as a conversation between two, and with somebody, each message carries the name of who wrote it.
+ *
  * The system message sets up the roleplay and nothing else, as docs/specs/content.md requires: it neither asks
  * the model to refuse anything nor to allow anything.
  */
 
-/** Who is in the story and where it starts. */
-export interface StoryCast {
-  character: Character;
-  persona: Persona;
-  story: Story;
-}
+/** What a character is about to do, which every step before their reply, and the reply, is told. */
+export type Moment =
+  /** They answer somebody's message, or, cutting in, interrupt them. */
+  | { kind: "answer"; to: string; isCuttingIn?: boolean }
+  /** Nobody spoke since their own latest message, and they go on. */
+  | { kind: "go-on" }
+  /** Nothing was said yet, and they open the scene. */
+  | { kind: "open" };
 
 /** A memory recalled for this reply, with the messages it came from when they matter. */
 export interface RecalledNote {
@@ -75,12 +73,22 @@ function describeRelationship(relationship: Relationship): string {
   ).join(", ");
 }
 
+function writeScene({ place, present, time, situation }: MemoryEntryOf<"scene">): string {
+  return section(
+    "Scene",
+    [`Place: ${place}`, `Present: ${present.join(", ")}`, `Time: ${time}`, `Situation: ${situation}`].join("\n"),
+  );
+}
+
 /** The system message: the same for every step of every reply, until the summary is rewritten. */
 export function writeInstructions(cast: StoryCast, summary: string | undefined): string {
   const { character, persona, story } = cast;
   const { personality } = character;
+  const others = cast.others.map(({ name }) => name);
   const parts = [
-    `This is a roleplay. You play ${character.name}. The user plays ${persona.name}. You never write ${persona.name}'s words, actions, thoughts, or feelings: those are the user's alone.`,
+    others.length
+      ? `This is a roleplay between several people. You play ${character.name}, and nobody else among them. The user plays ${persona.name}, and others play ${joinNames(others)}. You never write the words, actions, thoughts, or feelings of ${joinNames([persona.name, ...others], "or")}: those belong to whoever plays them. Somebody with no player, such as a waiter with one line, is yours to voice when the scene needs them. A message from anyone else starts with the name of who wrote it; ${character.name}'s own never do.`
+      : `This is a roleplay. You play ${character.name}. The user plays ${persona.name}. You never write ${persona.name}'s words, actions, thoughts, or feelings: those are the user's alone.`,
     `# ${character.name}\n${character.description.trim()}`,
     section(
       "Personality",
@@ -92,7 +100,7 @@ export function writeInstructions(cast: StoryCast, summary: string | undefined):
         `Voice: ${personality.voice}`,
         `Limits: ${personality.limits}`,
         `Under stress: ${personality.underStress}`,
-        `Temperament: ${personality.temperament.mood} At rest, toward ${persona.name}: ${describeRelationship(personality.temperament.relationship)}.`,
+        `Temperament: ${personality.temperament.mood} At rest, toward ${others.length ? "anyone" : persona.name}: ${describeRelationship(personality.temperament.relationship)}.`,
       ].join("\n"),
     ),
   ];
@@ -102,6 +110,9 @@ export function writeInstructions(cast: StoryCast, summary: string | undefined):
   parts.push(`# ${persona.name}, played by the user\n${persona.description.trim()}`);
   if (story.scenario.trim()) {
     parts.push(`# Scenario\n${story.scenario.trim()}`);
+  }
+  if (others.length && story.relations?.trim()) {
+    parts.push(`# How they know each other\n${story.relations.trim()}`);
   }
   if (summary?.trim()) {
     parts.push(`# The story so far\n${summary.trim()}`);
@@ -114,13 +125,7 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
   const name = cast.character.name;
   const parts: string[] = [];
   if (notes.scene) {
-    const { place, present, time, situation } = notes.scene;
-    parts.push(
-      section(
-        "Scene",
-        [`Place: ${place}`, `Present: ${present.join(", ")}`, `Time: ${time}`, `Situation: ${situation}`].join("\n"),
-      ),
-    );
+    parts.push(writeScene(notes.scene));
   }
   if (notes.recalled?.length) {
     parts.push(
@@ -145,23 +150,20 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
     parts.push(
       section(
         "Open intentions",
-        notes.intentions
-          .map(({ text, holder }) => `- ${text} (${holder === USER ? cast.persona.name : name}'s)`)
-          .join("\n"),
+        notes.intentions.map(({ text, holder }) => `- ${text} (${nameOf(cast, holder)}'s)`).join("\n"),
       ),
     );
   }
   if (notes.emotions) {
-    const { levels } = feelingsToward(notes.emotions, USER, cast.character.personality.temperament.relationship);
-    parts.push(
-      section(
-        `How ${name} feels`,
-        `Mood: ${notes.emotions.mood}\nToward ${cast.persona.name}: ${describeRelationship(levels)}`,
-      ),
-    );
+    const { emotions } = notes;
+    const toward = [USER, ...cast.others.map(({ id }) => id)].map((person) => {
+      const { levels } = feelingsToward(emotions, person, cast.character.personality.temperament.relationship);
+      return `Toward ${nameOf(cast, person)}: ${describeRelationship(levels)}`;
+    });
+    parts.push(section(`How ${name} feels`, [`Mood: ${emotions.mood}`, ...toward].join("\n")));
   }
   if (notes.appraisal) {
-    parts.push(section(`${name}'s appraisal, private`, writeAppraisal(notes.appraisal)));
+    parts.push(section(`${name}'s appraisal, private`, writeAppraisal(cast, notes.appraisal)));
   }
   if (notes.reference?.trim()) {
     parts.push(notes.reference.trim());
@@ -173,8 +175,11 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
 /** A whole request: the stable start, the recent messages with the breakpoint on the last, and the notes. */
 export function composePrompt({ cast, summary, recent, notes, task }: PromptInput): Prompt {
   const messages: PromptMessage[] = recent.map((message) => ({
-    role: message.author === USER ? "user" : "assistant",
-    content: message.text,
+    role: message.author === cast.character.id ? "assistant" : "user",
+    content:
+      cast.others.length && message.author !== cast.character.id
+        ? `${nameOf(cast, message.author)}: ${message.text}`
+        : message.text,
   }));
   const last = messages.at(-1);
   if (last) {
@@ -184,19 +189,24 @@ export function composePrompt({ cast, summary, recent, notes, task }: PromptInpu
   return { instructions: writeInstructions(cast, summary), messages };
 }
 
-/** The appraisal as Speak and Check read it. */
-export function writeAppraisal(appraisal: Appraisal): string {
-  const change = RELATIONSHIP_LEVELS.filter((level) => appraisal.relationshipChange[level] !== 0)
-    .map(
-      (level) => `${level} ${appraisal.relationshipChange[level] > 0 ? "+" : ""}${appraisal.relationshipChange[level]}`,
-    )
+function writeChange(change: Readonly<Relationship>): string {
+  return RELATIONSHIP_LEVELS.filter((level) => change[level] !== 0)
+    .map((level) => `${level} ${change[level] > 0 ? "+" : ""}${change[level]}`)
     .join(", ");
+}
+
+/** The appraisal as Speak and Check read it. */
+export function writeAppraisal(cast: StoryCast, appraisal: Appraisal): string {
+  const changes = [{ person: USER, relationshipChange: appraisal.relationshipChange }, ...(appraisal.others ?? [])]
+    .map(({ person, relationshipChange }) => ({ person, change: writeChange(relationshipChange) }))
+    .filter(({ change }) => change)
+    .map(({ person, change }) => (cast.others.length ? `toward ${nameOf(cast, person)}, ${change}` : change));
   return [
     `Notices: ${appraisal.notices}`,
     `Feels: ${appraisal.feeling}`,
     `Wants: ${appraisal.wants}`,
     `Does: ${appraisal.action}`,
-    `Relationship: ${change || "no change"}${appraisal.changeCause.trim() ? `, because ${appraisal.changeCause.trim()}` : ""}`,
+    `Relationship: ${changes.join("; ") || "no change"}${appraisal.changeCause.trim() ? `, because ${appraisal.changeCause.trim()}` : ""}`,
     `Mood: ${appraisal.mood}`,
   ].join("\n");
 }
@@ -206,20 +216,56 @@ const OUTSIDE = "Step outside the story for a moment; nothing you write here is 
 const CHANGE_RULE =
   "For trust, affection, and tension, give how many steps each should move because of this moment: -1, 0, or 1, and 0 unless something in the story causes it.";
 
+/** What the character is about to do, as in "Before Mara answers Ana's latest message". */
+function writeMoment({ character }: StoryCast, moment: Moment): string {
+  switch (moment.kind) {
+    case "answer":
+      return `${character.name} ${moment.isCuttingIn ? "cuts in on" : "answers"} ${moment.to}'s latest message`;
+    case "go-on":
+      return `${character.name} goes on from their own latest message`;
+    case "open":
+      return `${character.name} opens the scene`;
+  }
+}
+
+const CUTTING_IN = "They are interrupting: it is not their turn, and they speak up anyway.";
+
+/** How several people's relationships are asked for, beside the one with the user's character. */
+function writeOthersRule(cast: StoryCast): string {
+  return `"others", the same change toward each of ${joinNames(cast.others.map(({ name }) => name))}, for those this moment changes something with: "name" and "relationshipChange" for each, or an empty list; `;
+}
+
 /** Recall's instruction: what the character would think of now, as short queries. */
-export function writeRecallTask(cast: StoryCast, maxQueries: number): string {
-  const { character, persona } = cast;
-  return `${OUTSIDE} Before ${character.name} answers ${persona.name}'s latest message, write up to ${maxQueries} short questions ${character.name}'s memory would ask in this moment, such as "has this person lied to me about money?". Ask about what matters to ${character.name} here, even when the latest message does not mention it. Answer with "queries", a list of them.`;
+export function writeRecallTask(cast: StoryCast, moment: Moment, maxQueries: number): string {
+  const { character } = cast;
+  return `${OUTSIDE} Before ${writeMoment(cast, moment)}, write up to ${maxQueries} short questions ${character.name}'s memory would ask in this moment, such as "has this person lied to me about money?". Ask about what matters to ${character.name} here, even when the latest message does not mention it. Answer with "queries", a list of them.`;
+}
+
+/** What Appraise decides, as in "decide how they take Ana's latest message." */
+function writeDecision({ persona }: StoryCast, moment: Moment): string {
+  switch (moment.kind) {
+    case "answer":
+      return `how they take ${moment.to}'s latest message.${moment.isCuttingIn ? ` ${CUTTING_IN}` : ""}`;
+    case "go-on":
+      return "what they do next: nobody has answered their own latest message, and they go on.";
+    case "open":
+      return `how they open the scene, before ${persona.name} has said anything.`;
+  }
 }
 
 /** Appraise's instruction, and on a second appraisal, the critic's note. */
 export function writeAppraiseTask(
   cast: StoryCast,
-  { hasTools, revision }: { hasTools: boolean; revision?: { appraisal: Appraisal; note: string } },
+  {
+    moment,
+    hasTools,
+    revision,
+  }: { moment: Moment; hasTools: boolean; revision?: { appraisal: Appraisal; note: string } },
 ): string {
   const { character, persona } = cast;
+  const isOfSeveral = cast.others.length > 0;
   const parts = [
-    `Think as ${character.name}, privately: ${persona.name} never sees this. Given who ${character.name} is, the scene, how they feel, their intentions, and what they recall, decide how they take ${persona.name}'s latest message. Answer with: "notices", what ${character.name} notices; "feeling", how they feel about it and why; "wants", what they want now; "action", what they decide to do and say, in brief, the decision and not the prose; "relationshipChange": ${CHANGE_RULE} "changeCause", what in the story causes that change, or an empty string; and "mood", their mood after this, in a sentence or two.`,
+    `Think as ${character.name}, privately: ${isOfSeveral ? "nobody else ever" : `${persona.name} never`} sees this. Given who ${character.name} is, the scene, how they feel, their intentions, and what they recall, decide ${writeDecision(cast, moment)} Answer with: "notices", what ${character.name} notices; "feeling", how they feel about it and why; "wants", what they want now; "action", what they decide to do and say, in brief, the decision and not the prose; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what in the story causes that change, or an empty string; and "mood", their mood after this, in a sentence or two.`,
   ];
   if (hasTools) {
     parts.push(
@@ -228,7 +274,7 @@ export function writeAppraiseTask(
   }
   if (revision) {
     parts.push(
-      `A first appraisal was:\n${writeAppraisal(revision.appraisal)}\nA critic found it contradicts the story: ${revision.note}\nAppraise again with that in mind.`,
+      `A first appraisal was:\n${writeAppraisal(cast, revision.appraisal)}\nA critic found it contradicts the story: ${revision.note}\nAppraise again with that in mind.`,
     );
   }
   return parts.join("\n\n");
@@ -240,16 +286,26 @@ export function writeCheckTask(cast: StoryCast): string {
   return `${OUTSIDE} Act as a critic of ${character.name}'s appraisal above. Does it contradict ${character.name}'s personality, the scene, the facts, or how they feel, such as a change of mood the story gives no cause for, a decision their limits rule out, or a fact they have wrong? Answer with "verdict", "ok" or "contradiction", and "note": for a contradiction, one or two sentences saying what is wrong; for "ok", an empty string.`;
 }
 
+function writeRequest({ character, persona }: StoryCast, moment: Moment): string {
+  switch (moment.kind) {
+    case "answer":
+      return `Write ${character.name}'s next message in the story, ${moment.isCuttingIn ? "cutting in on" : "answering"} ${moment.to}'s latest message.${moment.isCuttingIn ? ` ${CUTTING_IN}` : ""}`;
+    case "go-on":
+      return `Write ${character.name}'s next message in the story, going on from their own latest message.`;
+    case "open":
+      return `Write the message ${character.name} opens the story with: where they are, what is happening, and something ${persona.name} can answer.`;
+  }
+}
+
 /** Speak's instruction, with the voice and the limits repeated right before the reply. */
 export function writeSpeakTask(
   cast: StoryCast,
-  { hasAppraisal, repeatsVoice }: { hasAppraisal: boolean; repeatsVoice: boolean },
+  { moment, hasAppraisal, repeatsVoice }: { moment: Moment; hasAppraisal: boolean; repeatsVoice: boolean },
 ): string {
   const { character, persona } = cast;
+  const others = cast.others.map(({ name }) => name);
   const parts = [
-    hasAppraisal
-      ? `Write ${character.name}'s next message in the story, answering ${persona.name}'s latest message. Put the decision in the appraisal into ${character.name}'s own voice; do not decide again.`
-      : `Write ${character.name}'s next message in the story, answering ${persona.name}'s latest message.`,
+    `${writeRequest(cast, moment)}${hasAppraisal ? ` Put the decision in the appraisal into ${character.name}'s own voice; do not decide again.` : ""}`,
   ];
   if (repeatsVoice) {
     parts.push(
@@ -257,7 +313,9 @@ export function writeSpeakTask(
     );
   }
   parts.push(
-    `Write only ${character.name}'s words and actions, never ${persona.name}'s. Reply with the message alone.`,
+    others.length
+      ? `Write only ${character.name}'s words and actions, never those of ${joinNames([persona.name, ...others], "or")}. Reply with the message alone, without ${character.name}'s name in front of it.`
+      : `Write only ${character.name}'s words and actions, never ${persona.name}'s. Reply with the message alone.`,
   );
   return parts.join("\n\n");
 }
@@ -276,23 +334,31 @@ function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-/** Reflect's instruction, with the facts and intentions it may revise and what one reflection may add. */
+/**
+ * Reflect's instruction, with the facts and intentions it may revise and what one reflection may add. With
+ * several characters it says how many of the last messages are the exchange, since a character who was quiet
+ * reads a longer one.
+ */
 export function writeReflectTask(
   cast: StoryCast,
   {
     facts,
     intentions,
     limits,
+    exchangeLength,
   }: {
     facts: readonly ReferencedText[];
     intentions: readonly ReferencedText[];
     limits: Pick<SimulationValues, "maxNewEpisodes" | "maxNewFacts" | "maxNewIntentions">;
+    exchangeLength: number;
   },
 ): { reference: string; task: string } {
   const { character, persona } = cast;
+  const isOfSeveral = cast.others.length > 0;
+  const people = joinNames([persona.name, ...cast.others.map(({ name }) => name)]);
   return {
     reference: [referenceList("Known facts", facts), referenceList("Known intentions", intentions)].join("\n\n"),
-    task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory. Keep only what lasts, and never record again what the known facts and intentions already say. Answer with: "scene", where they are now ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation right now, such as an injury, the weather, a locked door, or who is holding what ("situation"); the scene is replaced each time, so the state of the moment goes there and nowhere else; "episodes", what happened in the latest exchange that ${character.name} would still remember days later, one per event, never an event from earlier messages, which is already recorded, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5: at most ${count(limits.maxNewEpisodes, "episode")}, or none; "facts", lasting truths about ${persona.name}, the world, or other people that the known facts do not say, such as "the cat is called Tuppence", never a passing state such as who is holding what or where someone stands, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref": at most ${count(limits.maxNewFacts, "new fact")}, or none; "intentions", real plans, promises, and goals, ${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user"), never just what someone is about to do next, each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref": at most ${count(limits.maxNewIntentions, "new intention")}, or none; "relationshipChange": ${CHANGE_RULE} "changeCause", what caused that change, or an empty string; and "mood", how ${character.name} feels now and why, in a sentence or two.`,
+    task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory.${isOfSeveral ? ` The latest exchange is the last ${count(exchangeLength, "message")} above.` : ""} Keep only what lasts, and never record again what the known facts and intentions already say. Answer with: "scene", where they are now ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation right now, such as an injury, the weather, a locked door, or who is holding what ("situation"); the scene is replaced each time, so the state of the moment goes there and nowhere else; "episodes", what happened in the latest exchange that ${character.name} would still remember days later, one per event, never an event from earlier messages, which is already recorded, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5: at most ${count(limits.maxNewEpisodes, "episode")}, or none; "facts", lasting truths about ${isOfSeveral ? people : persona.name}, the world, or other people that the known facts do not say, such as "the cat is called Tuppence", never a passing state such as who is holding what or where someone stands, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref": at most ${count(limits.maxNewFacts, "new fact")}, or none; "intentions", real plans, promises, and goals, ${isOfSeveral ? `with the name of whose it is, such as ${character.name}, as its "holder"` : `${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user")`}, never just what someone is about to do next, each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref": at most ${count(limits.maxNewIntentions, "new intention")}, or none; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what caused that change, or an empty string; and "mood", how ${character.name} feels now and why, in a sentence or two.`,
   };
 }
 
@@ -304,7 +370,7 @@ export function writeBeliefTask(
   const { character, persona } = cast;
   return {
     reference: [referenceList("Current beliefs", beliefs), referenceList("Recent episodes", episodes)].join("\n\n"),
-    task: `${OUTSIDE} From the recent episodes, what has ${character.name} concluded, especially about ${persona.name}, such as "they keep their promises, even when it costs them"? Answer with "beliefs": a belief the episodes contradict or strengthen, revised, with its "ref"; a new belief, with an empty "ref"; each with "episodeRefs", the episodes behind it. Leave out beliefs that stay as they are.`,
+    task: `${OUTSIDE} From the recent episodes, what has ${character.name} concluded, especially about ${joinNames([persona.name, ...cast.others.map(({ name }) => name)], "or")}, such as "they keep their promises, even when it costs them"? Answer with "beliefs": a belief the episodes contradict or strengthen, revised, with its "ref"; a new belief, with an empty "ref"; each with "episodeRefs", the episodes behind it. Leave out beliefs that stay as they are.`,
   };
 }
 
@@ -313,10 +379,8 @@ export function writeSummaryTask(
   cast: StoryCast,
   { retiring }: { retiring: readonly Message[] },
 ): { reference: string; task: string } {
-  const { character, persona } = cast;
-  const lines = retiring.map(
-    (message) => `${message.author === USER ? persona.name : character.name}: ${message.text.replaceAll("\n", " ")}`,
-  );
+  const { character } = cast;
+  const lines = retiring.map((message) => `${nameOf(cast, message.author)}: ${message.text.replaceAll("\n", " ")}`);
   return {
     reference: section("Messages leaving the recent ones", lines.join("\n")),
     task: `${OUTSIDE} Rewrite "The story so far" so that it also covers the messages leaving the recent ones, in a paragraph or a few. Keep what ${character.name} would need to remember: who did what, what changed between them, and what is unresolved. Answer with "summary".`,
@@ -339,6 +403,83 @@ export function writeBaselineReference(
     parts.push(section(`What ${cast.character.name} believes`, beliefs.map((text) => `- ${text}`).join("\n")));
   }
   return parts.join("\n\n");
+}
+
+/** What Turn is asked: who heard the latest message, and, unless that is settled, who speaks next. */
+export interface TurnQuestion {
+  /** The latest message's author, by name. */
+  author: string;
+  /** The characters who could have heard it, by name. */
+  listeners: readonly string[];
+  /** Who could speak next, by name; left out when somebody already is to, or the round is over. */
+  speakers?: readonly string[];
+  /** Whom the user last spoke to, by name, who answers the user unless the scene says otherwise. */
+  lastSpokenTo?: string | undefined;
+  /** True for the first answer of a round, which a character always gives. */
+  isFirst: boolean;
+}
+
+/** One message as Turn reads it: who wrote it, who heard it when not everybody did, and the end of its text. */
+export interface TurnLine {
+  author: string;
+  heardBy?: readonly string[];
+  text: string;
+}
+
+/** Turn's request: whoever directs the scene, who knows all of it, and none of anybody's thoughts. */
+export function writeTurn({
+  persona,
+  names,
+  story,
+  scene,
+  lines,
+  question,
+}: {
+  persona: string;
+  /** The characters who take part now. */
+  names: readonly string[];
+  story: Pick<Story, "scenario" | "relations">;
+  scene: MemoryEntryOf<"scene"> | undefined;
+  lines: readonly TurnLine[];
+  question: TurnQuestion;
+}): Prompt {
+  const instructions = [
+    `You direct a roleplay between several people: ${joinNames(names)}, and ${persona}, whom the user plays. You decide who hears what and whose turn it is to speak, as it would go in a real room. You write none of the story.`,
+  ];
+  if (story.scenario.trim()) {
+    instructions.push(`# Scenario\n${story.scenario.trim()}`);
+  }
+  if (story.relations?.trim()) {
+    instructions.push(`# How they know each other\n${story.relations.trim()}`);
+  }
+  const parts: string[] = [];
+  if (scene) {
+    parts.push(writeScene(scene));
+  }
+  parts.push(
+    section(
+      "The latest messages",
+      lines
+        .map(({ author, heardBy, text }) => {
+          const heard = heardBy ? ` (heard by ${heardBy.length ? joinNames(heardBy) : "nobody else"})` : "";
+          return `${author}${heard}: ${text}`;
+        })
+        .join("\n\n"),
+    ),
+  );
+  parts.push(section("Task", writeTurnTask(persona, question)));
+  return { instructions: instructions.join("\n\n"), messages: [{ role: "user", content: parts.join("\n\n") }] };
+}
+
+function writeTurnTask(persona: string, { author, listeners, speakers, lastSpokenTo, isFirst }: TurnQuestion): string {
+  const heard = `"heard", the names of those who heard or saw ${author}'s latest message, out of ${joinNames(listeners)}: everyone who is there, unless it was whispered, said out of earshot, or kept from them in some other way, and nobody who is somewhere else`;
+  if (!speakers) {
+    return `Answer with ${heard}.`;
+  }
+  const next = isFirst
+    ? `who answers now, one of ${joinNames(speakers, "or")}. ${lastSpokenTo ? `${persona} was last speaking to ${lastSpokenTo}, who answers unless the latest message turns to somebody else, or somebody else would plainly cut in` : "Whoever the latest message turns to answers, or whoever would speak up first"}`
+    : `whose turn it is now, one of ${joinNames([...speakers, persona], "or")}. Another character speaks when they have a reason to: they were asked, they would answer back, or they would not let this pass. It is ${persona}'s turn when the latest message asks or waits for ${persona}, or once the others have said what they had to say`;
+  return `Answer with: ${heard}; "next", ${next}; and "isCuttingIn", true only when that person interrupts, speaking up when it was somebody else's turn.`;
 }
 
 /** A tool's description, as the model reads it. */

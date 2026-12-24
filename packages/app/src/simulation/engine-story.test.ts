@@ -34,6 +34,7 @@ describe("a correction before the first message", () => {
     const playground = await createPlayground();
 
     const version = await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entry: { kind: "fact", text: "The lamp is lit." },
     });
     await collect(playground.engine.send(STORY_ID, "Hello."));
@@ -43,7 +44,7 @@ describe("a correction before the first message", () => {
     await playground.engine.whenIdle(STORY_ID);
 
     expect(version.afterMessageId < message!.id).toBe(true);
-    expect((await playground.engine.readMemory(STORY_ID)).facts.map(({ entry }) => entry.text)).toEqual([
+    expect((await playground.engine.readMemory(STORY_ID, "C")).facts.map(({ entry }) => entry.text)).toEqual([
       "The lamp is lit.",
     ]);
   });
@@ -53,6 +54,7 @@ describe("a correction before the first message", () => {
     const [opening] = await playground.seed(["The tide is in."], "character");
 
     const version = await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entry: { kind: "fact", text: "The lamp is lit." },
     });
 

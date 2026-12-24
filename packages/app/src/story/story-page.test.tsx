@@ -32,7 +32,16 @@ beforeEach(() => {
  * writes comes after the seeded ones, as it does in the app.
  */
 function seeded(position: number, author: Message["author"], text: string, overrides: Partial<Message> = {}) {
-  return message({ id: `a-${position}`, author, text, createdAt: position, thoughts: undefined, ...overrides });
+  const heardBy = author === USER ? ["C"] : [];
+  return message({
+    id: `a-${position}`,
+    author,
+    text,
+    heardBy,
+    createdAt: position,
+    thoughts: undefined,
+    ...overrides,
+  });
 }
 
 const OPENING = seeded(1, "C", "See that sail?");
@@ -146,9 +155,8 @@ describe("the story's messages", () => {
     const empty = await setup({ messages: [] });
     const first = renderStory(empty.services);
 
-    expect(
-      await screen.findByText("Nothing has been said yet. Write the first line, or ask Keeper to open the scene."),
-    ).toBeVisible();
+    expect(await screen.findByText("Nothing has been said yet. Write the first line, or let them.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Ask Keeper to open the scene" })).toBeVisible();
     first.unmount();
 
     const started = await setup();
@@ -535,7 +543,7 @@ describe("the details panel", () => {
       expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     });
 
-    const { intentions, emotions } = await services.engine.readMemory(STORY_ID);
+    const { intentions, emotions } = await services.engine.readMemory(STORY_ID, "C");
     expect(intentions[0]?.entry.holder).toBe(USER);
     expect(emotions?.entry.relationships).toEqual([
       { person: USER, levels: { ...levels, trust: 2 }, quietReplies },

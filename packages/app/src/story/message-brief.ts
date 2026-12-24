@@ -1,4 +1,5 @@
 import type { DraftBrief } from "../drafting";
+import type { Person } from "../stories/people";
 import { USER } from "../stories/schema";
 import type { Character, Message, Persona, Story } from "../stories/schema";
 
@@ -10,32 +11,35 @@ const MESSAGE_SENT_MAX = 2000;
 /**
  * What the player's next message is drafted from: who is there, the scene, and what was just said.
  *
- * @remarks It has nothing the player cannot see being said. What the character remembers and thinks stays theirs.
+ * @remarks It has nothing the player cannot see being said. What the characters remember and think stays theirs.
  */
 export function buildMessageBrief({
   story,
-  character,
+  cast,
   persona,
-  personaName,
-  characterName,
+  personOf,
   messages,
 }: {
   story: Story;
-  character: Character | undefined;
+  /** The characters who take part now. */
+  cast: readonly Character[];
   persona: Persona | undefined;
-  personaName: string;
-  characterName: string;
+  /** Who an id in the story stands for. */
+  personOf: (id: string) => Person;
   messages: readonly Message[];
 }): DraftBrief {
   const log = messages.slice(-MESSAGES_SENT).map(({ author, text }) => {
     const said = text.length > MESSAGE_SENT_MAX ? `…${text.slice(-MESSAGE_SENT_MAX)}` : text;
-    return `${author === USER ? personaName : characterName}: ${said}`;
+    return `${personOf(author).name}: ${said}`;
   });
   return {
     kind: "message",
     facts: [
-      { label: "The player's character, who you write as", text: `${personaName}\n${persona?.description ?? ""}` },
-      { label: `${characterName}, who they talk to`, text: character?.description },
+      {
+        label: "The player's character, who you write as",
+        text: `${personOf(USER).name}\n${persona?.description ?? ""}`,
+      },
+      ...cast.map(({ name, description }) => ({ label: `${name}, who they talk to`, text: description })),
       { label: "How the story began", text: story.scenario },
       { label: "What was said last", text: log.join("\n\n") },
     ],

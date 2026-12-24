@@ -2,10 +2,11 @@ import { number, object, string } from "@codenhub/validation";
 
 import type { Tool } from "../ai/types";
 import { EmbedderError, type Embedder } from "../memory/types";
-import { USER, type Message } from "../stories/schema";
+import type { Message } from "../stories/schema";
 import { MAX_TOOL_OUTPUT_CHARACTERS, MAX_TOOL_RESULTS, TOOL_MESSAGE_CHARACTERS } from "./constants";
 import type { CurrentEntry } from "./fold";
-import { NOTHING_FOUND, TOOL_DESCRIPTIONS, type StoryCast } from "./prompts";
+import { nameOf, type StoryCast } from "./people";
+import { NOTHING_FOUND, TOOL_DESCRIPTIONS } from "./prompts";
 import { rankMemories } from "./recall";
 import { createTermIndex } from "./text-search";
 
@@ -17,7 +18,7 @@ import { createTermIndex } from "./text-search";
 
 export interface AppraisalToolsInput {
   cast: StoryCast;
-  /** The story's messages up to the user's latest, oldest first. */
+  /** The messages the character heard or said, oldest first. */
   messages: readonly Message[];
   episodes: readonly CurrentEntry<"episode">[];
   embedder: Embedder;
@@ -47,7 +48,7 @@ function bounded(lines: readonly string[]): string {
 /** Builds the Appraise tools over one story's messages and episodes. */
 export function createAppraisalTools({ cast, messages, episodes, embedder }: AppraisalToolsInput): Tool<never>[] {
   const writeMessage = (message: Message, position: number) =>
-    `#${position} ${message.author === USER ? cast.persona.name : cast.character.name}: ${clip(message.text.replaceAll("\n", " "), TOOL_MESSAGE_CHARACTERS)}`;
+    `#${position} ${nameOf(cast, message.author)}: ${clip(message.text.replaceAll("\n", " "), TOOL_MESSAGE_CHARACTERS)}`;
 
   const searchMessages: Tool<{ words: string }> = {
     name: "search_messages",

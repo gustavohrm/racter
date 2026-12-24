@@ -1,24 +1,30 @@
-import type { Character, Story } from "../stories/schema";
+import type { Person } from "../stories/people";
+import type { Story } from "../stories/schema";
 import { Portrait } from "../ui/portrait";
 
-/** The first page of a story: whose it is, what it is called, and the scene it starts in. */
+/** The first page of a story: who is in it, what it is called, and the scene it starts in. */
 export function StoryOpening({
   story,
-  character,
-  name,
+  cast,
+  heading,
 }: {
   story: Story;
-  character: Character | undefined;
-  name: string;
+  cast: readonly Person[];
+  /** The story's title, or the names that stand in for one. */
+  heading: string;
 }) {
   return (
     <div className="opening">
-      <div className="opening-frame">
-        <Portrait picture={character?.picture} hue={character?.hue} name={name} characterId={character?.id} />
+      <div className="opening-cast" data-count={cast.length}>
+        {cast.map(({ id, picture, hue, name }) => (
+          <div key={id} className="opening-frame">
+            <Portrait picture={picture} hue={hue} name={name} characterId={cast.length === 1 ? id : undefined} />
+          </div>
+        ))}
       </div>
       {/* The heading above the story already says it; this is how the page looks, not another heading. */}
       <p className="opening-title" aria-hidden="true">
-        {story.title || name}
+        {heading}
       </p>
       {story.scenario ? <p className="opening-scene">{story.scenario}</p> : null}
     </div>

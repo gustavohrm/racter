@@ -166,7 +166,7 @@ describe("regenerating", () => {
 
     expect(failed.type).toBe("failed");
     expect(await texts(playground)).toEqual(["Hello.", "First."]);
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.episodes.map(({ entry }) => entry.text)).toEqual(["The keeper lit the lamp."]);
   });
 
@@ -265,7 +265,7 @@ describe("correcting memory", () => {
   it("writes nothing when stopped while it reads the story", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
-    expect((await playground.engine.readMemory(STORY_ID)).scene).toBeDefined();
+    expect((await playground.engine.readMemory(STORY_ID, "C")).scene).toBeDefined();
     const before = await playground.storage.memory.list(STORY_ID);
     const controller = new AbortController();
     const { messages } = playground.storage;
@@ -277,7 +277,11 @@ describe("correcting memory", () => {
     };
 
     await expect(
-      playground.engine.correctMemory(STORY_ID, { entryId: "scene", isDeleted: true }, controller.signal),
+      playground.engine.correctMemory(
+        STORY_ID,
+        { characterId: "C", entryId: "scene", isDeleted: true },
+        controller.signal,
+      ),
     ).rejects.toBeDefined();
     messages.list = list;
 
@@ -344,7 +348,10 @@ describe("listeners and background work", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     stop();
 
-    const correction = playground.engine.correctMemory(STORY_ID, { entry: { kind: "fact", text: "They met." } });
+    const correction = playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
+      entry: { kind: "fact", text: "They met." },
+    });
     held.release();
     const done = lastEvent(await reply);
 
@@ -386,7 +393,7 @@ describe("re-embedding", () => {
 
     await expect(playground.engine.reembed(STORY_ID)).resolves.toBe(0);
 
-    expect((await playground.engine.readMemory(STORY_ID)).facts).toEqual([]);
+    expect((await playground.engine.readMemory(STORY_ID, "C")).facts).toEqual([]);
   });
 
   it("writes no vector when stopped while it reads memory again before writing", async () => {

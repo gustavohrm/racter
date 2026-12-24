@@ -1,11 +1,15 @@
-import { array, number, object, oneOf, string, type Infer } from "@codenhub/validation";
+import { array, boolean, number, object, oneOf, optional, string, type Infer } from "@codenhub/validation";
 
 import { INTENTION_STATUSES } from "../memory/schema";
+import { CAST_MAX, ID } from "../stories/schema";
 
 /*
  * The shapes the structured steps ask the model for, as docs/specs/simulation.md#structured-answers requires.
  * Each bound is generous on purpose: a model that writes a long sentence should not fail a reply over it.
  * The engine fits each value into what storage accepts before keeping it.
+ *
+ * With several characters, a model names people as the story does, and the engine finds who it means: a name
+ * nobody has is dropped, never a reason to fail the step.
  */
 
 const TEXT = string({ max: 4000 });
@@ -14,7 +18,11 @@ const REF = string({ max: 16 });
 const CHANGE = number({ int: true, clamp: { min: -6, max: 6 } });
 const WEIGHT = number({ int: true, clamp: { min: 1, max: 5 } });
 
+const PERSON_NAME = string({ max: 400 });
+
 const RelationshipChangeSchema = object({ trust: CHANGE, affection: CHANGE, tension: CHANGE });
+/** The change toward each other member of the cast, by name. */
+const OTHERS = array(object({ name: PERSON_NAME, relationshipChange: RelationshipChangeSchema }), { max: 16 });
 
 /** Recall: what the character would think of in this moment, as short queries. */
 export const RecallAnswerSchema = object({
@@ -23,16 +31,28 @@ export const RecallAnswerSchema = object({
 export type RecallAnswer = Infer<typeof RecallAnswerSchema>;
 
 /** Appraise: the character's private inner state for this reply, and the change to their emotions it proposes. */
-export const AppraisalSchema = object({
+const AppraisalShape = {
   notices: TEXT,
   feeling: TEXT,
   wants: TEXT,
   action: TEXT,
+  /** Toward the user's character. */
   relationshipChange: RelationshipChangeSchema,
   changeCause: TEXT,
   mood: TEXT,
+};
+export const AppraisalSchema = object(AppraisalShape);
+
+/** Appraise in a story with several characters. */
+export const CastAppraisalSchema = object({ ...AppraisalShape, others: OTHERS });
+export type CastAppraisal = Infer<typeof CastAppraisalSchema>;
+
+/** An appraisal as a reply's thoughts keep it, with the other characters by id. */
+export const StoredAppraisalSchema = object({
+  ...AppraisalShape,
+  others: optional(array(object({ person: ID, relationshipChange: RelationshipChangeSchema }), { max: CAST_MAX })),
 });
-export type Appraisal = Infer<typeof AppraisalSchema>;
+export type Appraisal = Infer<typeof StoredAppraisalSchema>;
 
 export const CHECK_VERDICTS = ["ok", "contradiction"] as const;
 
@@ -47,7 +67,7 @@ export type CheckAnswer = Infer<typeof CheckAnswerSchema>;
 const INTENTION_HOLDERS = ["character", "user"] as const;
 
 /** Reflect: what one exchange changed in the character's memory. */
-export const ReflectionSchema = object({
+const ReflectionShape = {
   scene: object({
     place: TEXT,
     present: array(string({ max: 400 }), { max: 60 }),
@@ -68,8 +88,25 @@ export const ReflectionSchema = object({
   relationshipChange: RelationshipChangeSchema,
   changeCause: TEXT,
   mood: TEXT,
-});
+};
+export const ReflectionSchema = object(ReflectionShape);
 export type Reflection = Infer<typeof ReflectionSchema>;
+
+/** Reflect in a story with several characters. */
+export const CastReflectionSchema = object({
+  ...ReflectionShape,
+  intentions: array(
+    object({
+      ref: REF,
+      text: string({ min: 1, max: 4000 }),
+      holder: PERSON_NAME,
+      status: oneOf(INTENTION_STATUSES),
+    }),
+    { max: 30 },
+  ),
+  others: OTHERS,
+});
+export type CastReflection = Infer<typeof CastReflectionSchema>;
 
 /** Beliefs: what the character has concluded from recent episodes, each citing the episodes behind it. */
 export const BeliefRevisionSchema = object({
@@ -84,3 +121,16 @@ export const SummaryAnswerSchema = object({
   summary: string({ min: 1, max: 40_000 }),
 });
 export type SummaryAnswer = Infer<typeof SummaryAnswerSchema>;
+
+/** Turn, when it only settles who heard a message. */
+export const HeardAnswerSchema = object({
+  heard: array(PERSON_NAME, { max: 30 }),
+});
+
+/** Turn: who heard the latest message, and who speaks next. */
+export const TurnAnswerSchema = object({
+  heard: array(PERSON_NAME, { max: 30 }),
+  next: PERSON_NAME,
+  isCuttingIn: boolean(),
+});
+export type TurnAnswer = Infer<typeof TurnAnswerSchema>;

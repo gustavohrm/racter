@@ -8,11 +8,13 @@ import { EmbedderError, type Embedder } from "../memory/types";
 import { createUseMeter, type UseMeter } from "../models/use-meter";
 import { StorageError } from "../storage/errors";
 import type { Storage } from "../storage/types";
-import { listListeners, USER, type Message } from "../stories/schema";
-import { STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
+import { isActive, listActive } from "../stories/cast";
+import { hasHeard, StorySchema, USER, type Character, type Message, type Story } from "../stories/schema";
+import { ONCE_ROUND_MESSAGES, STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
 import { SimulationError } from "./errors";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
-import { abortion, createLock, type Lock, type Release } from "./lock";
+import { abortion, createLock, type Lock, type LockMode, type Release } from "./lock";
+import { castOf, type StoryCast, type StoryPeople } from "./people";
 import {
   runPipeline,
   type PipelineDesign,
@@ -22,33 +24,50 @@ import {
   type PipelineSteps,
   type ThinkingStep,
 } from "./pipeline";
-import type { StoryCast } from "./prompts";
 import { usableEmbedding } from "./recall";
-import { embedVersions, toStoredEmbedding, workOutReflection } from "./reflect";
+import { embedVersions, toStoredEmbedding, workOutReflection, type ReflectionResult } from "./reflect";
 import { memoryAtReply, planReflectionWrites } from "./reflection-writes";
-import { listReplies, listUnreflectedReplies } from "./replies";
+import {
+  findReflectedThrough,
+  listHeard,
+  listOwnVersions,
+  listReplies,
+  listSpeakers,
+  listUnreflectedReplies,
+} from "./replies";
 import { createStoryStates } from "./story-states";
+import { guessSpeaker, presumeListeners, roundLimit, runTurn, type NextSpeaker, type TurnDecision } from "./turn";
 
 /** A failure a story operation reports; none carries story text. */
 export type StoryFailure = ProviderError | StoreError | StorageError | EmbedderError | SimulationError;
 
-/** What sending, retrying, or regenerating a reply reports, in order. */
+/** What playing a story reports, in order; the round is over when the events end. */
 export type ReplyEvent =
   /** The user's message was saved; it stays in the story whatever happens to the reply. */
   | { type: "sent"; message: Message }
+  /** With several characters: who heard the latest message, and who speaks next, is being worked out. */
+  | { type: "turn" }
+  /** Who heard a message was settled, and is not whom it was saved with. */
+  | { type: "heard"; message: Message }
   /** A step before the reply started, which the story shows as the character thinking. */
-  | { type: "thinking"; step: ThinkingStep }
+  | { type: "thinking"; characterId: string; step: ThinkingStep }
   /** More of the reply, as it streams. */
-  | { type: "text"; text: string }
+  | { type: "text"; characterId: string; text: string }
   /**
-   * The reply is saved, with `isStopped` when the user stopped it, it reached the length a message keeps, or the
+   * A reply is saved, with `isStopped` when the user stopped it, it reached the length a message keeps, or the
    * model reached the longest answer it may give, or
    * `isFiltered` when the provider's filter ended it. `message` is `undefined` when it was stopped before a word
-   * was written.
+   * was written. Another character's reply may follow.
    */
   | { type: "done"; message: Message | undefined; isMemoryBehind: boolean }
-  /** The reply failed; the user's message is kept, and the reply can be retried. */
-  | { type: "failed"; error: StoryFailure; isMemoryBehind: boolean };
+  /**
+   * The reply failed, which ends the round; what was said before it is kept, and the reply can be retried.
+   * `characterId` is left out when it failed before anybody was to speak.
+   */
+  | { type: "failed"; characterId?: string; error: StoryFailure; isMemoryBehind: boolean };
+
+/** What the user says: a text, and, when they picked one, who answers it. */
+export type Said = string | { text: string; answerFrom?: string };
 
 /** What a story is doing, and how far its memory reaches. */
 export interface StoryStatus {
@@ -63,18 +82,28 @@ export interface StoryStatus {
   isSummaryFailing: boolean;
 }
 
-/** A change to one entry the user made by hand. */
-export type MemoryCorrection =
-  /** A new value; `entryId` names the entry to change, and is left out to add one. Single entries need none. */
-  | { entryId?: string; entry: MemoryEntry }
+/** A change to one entry the user made by hand, in one character's memory; the scene is every character's. */
+export type MemoryCorrection = { characterId: string } & (
+  | /** A new value; `entryId` names the entry to change, and is left out to add one. Single entries need none. */
+    { entryId?: string; entry: MemoryEntry }
   /** Removes the entry. */
-  | { entryId: string; isDeleted: true };
+  | { entryId: string; isDeleted: true }
+);
 
 /** A change to the story that rebuilds memory from one message on. */
 export interface MessageChange {
-  kind: "edit" | "delete" | "regenerate";
+  kind: "edit" | "delete" | "regenerate" | "heard";
   messageId: string;
 }
+
+/** What one character remembers now. */
+export interface CharacterMemory extends CurrentMemory {
+  /** The last message their memory reaches, or `undefined` when they reflected on none yet. */
+  throughMessageId: string | undefined;
+}
+
+/** What can be changed about a story while it is played. */
+export type StoryChange = Partial<Pick<Story, "cast" | "relations" | "talk">>;
 
 /** Selects the version of the pipeline a run plays, for the evaluation; the default is the full pipeline. */
 export interface StoryEngineOptions {
@@ -102,7 +131,7 @@ export const PIPELINE_VERSIONS = {
 export interface StoryLockManager {
   request(
     name: string,
-    options: { mode: "exclusive"; signal?: AbortSignal },
+    options: { mode: LockMode; signal?: AbortSignal },
     callback: () => Promise<void>,
   ): Promise<unknown>;
 }
@@ -128,24 +157,39 @@ export interface StoryEngineDependencies {
 }
 
 /**
- * Plays stories: the reply pipeline, the memory it keeps, and the rebuilding of that memory after a change.
+ * Plays stories: the reply pipeline, the memory each character keeps, and the rebuilding of that memory after a
+ * change.
  *
  * @remarks
- * Work on one story runs one piece at a time: a reply waits for a running reflection, and an edit, a delete,
- * or a regeneration first cancels it. Every method takes an `AbortSignal`. A reply's stream must be read to its
- * end, or ended with `return` (as `break` in a `for await` does), to let the story's next work start.
+ * One reply is written at a time, and waits for a running reflection of the character who gives it, not for
+ * another's. Whatever changes the story or its memory by hand waits for both; an edit or a delete first cancels
+ * the reflections. Every method takes an `AbortSignal`. A round's events must be read to their end, or ended
+ * with `return` (as `break` in a `for await` does), to let the story's next work start; aborting the signal
+ * stops the reply being written, which keeps its text, and ends the round.
  */
 export interface StoryEngine {
-  /** Saves the user's message, then replies to it. */
-  send(storyId: string, text: string, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
-  /** Replies again to the user's latest message, after a reply to it failed or was stopped before any text. */
+  /**
+   * Saves the user's message, then has the characters answer it: one, or, with several, a round of them, each
+   * reply ending with its own `done`. Without `answerFrom`, who answers is worked out.
+   */
+  send(storyId: string, said: Said, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
+  /**
+   * Picks the round up after its reply failed or was stopped before any text, with the same character, or
+   * answers the user's latest message when it has no answer.
+   */
   retry(storyId: string, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
   /**
-   * Replaces the latest reply with a new one, written as if the old one and its memory did not exist. The old
-   * reply, and the memory written from it, are replaced only once the new reply has text: when it fails, or is
-   * stopped before a word, the old one stays.
+   * Has the characters go on without the user writing: a round that starts with `answerFrom`, or with whoever is
+   * worked out to be next. In a story with no messages, that character opens the scene, and nobody follows.
    */
-  regenerate(storyId: string, signal?: AbortSignal): AsyncIterable<ReplyEvent>;
+  carryOn(storyId: string, signal?: AbortSignal, answerFrom?: string): AsyncIterable<ReplyEvent>;
+  /**
+   * Replaces the latest reply with a new one, by the same character or by `answerFrom`, written as if the old one
+   * and its memory did not exist, and heard by whoever heard the old one. The old reply, and the memory written
+   * from it, are replaced only once the new reply has text: when it fails, or is stopped before a word, the old
+   * one stays. Nobody answers the new one.
+   */
+  regenerate(storyId: string, signal?: AbortSignal, answerFrom?: string): AsyncIterable<ReplyEvent>;
   /**
    * Changes a message's text, discards the memory written from it on, and reflects again over each reply from
    * it on, in the background.
@@ -155,10 +199,18 @@ export interface StoryEngine {
   editMessage(storyId: string, messageId: string, text: string, signal?: AbortSignal): Promise<void>;
   /** Deletes a message, discards the memory written from it on, and reflects again over each reply after it. */
   deleteMessage(storyId: string, messageId: string, signal?: AbortSignal): Promise<void>;
+  /**
+   * Corrects which characters heard a message, discards the memory written from it on, since they lived another
+   * story, and reflects again over each reply from it on.
+   *
+   * @throws {@link SimulationError} `simulation.not-found` when the story has no such message, and
+   * `simulation.invalid-input` for a listener who is not in the cast, or said it.
+   */
+  correctHeard(storyId: string, messageId: string, heardBy: readonly string[], signal?: AbortSignal): Promise<void>;
   /** How many reflections a change would run, for the confirmation the story shows first. */
   countReflectionsAfter(storyId: string, change: MessageChange, signal?: AbortSignal): Promise<number>;
-  /** The story's current memory, as every step reads it. */
-  readMemory(storyId: string, signal?: AbortSignal): Promise<CurrentMemory>;
+  /** A character's current memory, as their steps read it, with the scene. */
+  readMemory(storyId: string, characterId: string, signal?: AbortSignal): Promise<CharacterMemory>;
   /** The story's status, read now. */
   getStatus(storyId: string, signal?: AbortSignal): Promise<StoryStatus>;
   /**
@@ -166,7 +218,7 @@ export interface StoryEngine {
    * before the story's first message when it has none yet, where no change to a message discards it.
    *
    * @throws {@link SimulationError} `simulation.invalid-input` for an entry storage would not keep, naming the
-   * field, and `simulation.not-found` to delete an entry that does not exist.
+   * field, and `simulation.not-found` to delete an entry that does not exist, or for a character not in the cast.
    */
   correctMemory(storyId: string, correction: MemoryCorrection, signal?: AbortSignal): Promise<MemoryVersion>;
   /**
@@ -184,7 +236,16 @@ export interface StoryEngine {
    * @throws {@link SimulationError} `simulation.story-missing` when the story no longer exists.
    */
   switchModel(storyId: string, modelId: string, signal?: AbortSignal): Promise<void>;
-  /** Runs the reflections memory has missed, in order, now. */
+  /**
+   * Changes the story's cast, how they know each other, or how much they talk, from its next reply on. `change`
+   * is given the story as it stands, read once nothing else can write it. When the story was last played does
+   * not change.
+   *
+   * @throws {@link SimulationError} `simulation.story-missing` when the story no longer exists, and
+   * `simulation.invalid-input` for a story storage would not keep.
+   */
+  updateStory(storyId: string, change: (story: Story) => StoryChange, signal?: AbortSignal): Promise<Story>;
+  /** Runs the reflections memory has missed, each character's in order, now. */
   catchUp(storyId: string, signal?: AbortSignal): Promise<StoryStatus>;
   /** Resolves once the reflections running or queued for the story have finished. */
   whenIdle(storyId: string): Promise<void>;
@@ -198,24 +259,86 @@ export interface StoryEngine {
 
 interface StoryState {
   storyId: string;
-  /** Held by whatever changes the story or its memory, so they run one at a time. */
-  lock: Lock;
+  /** The locks the story's work takes, by name; see `holdStory`. */
+  locks: Map<string, Lock>;
   /**
-   * Held from saving the user's message to the end of its reply, so two messages sent at once never interleave;
-   * reflections need not wait for it, as they take only `lock`.
+   * Held for a whole round, from saving the user's message, so two messages sent at once never interleave;
+   * reflections need not wait for it.
    */
   turn: Lock;
   /** Aborted to cancel every reflection running or queued, and replaced. */
   reflections: AbortController;
+  /** The same for one character's. */
+  characterReflections: Map<string, AbortController>;
   /** Background catch-ups queued or running. */
   queued: number;
   /** Catch-ups running inside a reply or `catchUp`. */
   catchingUp: number;
   isReplying: boolean;
-  unreflectedReplies: number;
+  /** The replies no reflection has caught up with, by who gave them. */
+  unreflected: Map<string, number>;
   background: Set<Promise<void>>;
   listeners: Set<(status: StoryStatus) => void>;
   status: StoryStatus | undefined;
+}
+
+/** A round cut short by a reply that failed, or was stopped before a word, which `retry` picks up. */
+interface InterruptedRound {
+  /** The latest message when it happened: once another follows, there is nothing to pick up. */
+  afterMessageId: string | undefined;
+  /** Who was to speak, unless the round failed before that was known. */
+  speaker: NextSpeaker | undefined;
+  /** How many messages the round had. */
+  spoken: number;
+}
+
+/** A round being played. */
+interface Round {
+  /** Who speaks next, once chosen by the user or taken up from a round cut short. */
+  speaker: NextSpeaker | undefined;
+  /** True when the round takes up one cut short, whose speaker was already worked out. */
+  isResumed: boolean;
+  /** Whether a character spoke since the round began, or was taken up. */
+  hasSpoken: boolean;
+  /** How many messages from characters the round has, those before it was cut short among them. */
+  spoken: number;
+  /** How many it may have. */
+  limit: number;
+  /** The latest message the round knows; another in its place ends the round. */
+  afterMessageId: string | undefined;
+  /** Who spoke last, until their reflection is queued. */
+  unreflected: string | undefined;
+  isOver: boolean;
+  /** Prepares the round once the story can be read; what it throws fails the round. */
+  begin?: (round: Round, latest: Message | undefined) => void;
+}
+
+/** What one character's reply is written from. */
+interface Heard {
+  /** The messages they heard or said. */
+  heard: Message[];
+  /** Their memory, and the scene. */
+  versions: MemoryVersion[];
+}
+
+interface ReplyRequest {
+  people: StoryPeople;
+  speaker: NextSpeaker;
+  /** Who hears the reply, until Turn settles it. */
+  heardBy: string[];
+  /** The reply to replace. */
+  replacing?: Message;
+  model: ModelInfo;
+  meter: UseMeter;
+}
+
+interface TurnRequest {
+  people: StoryPeople;
+  /** Every message of the story, oldest first. */
+  messages: Message[];
+  round: Round;
+  model: ModelInfo;
+  meter: UseMeter;
 }
 
 type ModelListing = { ok: true; models: ModelInfo[] } | { ok: false; error: unknown };
@@ -259,6 +382,32 @@ function isSamePrefix(read: readonly Message[], now: readonly Message[]): boolea
   return (
     now.length >= read.length &&
     read.every((message, index) => now[index]!.id === message.id && now[index]!.text === message.text)
+  );
+}
+
+/** The replies no reflection has caught up with, by who gave them. */
+function countByCharacter(messages: readonly Message[], versions: readonly MemoryVersion[]): Map<string, number> {
+  return new Map(
+    listSpeakers(messages).map((characterId) => [
+      characterId,
+      listUnreflectedReplies(messages, versions, characterId).length,
+    ]),
+  );
+}
+
+function isSameSet(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item) => b.includes(item));
+}
+
+/** A character the user picked to speak, who then answers rather than cuts in. */
+function choose(characterId: string): NextSpeaker {
+  return { characterId, isCuttingIn: false };
+}
+
+/** Whether a message can be regenerated: the story's opening the user wrote, or picked, cannot. */
+function isReplaceable(messages: readonly Message[], message: Message): boolean {
+  return (
+    message.author !== USER && (message.useId !== undefined || listReplies(messages, message.author).includes(message))
   );
 }
 
@@ -309,13 +458,17 @@ function stopped(): ReplyEvent {
   return { type: "done", message: undefined, isMemoryBehind: false };
 }
 
-async function* failFast(error: unknown, signal: AbortSignal | undefined): AsyncGenerator<ReplyEvent> {
+async function* failFast(
+  error: unknown,
+  signal: AbortSignal | undefined,
+  characterId?: string,
+): AsyncGenerator<ReplyEvent> {
   if (isAbort(error, signal)) {
     yield stopped();
     return;
   }
   if (isStoryFailure(error)) {
-    yield { type: "failed", error, isMemoryBehind: false };
+    yield { type: "failed", ...(characterId ? { characterId } : {}), error, isMemoryBehind: false };
     return;
   }
   throw error;
@@ -325,7 +478,7 @@ async function* failFast(error: unknown, signal: AbortSignal | undefined): Async
 async function holdAcrossTabs(
   locks: StoryLockManager,
   name: string,
-  signal: AbortSignal | undefined,
+  { mode, signal }: { mode: LockMode; signal: AbortSignal | undefined },
 ): Promise<Release> {
   let release!: Release;
   const released = new Promise<void>((resolve) => {
@@ -335,37 +488,13 @@ async function holdAcrossTabs(
   const granted = new Promise<void>((resolve) => {
     grant = resolve;
   });
-  const request = locks.request(name, signal ? { mode: "exclusive", signal } : { mode: "exclusive" }, async () => {
+  const request = locks.request(name, signal ? { mode, signal } : { mode }, async () => {
     grant();
     await released;
   });
   // The request settles only once released, unless it is aborted while it waits, which rejects it.
   await Promise.race([granted, request]);
   return release;
-}
-
-/**
- * Runs a reply's work while it holds a lock; a stop while it waits ends the reply before it began.
- *
- * @yields The events of `body`.
- */
-async function* whileHolding(
-  acquire: () => Promise<Release>,
-  signal: AbortSignal | undefined,
-  body: () => AsyncGenerator<ReplyEvent>,
-): AsyncGenerator<ReplyEvent> {
-  let release: Release;
-  try {
-    release = await acquire();
-  } catch (error) {
-    yield* failFast(error, signal);
-    return;
-  }
-  try {
-    yield* body();
-  } finally {
-    release();
-  }
 }
 
 /**
@@ -390,21 +519,24 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
   };
   const states = createStoryStates((storyId): StoryState => ({
     storyId,
-    lock: createLock(),
+    locks: new Map(),
     turn: createLock(),
     reflections: new AbortController(),
+    characterReflections: new Map(),
     queued: 0,
     catchingUp: 0,
     isReplying: false,
-    unreflectedReplies: 0,
+    unreflected: new Map(),
     background: new Set(),
     listeners: new Set(),
     status: undefined,
   }));
   /** Stories whose embedder failed the last time it was used; kept apart, as a story's state ends once idle. */
   const failingEmbedder = new Set<string>();
-  /** For each story whose last summary rewrite failed, the number of the reply that reflection followed. */
-  const failingSummary = new Map<string, number>();
+  /** For each character whose last summary rewrite failed, by story, the number of the reply that it followed. */
+  const failingSummary = new Map<string, Map<string, number>>();
+  /** The rounds `retry` can pick up, by story; only the latest of each, for as long as the engine lives. */
+  const interrupted = new Map<string, InterruptedRound>();
   let models: Promise<ModelListing> | undefined;
 
   async function listModels(): Promise<ModelListing> {
@@ -467,20 +599,36 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
   }
 
   /**
-   * Takes the lock everything that changes a story or its memory holds.
+   * Takes one of the story's locks, in this tab and across the browser's.
    *
-   * Other tabs play the same story over the same storage, which has no transactions: without a lock between
+   * Other tabs play the same story over the same storage, which has no transactions: without locks between
    * them, one tab's reflection or re-embed can write over what another just changed, such as memory an edit
    * discarded or a fact the user deleted. The tab's own lock keeps its work in the order it asked; the Web Lock
-   * then holds the story against the other tabs for as long as the work runs.
+   * then holds against the other tabs for as long as the work runs.
+   *
+   * There are three kinds, always taken in this order, so no two pieces of work wait for each other:
+   *
+   * - The story's, shared by replies and reflections, which only add to it, and exclusive to whatever changes
+   *   what is there, such as an edit, a correction, or a new cast.
+   * - `reply`, exclusive, so one reply is written at a time.
+   * - One for each character, exclusive, so a reply waits for its own character's reflection and for no other.
    */
-  async function holdStory(state: StoryState, signal: AbortSignal | undefined): Promise<Release> {
-    const release = await state.lock.acquire(signal);
+  async function hold(
+    state: StoryState,
+    name: "" | ":reply" | `:character:${string}`,
+    { mode, signal }: { mode: LockMode; signal: AbortSignal | undefined },
+  ): Promise<Release> {
+    let lock = state.locks.get(name);
+    if (!lock) {
+      lock = createLock();
+      state.locks.set(name, lock);
+    }
+    const release = await lock.acquire(signal, mode);
     if (!locks) {
       return release;
     }
     try {
-      const releaseAcrossTabs = await holdAcrossTabs(locks, `racter:story:${state.storyId}`, signal);
+      const releaseAcrossTabs = await holdAcrossTabs(locks, `racter:story:${state.storyId}${name}`, { mode, signal });
       return () => {
         releaseAcrossTabs();
         release();
@@ -491,8 +639,15 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     }
   }
 
+  const holdStory = (state: StoryState, mode: LockMode, signal: AbortSignal | undefined) =>
+    hold(state, "", { mode, signal });
+
+  const holdCharacter = (state: StoryState, characterId: string, signal: AbortSignal | undefined) =>
+    hold(state, `:character:${characterId}`, { mode: "exclusive", signal });
+
+  /** Runs `work` while nothing else reads or writes the story. */
   async function holding<T>(state: StoryState, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
-    const release = await holdStory(state, signal);
+    const release = await holdStory(state, "exclusive", signal);
     try {
       return await work();
     } finally {
@@ -510,10 +665,11 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
 
   function describe(state: StoryState): StoryStatus {
     const isCatchingUp = state.queued > 0 || state.catchingUp > 0;
+    const unreflectedReplies = [...state.unreflected.values()].reduce((sum, count) => sum + count, 0);
     return {
       activity: state.isReplying ? "replying" : isCatchingUp ? "reflecting" : "idle",
-      unreflectedReplies: state.unreflectedReplies,
-      isMemoryBehind: state.unreflectedReplies > 0 && !isCatchingUp,
+      unreflectedReplies,
+      isMemoryBehind: unreflectedReplies > 0 && !isCatchingUp,
       isEmbedderFailing: failingEmbedder.has(state.storyId),
       isSummaryFailing: failingSummary.has(state.storyId),
     };
@@ -547,15 +703,15 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     }
   }
 
-  async function countUnreflected(storyId: string): Promise<number> {
+  async function countUnreflected(storyId: string): Promise<Map<string, number>> {
     const [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
-    return listUnreflectedReplies(messages, versions).length;
+    return countByCharacter(messages, versions);
   }
 
   /** Reads how far memory reaches and tells the listeners; a failed read keeps the last count. */
   async function refresh(state: StoryState): Promise<void> {
     try {
-      state.unreflectedReplies = await countUnreflected(state.storyId);
+      state.unreflected = await countUnreflected(state.storyId);
     } catch (error) {
       // The status is advisory: the operation that asked for it has already reported its own outcome, and the
       // next read tries again. Anything but a storage failure is a defect and is not hidden.
@@ -566,19 +722,25 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     publish(state);
   }
 
-  async function loadCast(storyId: string): Promise<StoryCast> {
+  async function loadPeople(storyId: string): Promise<StoryPeople> {
     const story = await storage.stories.get(storyId);
     if (!story) {
       throw new SimulationError("simulation.story-missing");
     }
-    const [character, persona] = await Promise.all([
-      storage.characters.get(story.cast[0]!.characterId),
+    const [persona, ...cast] = await Promise.all([
       storage.personas.get(story.personaId),
+      ...story.cast.map(({ characterId }) => storage.characters.get(characterId)),
     ]);
-    if (!character || !persona) {
+    const characters = new Map<string, Character>();
+    for (const character of cast) {
+      if (character) {
+        characters.set(character.id, character);
+      }
+    }
+    if (!persona || characters.size < story.cast.length) {
       throw new SimulationError("simulation.story-missing");
     }
-    return { story, character, persona };
+    return { story, persona, characters };
   }
 
   /** Marks the story played now, reading it again first, so a story deleted meanwhile is never written back. */
@@ -603,26 +765,43 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
   }
 
   /**
-   * Runs the missed reflections, oldest first, while the caller holds the story's lock; with `before`, only
-   * those of the replies before that message.
+   * Runs the reflections one character missed, oldest first, while the caller holds the character's lock and
+   * shares the story's; with `before`, only those of the replies before that message.
    *
    * @returns False when the story changed under a reflection, which then wrote nothing.
    */
-  async function catchUpHeld(state: StoryState, signal: AbortSignal, before?: string): Promise<boolean> {
+  async function catchUpHeld(
+    state: StoryState,
+    characterId: string,
+    signal: AbortSignal,
+    before?: string,
+  ): Promise<boolean> {
     const { storyId } = state;
     state.catchingUp++;
     publish(state);
     let meter: UseMeter | undefined;
+    const readOwn = async (known?: MemoryVersion[]) => {
+      const [listed, stored] = await Promise.all([
+        storage.messages.list(storyId),
+        known ?? storage.memory.list(storyId),
+      ]);
+      return [
+        listHeard(messagesBefore(listed, before), characterId),
+        listOwnVersions(memoryBefore(stored, before), characterId),
+      ] as const;
+    };
     try {
-      const cast = await loadCast(storyId);
+      const people = await loadPeople(storyId);
+      if (!people.characters.has(characterId)) {
+        return true;
+      }
+      const cast = castOf(people, characterId);
       // Resolved once a reflection is to run: opening a story whose memory is not behind asks for no model list.
       let model: ModelInfo | undefined;
-      const [listed, stored] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
-      let messages = messagesBefore(listed, before);
-      let versions = memoryBefore(stored, before);
+      let [messages, versions] = await readOwn();
       for (;;) {
-        const unreflected = listUnreflectedReplies(messages, versions);
-        state.unreflectedReplies = unreflected.length;
+        const unreflected = listUnreflectedReplies(messages, versions, characterId);
+        state.unreflected.set(characterId, unreflected.length);
         publish(state);
         const reply = unreflected[0];
         if (!reply) {
@@ -632,8 +811,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         // oxlint-disable-next-line no-await-in-loop
         model ??= await resolveModel(cast.story.modelId, signal);
         meter ??= createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
-        const replyNumber = listReplies(read).length;
-        const failedAt = failingSummary.get(storyId);
+        const replyNumber = listReplies(read, characterId).length;
         // Each reflection reads the memory the one before it wrote, so they run in turn.
         // oxlint-disable-next-line no-await-in-loop
         const result = await workOutReflection(
@@ -645,34 +823,21 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             versions: memoryAtReply(versions, reply.id),
             values: settings.values,
             isBounded: settings.steps.boundedEmotions,
-            // A reply number below the failed one means replies were deleted since, so the wait is over too.
-            shouldSummarise:
-              failedAt === undefined || replyNumber < failedAt || replyNumber >= failedAt + SUMMARY_RETRY_REPLIES,
+            shouldSummarise: isSummaryDue(storyId, characterId, replyNumber),
             signal,
           },
         );
+        // Read again: the story may have changed, and another character's reflection may have written the scene.
         // oxlint-disable-next-line no-await-in-loop
-        const current = messagesBefore(await storage.messages.list(storyId), before);
+        const [current, stored] = await readOwn(cast.others.length ? undefined : versions);
         if (!isSamePrefix(read, current)) {
           return false;
         }
         signal.throwIfAborted();
-        const writes = planReflectionWrites({ versions, replyId: reply.id, written: result.versions, ids, now });
-        for (const batch of writes) {
-          // In order: the emotional state marks the reply reflected, so it is stored only once the rest is.
-          // oxlint-disable-next-line no-await-in-loop
-          await storage.memory.add(batch);
-          versions = [...versions, ...batch];
-        }
+        // oxlint-disable-next-line no-await-in-loop
+        versions = await writeReflection(stored, reply.id, result);
         messages = current;
-        if (result.versions.some(({ embedding }) => embedding) || result.hasEmbedderFailed) {
-          setEmbedderFailing(state, result.hasEmbedderFailed);
-        }
-        if (result.summary === "failed") {
-          failingSummary.set(storyId, replyNumber);
-        } else if (result.summary === "written") {
-          failingSummary.delete(storyId);
-        }
+        noteReflection(state, { characterId, replyNumber, result });
       }
     } finally {
       await meter?.settle("memory");
@@ -681,11 +846,91 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     }
   }
 
-  async function runQueuedCatchUp(state: StoryState, signal: AbortSignal): Promise<void> {
+  /** Stores what a reflection worked out; returns the versions with it. */
+  async function writeReflection(
+    stored: readonly MemoryVersion[],
+    replyId: string,
+    result: ReflectionResult,
+  ): Promise<MemoryVersion[]> {
+    let versions = [...stored];
+    for (const batch of planReflectionWrites({ versions: stored, replyId, written: result.versions, ids, now })) {
+      // In order: the emotional state marks the reply reflected, so it is stored only once the rest is.
+      // oxlint-disable-next-line no-await-in-loop
+      await storage.memory.add(batch);
+      versions = [...versions, ...batch];
+    }
+    return versions;
+  }
+
+  /** False while a character's failed summary rewrite waits to be asked for again. */
+  function isSummaryDue(storyId: string, characterId: string, replyNumber: number): boolean {
+    const failedAt = failingSummary.get(storyId)?.get(characterId);
+    // A reply number below the failed one means replies were deleted since, so the wait is over too.
+    return failedAt === undefined || replyNumber < failedAt || replyNumber >= failedAt + SUMMARY_RETRY_REPLIES;
+  }
+
+  function noteReflection(
+    state: StoryState,
+    { characterId, replyNumber, result }: { characterId: string; replyNumber: number; result: ReflectionResult },
+  ) {
+    if (result.versions.some(({ embedding }) => embedding) || result.hasEmbedderFailed) {
+      setEmbedderFailing(state, result.hasEmbedderFailed);
+    }
+    const failing = failingSummary.get(state.storyId) ?? new Map<string, number>();
+    if (result.summary === "failed") {
+      failingSummary.set(state.storyId, failing.set(characterId, replyNumber));
+    } else if (result.summary === "written") {
+      failing.delete(characterId);
+      if (failing.size === 0) {
+        failingSummary.delete(state.storyId);
+      }
+    }
+  }
+
+  /** The signal that cancels a character's reflections, alone or with the whole story's. */
+  function reflectionSignal(state: StoryState, characterId: string): AbortSignal {
+    let controller = state.characterReflections.get(characterId);
+    if (!controller) {
+      controller = new AbortController();
+      state.characterReflections.set(characterId, controller);
+    }
+    return AbortSignal.any([state.reflections.signal, controller.signal]);
+  }
+
+  /** Runs the missed reflections of each character at once, while the caller shares the story's lock. */
+  async function catchUpAll(
+    state: StoryState,
+    characterIds: readonly string[],
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
+    const outcomes = await Promise.allSettled(
+      characterIds.map(async (characterId) => {
+        const own = reflectionSignal(state, characterId);
+        const combined = signal ? AbortSignal.any([signal, own]) : own;
+        const release = await holdCharacter(state, characterId, combined);
+        try {
+          await catchUpHeld(state, characterId, combined);
+        } finally {
+          release();
+        }
+      }),
+    );
+    // One character's failure must not stop another's, so it is told once all are over.
+    const failed = outcomes.find((outcome) => outcome.status === "rejected");
+    if (failed) {
+      throw failed.reason;
+    }
+  }
+
+  async function runQueuedCatchUp(
+    state: StoryState,
+    signal: AbortSignal,
+    characterIds: readonly string[] | undefined,
+  ): Promise<void> {
     let release: Release | undefined;
     try {
-      release = await holdStory(state, signal);
-      await catchUpHeld(state, signal);
+      release = await holdStory(state, "shared", signal);
+      await catchUpAll(state, characterIds ?? listSpeakers(await storage.messages.list(state.storyId)), signal);
     } catch (error) {
       // A failed or cancelled reflection leaves memory behind, which the status reports and the next reply's
       // catch-up repairs. Anything else is a defect.
@@ -699,8 +944,11 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     }
   }
 
-  /** Queues a catch-up; the caller holds the story's state, which the catch-up holds too until it ends. */
-  function scheduleCatchUp(state: StoryState) {
+  /**
+   * Queues a catch-up, of the characters given or of everyone who spoke; the caller holds the story's state,
+   * which the catch-up holds too until it ends.
+   */
+  function scheduleCatchUp(state: StoryState, characterIds?: readonly string[]) {
     enter(state.storyId);
     const { signal } = state.reflections;
     state.queued++;
@@ -708,7 +956,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     // The job never rejects: nothing awaits it but `whenIdle`, which must still settle.
     const job = (async () => {
       try {
-        await runQueuedCatchUp(state, signal);
+        await runQueuedCatchUp(state, signal, characterIds);
       } catch (error) {
         console.error("A reflection failed unexpectedly", failureCode(error));
       }
@@ -721,42 +969,95 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     })();
   }
 
-  function cancelReflections(state: StoryState) {
-    state.reflections.abort(new ProviderError({ provider: provider.id, kind: "aborted" }));
+  /** Cancels every reflection of the story running or queued, or one character's. */
+  function cancelReflections(state: StoryState, characterId?: string) {
+    const reason = new ProviderError({ provider: provider.id, kind: "aborted" });
+    if (characterId !== undefined) {
+      state.characterReflections.get(characterId)?.abort(reason);
+      state.characterReflections.delete(characterId);
+      return;
+    }
+    state.reflections.abort(reason);
     state.reflections = new AbortController();
+    state.characterReflections.clear();
   }
 
   /**
-   * Replies to the user's latest message while the caller holds the story's lock. With `replacing`, the reply is
+   * Has a character who heard more than they can carry reflect on it before they answer, up to the message
+   * before the one they answer, which their reply's own reflection reads.
+   */
+  async function reflectOnQuiet(
+    state: StoryState,
+    { cast, model, heard, versions }: { cast: StoryCast; model: ModelInfo } & Heard,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const read = heard.slice(0, -1);
+    const anchor = read.at(-1)!;
+    const { id: characterId } = cast.character;
+    const replyNumber = listReplies(read, characterId).length;
+    const meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId: state.storyId });
+    try {
+      const result = await workOutReflection(
+        { provider: meter.provider, embedder, ids, now },
+        {
+          cast,
+          model,
+          messages: read,
+          isQuiet: true,
+          versions: memoryAtReply(versions, anchor.id),
+          values: settings.values,
+          isBounded: settings.steps.boundedEmotions,
+          shouldSummarise: isSummaryDue(state.storyId, characterId, replyNumber),
+          signal,
+        },
+      );
+      signal.throwIfAborted();
+      // Without the scene, which whoever spoke then wrote, and which this would otherwise take for its own.
+      const own = versions.filter(({ entry }) => entry.kind !== "scene");
+      await writeReflection(own, anchor.id, result);
+      noteReflection(state, { characterId, replyNumber, result });
+    } finally {
+      await meter.settle("memory");
+    }
+  }
+
+  /**
+   * Writes one character's reply while the caller holds the locks a reply needs. With `replacing`, the reply is
    * written as if that reply and its memory did not exist, and takes its place once it has text.
    *
    * @yields The reply's events, ending with `done` or `failed`.
+   * @returns The reply, or `undefined` when none was saved.
    */
   async function* replyHeld(
     state: StoryState,
+    { people, speaker, heardBy, replacing, model, meter }: ReplyRequest,
     signal: AbortSignal | undefined,
-    replacing?: Message,
-  ): AsyncGenerator<ReplyEvent> {
+  ): AsyncGenerator<ReplyEvent, Message | undefined> {
     const { storyId } = state;
+    const { characterId, isCuttingIn } = speaker;
     const before = replacing?.id;
-    state.isReplying = true;
-    publish(state);
     let isMemoryBehind = false;
-    let meter: UseMeter | undefined;
     try {
-      const cast = await loadCast(storyId);
-      const model = await resolveModel(cast.story.modelId, signal);
-      meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
-      const read = async () => {
+      const cast = castOf(people, characterId);
+      const read = async (): Promise<Heard> => {
         const [listed, stored] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
-        return [messagesBefore(listed, before), memoryBefore(stored, before)] as const;
+        return {
+          heard: listHeard(messagesBefore(listed, before), characterId),
+          versions: listOwnVersions(memoryBefore(stored, before), characterId),
+        };
       };
-      let [messages, versions] = await read();
-      if (listUnreflectedReplies(messages, versions).length > 0) {
-        yield { type: "thinking", step: "catch-up" };
-        const catchUpSignal = signal ? AbortSignal.any([signal, state.reflections.signal]) : state.reflections.signal;
+      let { heard, versions } = await read();
+      const isBehind = () => listUnreflectedReplies(heard, versions, characterId).length > 0;
+      const isQuiet = () => {
+        const through = findReflectedThrough(versions);
+        const since = heard.slice(0, -1).filter(({ id }) => through === undefined || id > through);
+        return cast.others.length > 0 && since.length > settings.values.maxQuietMessages;
+      };
+      const ownReflections = reflectionSignal(state, characterId);
+      const catchUpSignal = signal ? AbortSignal.any([signal, ownReflections]) : ownReflections;
+      const catchUp = async (work: () => Promise<unknown>) => {
         try {
-          await catchUpHeld(state, catchUpSignal, before);
+          await work();
         } catch (error) {
           // The reply goes ahead on the memory it has, and says memory is behind: a story never stops because
           // its memory could not be written.
@@ -764,16 +1065,28 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             throw error;
           }
         }
-        [messages, versions] = await read();
-        isMemoryBehind = listUnreflectedReplies(messages, versions).length > 0;
+        ({ heard, versions } = await read());
+      };
+      const wasBehind = isBehind();
+      if (wasBehind || isQuiet()) {
+        yield { type: "thinking", characterId, step: "catch-up" };
+      }
+      if (wasBehind) {
+        await catchUp(() => catchUpHeld(state, characterId, catchUpSignal, before));
+        isMemoryBehind = isBehind();
+      }
+      if (!isMemoryBehind && isQuiet()) {
+        await catchUp(() => reflectOnQuiet(state, { cast, model, heard, versions }, catchUpSignal));
       }
       const pipeline = runPipeline(
         { provider: meter.provider, embedder, ids, now },
         {
           cast,
           model,
-          messages,
+          messages: heard,
           versions,
+          isCuttingIn,
+          heardBy,
           settings,
           signal,
           onEmbedder: (hasFailed) => {
@@ -786,7 +1099,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       try {
         step = await pipeline.next();
         while (!step.done) {
-          yield step.value;
+          yield { ...step.value, characterId };
           // The stream's events arrive one after another.
           // oxlint-disable-next-line no-await-in-loop
           step = await pipeline.next();
@@ -811,72 +1124,338 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         await touchAfterSave(storyId);
       }
       yield { type: "done", message, isMemoryBehind };
+      return message;
     } catch (error) {
       if (isAbort(error, signal)) {
         yield { type: "done", message: undefined, isMemoryBehind };
-        return;
+        return undefined;
       }
       if (isStoryFailure(error)) {
         if (error instanceof ProviderError && error.isBlocked) {
-          await meter?.record({ id: ids(), kind: "reply", refusal: "provider" });
+          await meter.record({ id: ids(), kind: "reply", refusal: "provider" });
         }
-        yield { type: "failed", error, isMemoryBehind };
-        return;
+        yield { type: "failed", characterId, error, isMemoryBehind };
+        return undefined;
       }
       throw error;
     } finally {
-      await meter?.settle("unanswered");
-      state.isReplying = false;
-      publish(state);
+      await meter.settle("unanswered");
     }
   }
 
   /**
-   * Holds the story's lock for a whole reply, and queues its reflection once the reply is over.
+   * Works out who heard the latest message and who speaks next, and saves the first.
    *
-   * @yields The events of `body`.
+   * @yields `turn` when the model is asked, and `heard` when who heard the message changed.
+   * @returns The speaker, or `undefined` when it is the user's turn, and whether Turn failed.
    */
-  function withLock(
-    state: StoryState,
+  async function* decideTurn(
+    { people, messages, round, model, meter }: TurnRequest,
     signal: AbortSignal | undefined,
-    body: () => AsyncGenerator<ReplyEvent>,
-  ): AsyncGenerator<ReplyEvent> {
-    return whileHolding(
-      () => holdStory(state, signal),
-      signal,
-      async function* () {
-        try {
-          yield* body();
-        } finally {
-          scheduleCatchUp(state);
+  ): AsyncGenerator<ReplyEvent, { speaker: NextSpeaker | undefined; hasFailed: boolean }> {
+    const { story } = people;
+    const active = listActive(story.cast);
+    const cast = castOf(people, active[0]!);
+    const latest = messages.at(-1);
+    const isFirst = !round.hasSpoken;
+    if (!latest) {
+      return { speaker: round.speaker ?? { characterId: active[0]!, isCuttingIn: false }, hasFailed: false };
+    }
+    if (active.length === 1) {
+      return { speaker: isFirst ? { characterId: active[0]!, isCuttingIn: false } : undefined, hasFailed: false };
+    }
+    const speakers = active.filter((characterId) => characterId !== latest.author);
+    let speaker =
+      round.speaker ??
+      (isFirst && speakers.length === 1 ? { characterId: speakers[0]!, isCuttingIn: false } : undefined);
+    // Who heard an earlier round's message was settled then, unless it was cut short, and the user may have
+    // corrected it since; a message still heard by whom it was saved with was not.
+    const presumed = presumeListeners(story, latest.author, messages.at(-2));
+    const isUnsettled =
+      !isFirst || ((latest.author === USER || latest.isStopped === true) && isSameSet(latest.heardBy, presumed));
+    const isAsked = !speaker && (isFirst || round.spoken < round.limit);
+    let decision: TurnDecision | undefined;
+    let hasFailed = false;
+    if (isUnsettled || isAsked) {
+      yield { type: "turn" };
+      try {
+        const versions = await storage.memory.list(story.id);
+        decision = await runTurn(meter.provider, {
+          cast,
+          model,
+          messages,
+          scene: foldMemory(versions).scene?.entry,
+          ...(isAsked ? { speakers } : {}),
+          isFirst,
+          values: settings.values,
+          signal,
+        });
+      } catch (error) {
+        if (isAbort(error, signal) || !(error instanceof ProviderError)) {
+          throw error;
         }
-      },
-    );
+        hasFailed = true;
+      }
+    }
+    speaker ??= decision?.next;
+    let heardBy = isUnsettled && decision ? decision.heardBy : latest.heardBy;
+    if (isFirst && !speaker) {
+      const characterId = guessSpeaker(cast, [...messages.slice(0, -1), { ...latest, heardBy }], speakers)!;
+      speaker = { characterId, isCuttingIn: false };
+    }
+    if (speaker && latest.author === USER && !heardBy.includes(speaker.characterId)) {
+      // Whoever answers the user heard them.
+      heardBy = active.filter((id) => heardBy.includes(id) || id === speaker.characterId);
+    }
+    if (!isSameSet(heardBy, latest.heardBy)) {
+      const message: Message = { ...latest, heardBy };
+      await storage.messages.put(message);
+      yield { type: "heard", message };
+    }
+    return { speaker, hasFailed };
   }
 
-  /** Holds the story's turn, from saving the user's message to the end of its reply. */
-  function inTurn(
+  /**
+   * Plays one message of a round, or finds that the round is over.
+   *
+   * @yields What `decideTurn` and `replyHeld` yield, or how it failed or was stopped before either.
+   */
+  async function* playMessage(
+    state: StoryState,
+    round: Round,
+    signal: AbortSignal | undefined,
+  ): AsyncGenerator<ReplyEvent> {
+    const { storyId } = state;
+    const releases: Release[] = [];
+    let meter: UseMeter | undefined;
+    let { speaker } = round;
+    // Every way out but a reply that others may answer ends the round.
+    round.isOver = true;
+    try {
+      releases.push(await holdStory(state, "shared", signal));
+      releases.push(await hold(state, ":reply", { mode: "exclusive", signal }));
+      const [people, messages] = await Promise.all([loadPeople(storyId), storage.messages.list(storyId)]);
+      const latest = messages.at(-1);
+      if (round.hasSpoken && latest?.id !== round.afterMessageId) {
+        // The user wrote in another tab, or deleted what was just said: the round it belonged to is over.
+        return;
+      }
+      if (!round.hasSpoken) {
+        if (latest?.author === USER) {
+          await touchAfterSave(storyId);
+        }
+        round.begin?.(round, latest);
+        round.afterMessageId = latest?.id;
+        // Whoever opens the scene hands it to the user, who has yet to say who they are in it.
+        round.limit = latest ? roundLimit(people.story, settings.values) : ONCE_ROUND_MESSAGES;
+        if (round.speaker && !isActive(people.story.cast, round.speaker.characterId)) {
+          round.speaker = undefined;
+        }
+        ({ speaker } = round);
+      }
+      const model = await resolveModel(people.story.modelId, signal);
+      meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
+      let hasFailed = false;
+      if (!(round.isResumed && speaker)) {
+        ({ speaker, hasFailed } = yield* decideTurn({ people, messages, round, model, meter }, signal));
+      }
+      if (round.unreflected !== undefined) {
+        // Only now that who heard them is settled, so their memory says who did.
+        scheduleCatchUp(state, [round.unreflected]);
+        round.unreflected = undefined;
+      }
+      if (!speaker || (round.hasSpoken && (hasFailed || round.spoken >= round.limit))) {
+        return;
+      }
+      const { characterId } = speaker;
+      releases.push(await holdCharacter(state, characterId, signal));
+      const heardBy = presumeListeners(people.story, characterId, (await storage.messages.list(storyId)).at(-1));
+      const message = yield* replyHeld(state, { people, speaker, heardBy, model, meter }, signal);
+      if (!message) {
+        interrupted.set(storyId, { afterMessageId: latest?.id, speaker, spoken: round.spoken });
+        return;
+      }
+      interrupted.delete(storyId);
+      round.hasSpoken = true;
+      round.spoken++;
+      round.afterMessageId = message.id;
+      round.speaker = undefined;
+      round.unreflected = characterId;
+      round.isOver = hasFailed || signal?.aborted === true || listActive(people.story.cast).length === 1;
+    } catch (error) {
+      if (round.hasSpoken && isAbort(error, signal)) {
+        return;
+      }
+      if (!(error instanceof SimulationError)) {
+        interrupted.set(storyId, { afterMessageId: round.afterMessageId, speaker, spoken: round.spoken });
+      }
+      yield* failFast(error, signal, speaker?.characterId);
+    } finally {
+      // A turn that led to no reply only settled who heard, which is memory's to pay for.
+      await meter?.settle("memory");
+      for (const release of releases.reverse()) {
+        release();
+      }
+    }
+  }
+
+  /**
+   * Plays a round: messages from characters, until it is the user's turn.
+   *
+   * @yields The events of each message.
+   */
+  async function* playRound(
+    state: StoryState,
+    signal: AbortSignal | undefined,
+    start: Partial<Pick<Round, "speaker" | "begin">> = {},
+  ): AsyncGenerator<ReplyEvent> {
+    const round: Round = {
+      speaker: undefined,
+      isResumed: false,
+      hasSpoken: false,
+      spoken: 0,
+      limit: ONCE_ROUND_MESSAGES,
+      afterMessageId: undefined,
+      unreflected: undefined,
+      isOver: false,
+      ...start,
+    };
+    state.isReplying = true;
+    publish(state);
+    try {
+      while (!round.isOver) {
+        yield* playMessage(state, round, signal);
+      }
+    } finally {
+      state.isReplying = false;
+      // Everyone's: the last reply's, and whatever was missed before or during the round.
+      scheduleCatchUp(state);
+    }
+  }
+
+  /**
+   * Holds the story's turn, from saving the user's message to the end of the round it starts.
+   *
+   * @yields The events of `body`, or how it ended before it began.
+   */
+  async function* inTurn(
     state: StoryState,
     signal: AbortSignal | undefined,
     body: () => AsyncGenerator<ReplyEvent>,
   ): AsyncGenerator<ReplyEvent> {
-    return whileHolding(() => state.turn.acquire(signal), signal, body);
+    let release: Release;
+    try {
+      release = await state.turn.acquire(signal);
+    } catch (error) {
+      yield* failFast(error, signal);
+      return;
+    }
+    try {
+      yield* body();
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * Replaces the latest reply, as `StoryEngine.regenerate` describes.
+   *
+   * @yields The new reply's events.
+   */
+  async function* replaceLatest(
+    state: StoryState,
+    signal: AbortSignal | undefined,
+    answerFrom: string | undefined,
+  ): AsyncGenerator<ReplyEvent> {
+    const { storyId } = state;
+    const releases: Release[] = [];
+    state.isReplying = true;
+    publish(state);
+    try {
+      releases.push(await holdStory(state, "shared", signal));
+      releases.push(await hold(state, ":reply", { mode: "exclusive", signal }));
+      const [people, messages] = await Promise.all([loadPeople(storyId), storage.messages.list(storyId)]);
+      const latest = messages.at(-1);
+      if (!latest || !isReplaceable(messages, latest)) {
+        throw new SimulationError("simulation.nothing-to-regenerate");
+      }
+      const { author } = latest;
+      const characterId = answerFrom ?? author;
+      if (characterId !== author && !isActive(people.story.cast, characterId)) {
+        throw new SimulationError("simulation.invalid-input");
+      }
+      // The reflection running may be the old reply's: it is cancelled so the new reply need not wait for it,
+      // and the catch-up after the reply redoes whichever reply stands.
+      cancelReflections(state, author);
+      for (const id of [...new Set([author, characterId])].sort()) {
+        // In one order everywhere, so two tabs never wait for each other.
+        // oxlint-disable-next-line no-await-in-loop
+        releases.push(await holdCharacter(state, id, signal));
+      }
+      const model = await resolveModel(people.story.modelId, signal);
+      const meter = createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
+      const heardBy =
+        characterId === author
+          ? latest.heardBy
+          : listActive(people.story.cast).filter((id) => id !== characterId && hasHeard(latest, id));
+      const speaker = { characterId, isCuttingIn: false };
+      yield* replyHeld(state, { people, speaker, heardBy, replacing: latest, model, meter }, signal);
+    } catch (error) {
+      yield* failFast(error, signal, answerFrom);
+    } finally {
+      state.isReplying = false;
+      for (const release of releases.reverse()) {
+        release();
+      }
+      scheduleCatchUp(state);
+    }
+  }
+
+  async function findMessage(storyId: string, messageId: string): Promise<Message> {
+    const message = (await storage.messages.list(storyId)).find(({ id }) => id === messageId);
+    if (!message) {
+      throw new SimulationError("simulation.not-found");
+    }
+    return message;
+  }
+
+  /**
+   * Runs `work`, which changes what was said, with nothing else running, and then has the reflections it
+   * cancelled, and those of each reply from the change on, redone.
+   */
+  async function rewriteStory(
+    storyId: string,
+    signal: AbortSignal | undefined,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    signal?.throwIfAborted();
+    await inStory(storyId, async (state) => {
+      cancelReflections(state);
+      try {
+        await holding(state, signal, work);
+      } finally {
+        scheduleCatchUp(state);
+      }
+    });
   }
 
   return {
-    send(storyId, text, signal) {
+    send(storyId, said, signal) {
+      const { text, answerFrom } = typeof said === "string" ? { text: said } : said;
       return inStoryReply(storyId, (state) =>
         inTurn(state, signal, async function* () {
           let message: Message;
           try {
             checkText(text);
-            const { story } = await loadCast(storyId);
+            const { story } = await loadPeople(storyId);
+            const isAlone = listActive(story.cast).length === 1;
+            const previous = isAlone ? undefined : (await storage.messages.list(storyId)).at(-1);
             signal?.throwIfAborted();
             message = {
               id: ids(),
               storyId,
               author: USER,
-              heardBy: listListeners(story, USER),
+              heardBy: presumeListeners(story, USER, previous),
               text,
               createdAt: now(),
             };
@@ -885,117 +1464,100 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             yield* failFast(error, signal);
             return;
           }
-          await touchAfterSave(storyId);
           yield { type: "sent", message };
-          yield* withLock(state, signal, () => replyHeld(state, signal));
+          yield* playRound(state, signal, answerFrom ? { speaker: choose(answerFrom) } : {});
         }),
       );
     },
 
     retry(storyId, signal) {
       return inStoryReply(storyId, (state) =>
-        inTurn(state, signal, () =>
-          withLock(state, signal, async function* () {
-            try {
-              const messages = await storage.messages.list(storyId);
-              if (messages.at(-1)?.author !== USER) {
+        inTurn(state, signal, async function* () {
+          const cutShort = interrupted.get(storyId);
+          yield* playRound(state, signal, {
+            begin(round, latest) {
+              if (cutShort && cutShort.afterMessageId === latest?.id) {
+                round.speaker = cutShort.speaker;
+                round.isResumed = true;
+                round.spoken = cutShort.spoken;
+              } else if (latest?.author !== USER) {
                 throw new SimulationError("simulation.nothing-to-retry");
               }
-            } catch (error) {
-              yield* failFast(error, signal);
-              return;
-            }
-            yield* replyHeld(state, signal);
-          }),
-        ),
-      );
-    },
-
-    regenerate(storyId, signal) {
-      return inStoryReply(storyId, (state) =>
-        inTurn(state, signal, async function* () {
-          // The reflection running may be the old reply's: it is cancelled so the new reply need not wait for
-          // it, and the catch-up after the reply redoes whichever reply stands.
-          cancelReflections(state);
-          yield* withLock(state, signal, async function* () {
-            let latest: Message;
-            try {
-              const messages = await storage.messages.list(storyId);
-              const last = messages.at(-1);
-              if (!last || !listReplies(messages).includes(last)) {
-                throw new SimulationError("simulation.nothing-to-regenerate");
-              }
-              latest = last;
-            } catch (error) {
-              yield* failFast(error, signal);
-              return;
-            }
-            yield* replyHeld(state, signal, latest);
+            },
           });
         }),
       );
     },
 
+    carryOn(storyId, signal, answerFrom) {
+      return inStoryReply(storyId, (state) =>
+        inTurn(state, signal, () => playRound(state, signal, answerFrom ? { speaker: choose(answerFrom) } : {})),
+      );
+    },
+
+    regenerate(storyId, signal, answerFrom) {
+      return inStoryReply(storyId, (state) => inTurn(state, signal, () => replaceLatest(state, signal, answerFrom)));
+    },
+
     async editMessage(storyId, messageId, text, signal) {
       checkText(text);
-      signal?.throwIfAborted();
-      await inStory(storyId, async (state) => {
-        cancelReflections(state);
-        try {
-          await holding(state, signal, async () => {
-            const message = (await storage.messages.list(storyId)).find(({ id }) => id === messageId);
-            if (!message) {
-              throw new SimulationError("simulation.not-found");
-            }
-            signal?.throwIfAborted();
-            // Memory first, as deleting a message does: a failure in between leaves memory behind the story,
-            // which a catch-up repairs, never memory of text the user took back.
-            await storage.memory.discardFrom(storyId, messageId);
-            // A reply's thoughts are how it was decided; once the user rewrites it, they no longer describe it,
-            // and its reflection falls back to proposing the emotional change itself.
-            const rewritten: Message = { ...message, text };
-            delete rewritten.thoughts;
-            await storage.messages.put(rewritten);
-          });
-        } finally {
-          // The cancelled reflection, and each reply from the change on, are redone.
-          scheduleCatchUp(state);
-        }
+      await rewriteStory(storyId, signal, async () => {
+        const message = await findMessage(storyId, messageId);
+        signal?.throwIfAborted();
+        // Memory first, as deleting a message does: a failure in between leaves memory behind the story, which a
+        // catch-up repairs, never memory of text the user took back.
+        await storage.memory.discardFrom(storyId, messageId);
+        // A reply's thoughts are how it was decided; once the user rewrites it, they no longer describe it, and
+        // its reflection falls back to proposing the emotional change itself.
+        const rewritten: Message = { ...message, text };
+        delete rewritten.thoughts;
+        await storage.messages.put(rewritten);
       });
     },
 
     async deleteMessage(storyId, messageId, signal) {
-      signal?.throwIfAborted();
-      await inStory(storyId, async (state) => {
-        cancelReflections(state);
-        try {
-          await holding(state, signal, async () => {
-            signal?.throwIfAborted();
-            await storage.messages.delete(storyId, messageId);
-          });
-        } finally {
-          scheduleCatchUp(state);
+      await rewriteStory(storyId, signal, async () => {
+        signal?.throwIfAborted();
+        await storage.messages.delete(storyId, messageId);
+      });
+    },
+
+    async correctHeard(storyId, messageId, heardBy, signal) {
+      await rewriteStory(storyId, signal, async () => {
+        const [{ story }, message] = await Promise.all([loadPeople(storyId), findMessage(storyId, messageId)]);
+        const listeners = story.cast.map(({ characterId }) => characterId).filter((id) => id !== message.author);
+        if (!heardBy.every((id) => listeners.includes(id))) {
+          throw new SimulationError("simulation.invalid-input", { field: "heardBy" });
         }
+        if (isSameSet(heardBy, message.heardBy)) {
+          return;
+        }
+        signal?.throwIfAborted();
+        // In the order an edit writes, for the same reason.
+        await storage.memory.discardFrom(storyId, messageId);
+        await storage.messages.put({ ...message, heardBy: listeners.filter((id) => heardBy.includes(id)) });
       });
     },
 
     async countReflectionsAfter(storyId, { kind, messageId }, signal) {
       signal?.throwIfAborted();
       const [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
-      const remaining = kind === "edit" ? messages : messages.filter(({ id }) => id !== messageId);
-      const kept = versions.filter(({ afterMessageId }) => afterMessageId < messageId);
-      return listUnreflectedReplies(remaining, kept).length;
+      const isKept = kind === "edit" || kind === "heard";
+      const remaining = isKept ? messages : messages.filter(({ id }) => id !== messageId);
+      const counts = countByCharacter(remaining, memoryBefore(versions, messageId));
+      return [...counts.values()].reduce((sum, count) => sum + count, 0);
     },
 
-    async readMemory(storyId, signal) {
+    async readMemory(storyId, characterId, signal) {
       signal?.throwIfAborted();
-      return foldMemory(await storage.memory.list(storyId));
+      const own = listOwnVersions(await storage.memory.list(storyId), characterId);
+      return { ...foldMemory(own), throughMessageId: findReflectedThrough(own) };
     },
 
     async getStatus(storyId, signal) {
       signal?.throwIfAborted();
       return inStory(storyId, async (state) => {
-        state.unreflectedReplies = await countUnreflected(storyId);
+        state.unreflected = await countUnreflected(storyId);
         publish(state);
         return describe(state);
       });
@@ -1013,6 +1575,10 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             if (!story) {
               throw new SimulationError("simulation.story-missing");
             }
+            const { characterId } = correction;
+            if (!story.cast.some((member) => member.characterId === characterId)) {
+              throw new SimulationError("simulation.not-found");
+            }
             signal?.throwIfAborted();
             const id = ids();
             // Before the first message, the version's own id stands for "after no message": ids sort in the order
@@ -1022,7 +1588,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             let entry: MemoryEntry;
             let isDeleted = false;
             if ("isDeleted" in correction) {
-              const memory = foldMemory(versions);
+              const memory = foldMemory(listOwnVersions(versions, characterId));
               const current = [
                 memory.scene,
                 memory.summary,
@@ -1053,7 +1619,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             const version: MemoryVersion = {
               id,
               storyId,
-              ...(entry.kind === "scene" ? {} : { characterId: story.cast[0]!.characterId }),
+              ...(entry.kind === "scene" ? {} : { characterId }),
               entryId,
               afterMessageId,
               source: "user",
@@ -1146,12 +1712,35 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       });
     },
 
+    async updateStory(storyId, change, signal) {
+      signal?.throwIfAborted();
+      return inStory(storyId, async (state) =>
+        holding(state, signal, async () => {
+          const story = await storage.stories.get(storyId);
+          if (!story) {
+            throw new SimulationError("simulation.story-missing");
+          }
+          const checked = StorySchema({ ...story, ...change(story) });
+          if (!checked.ok) {
+            throw new SimulationError("simulation.invalid-input", {
+              field: formatPath(checked.error.issues[0]?.path ?? []),
+            });
+          }
+          signal?.throwIfAborted();
+          await storage.stories.put(checked.value);
+          return checked.value;
+        }),
+      );
+    },
+
     async catchUp(storyId, signal) {
       return inStory(storyId, async (state) => {
-        await holding(state, signal, async () => {
-          const combined = signal ? AbortSignal.any([signal, state.reflections.signal]) : state.reflections.signal;
-          await catchUpHeld(state, combined);
-        });
+        const release = await holdStory(state, "shared", signal);
+        try {
+          await catchUpAll(state, listSpeakers(await storage.messages.list(storyId)), signal);
+        } finally {
+          release();
+        }
         await refresh(state);
         return describe(state);
       });

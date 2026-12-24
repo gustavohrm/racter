@@ -50,6 +50,11 @@ export interface EmotionRules {
    * within the scale, and nothing drifts.
    */
   isBounded: boolean;
+  /**
+   * False when the reply says nothing about where the two stand, such as one the person was not there for: a
+   * level it proposes no change for then counts no quiet reply, and does not drift.
+   */
+  canDrift?: boolean;
 }
 
 function clampStep(step: number): number {
@@ -121,7 +126,7 @@ export function applyEmotionProposal(
       quietReplies[level] = 0;
       continue;
     }
-    if (!rules.isBounded) {
+    if (!rules.isBounded || rules.canDrift === false) {
       continue;
     }
     quietReplies[level] = before.quietReplies[level] + 1;

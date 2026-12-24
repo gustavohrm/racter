@@ -19,12 +19,12 @@ export function StoryPage() {
     if (!story) {
       return undefined;
     }
-    const [character, persona, messages] = await Promise.all([
-      storage.characters.get(story.cast[0]!.characterId),
+    const [characters, persona, messages] = await Promise.all([
+      storage.characters.list(),
       storage.personas.get(story.personaId),
       storage.messages.list(story.id),
     ]);
-    return { story, character, persona, messages };
+    return { story, characters, persona, messages };
   }, [storage, storyId]);
   const [data, reload] = useResource(load);
 
@@ -52,8 +52,8 @@ export function StoryPage() {
       </div>
     );
   }
-  const { story, character, persona, messages } = data.value;
+  const { story, characters, persona, messages } = data.value;
   return (
-    <StoryScreen key={story.id} story={story} character={character} persona={persona} initialMessages={messages} />
+    <StoryScreen key={story.id} story={story} characters={characters} persona={persona} initialMessages={messages} />
   );
 }
