@@ -50,6 +50,8 @@ export interface DirectionNote {
 /** What changes from one request to the next, in the order it is sent. */
 export interface PromptNotes {
   scene?: MemoryEntryOf<"scene">;
+  /** How many messages the character heard since their scene was last brought up to date. */
+  messagesSinceScene?: number;
   recalled?: readonly RecalledNote[];
   facts?: readonly string[];
   intentions?: readonly MemoryEntryOf<"intention">[];
@@ -85,9 +87,10 @@ function describeRelationship(relationship: Relationship): string {
   ).join(", ");
 }
 
-function writeScene({ place, present, time, situation }: MemoryEntryOf<"scene">): string {
+/** A scene more than the latest message old says so, since a character who was quiet may have moved on from it. */
+function writeScene({ place, present, time, situation }: MemoryEntryOf<"scene">, messagesSince = 0): string {
   return section(
-    "Scene",
+    messagesSince > 1 ? `Scene, as it stood ${messagesSince} messages ago` : "Scene",
     [`Place: ${place}`, `Present: ${present.join(", ")}`, `Time: ${time}`, `Situation: ${situation}`].join("\n"),
   );
 }
@@ -179,7 +182,7 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
   const name = cast.character.name;
   const parts: string[] = [];
   if (notes.scene) {
-    parts.push(writeScene(notes.scene));
+    parts.push(writeScene(notes.scene, notes.messagesSinceScene));
   }
   if (notes.recalled?.length) {
     parts.push(

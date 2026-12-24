@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MemoryVersion } from "../memory/schema";
-import { scene, version } from "../storage/fixtures";
+import { version } from "../storage/fixtures";
 import { createCountingIds } from "./fixtures";
 import { foldMemory } from "./fold";
 import { memoryAtReply, planReflectionWrites } from "./reflection-writes";
@@ -80,19 +80,5 @@ describe("planReflectionWrites", () => {
 
     expect(writes.map((batch) => batch.map(({ source }) => source))).toEqual([["reflect"], ["user"]]);
     expect(foldMemory([...versions, ...writes.flat()]).emotions?.entry.mood).toBe("Corrected");
-  });
-
-  it("leaves the scene alone once a later reply's reflection wrote it", () => {
-    const versions = [scene({ id: "v1", afterMessageId: "m3" })];
-    const written = [scene({ id: "w1", afterMessageId: REPLY }), emotions("w2", REPLY, "Calm", "reflect")];
-
-    expect(plan(versions, written).flat()).toEqual([written[1]]);
-  });
-
-  it("writes the scene after an earlier reply's", () => {
-    const versions = [scene({ id: "v1", afterMessageId: "m1" })];
-    const written = [scene({ id: "w1", afterMessageId: REPLY }), emotions("w2", REPLY, "Calm", "reflect")];
-
-    expect(plan(versions, written).flat()).toEqual(written);
   });
 });

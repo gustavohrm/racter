@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MemoryVersion } from "../memory/schema";
-import { message, version } from "../storage/fixtures";
+import { message, scene, version } from "../storage/fixtures";
 import { USER, type Message } from "../stories/schema";
 import {
   findReflectedThrough,
@@ -66,14 +66,10 @@ describe("what a character knows", () => {
     expect(ids(listHeard(STORY, "D"))).toEqual(["1", "2", "3", "4", "6"]);
   });
 
-  it("is their own memory and the scene", () => {
-    const scene = version({ id: "s", entryId: "scene" });
-    delete scene.characterId;
+  it("is their own memory, and nobody else's scene", () => {
+    const versions = [reflected("C", "3"), reflected("D", "4"), scene({ id: "s", characterId: "C" })];
 
-    expect(listOwnVersions([reflected("C", "3"), reflected("D", "4"), scene], "D").map(({ id }) => id)).toEqual([
-      "D-4",
-      "s",
-    ]);
+    expect(listOwnVersions(versions, "D").map(({ id }) => id)).toEqual(["D-4"]);
   });
 });
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { character, message, persona, story } from "../storage/fixtures";
+import { character, message, persona, scene, story, version } from "../storage/fixtures";
 import { USER, type Message } from "../stories/schema";
 import { STARTING_VALUES } from "./constants";
 import { TEST_MODEL, createStepProvider, turn } from "./fixtures";
 import { castOf, type StoryCast } from "./people";
-import { guessSpeaker, presumeListeners, roundLimit, runTurn, type TurnInput } from "./turn";
+import { findLatestScene, guessSpeaker, presumeListeners, roundLimit, runTurn, type TurnInput } from "./turn";
 
 const played = story({ cast: [{ characterId: "C" }, { characterId: "M" }, { characterId: "J" }] });
 
@@ -65,6 +65,41 @@ describe("how long a round is", () => {
     );
 
     expect(limits).toEqual([3, 1, 3, 6]);
+  });
+});
+
+describe("the scene Turn reads", () => {
+  const CALM = { kind: "emotions" as const, mood: "Calm", relationships: [] };
+  const at = (place: string) => ({ kind: "scene" as const, place, present: [], time: "Dusk", situation: "Rain" });
+
+  it("is the one written after the latest message, whoever's it is and whichever was stored last", () => {
+    const versions = [
+      scene({ id: "V1", characterId: "M", afterMessageId: "m3", entry: at("The pier") }),
+      scene({ id: "V2", characterId: "C", afterMessageId: "m2", entry: at("The hall") }),
+    ];
+
+    expect(findLatestScene(versions)?.place).toBe("The pier");
+    expect(findLatestScene([])).toBeUndefined();
+  });
+
+  it("counts a scene a later reflection left unchanged as that recent", () => {
+    const versions = [
+      scene({ id: "V1", characterId: "M", afterMessageId: "m2", entry: at("The pier") }),
+      scene({ id: "V2", characterId: "C", afterMessageId: "m3", entry: at("The hall") }),
+      version({ id: "V3", characterId: "M", afterMessageId: "m4", entryId: "emotions", entry: CALM }),
+    ];
+
+    expect(findLatestScene(versions)?.place).toBe("The pier");
+  });
+
+  it("is a character's as it stands now, not one replaced or deleted since", () => {
+    const versions = [
+      scene({ id: "V1", characterId: "M", afterMessageId: "m3", entry: at("The pier") }),
+      scene({ id: "V2", characterId: "C", afterMessageId: "m2", entry: at("The hall") }),
+      scene({ id: "V3", characterId: "M", afterMessageId: "m3", entry: at("The pier"), isDeleted: true }),
+    ];
+
+    expect(findLatestScene(versions)?.place).toBe("The hall");
   });
 });
 

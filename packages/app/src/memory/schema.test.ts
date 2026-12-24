@@ -4,15 +4,13 @@ import { scene, version } from "../storage/fixtures";
 import { EmotionsSchema, MemoryVersionSchema } from "./schema";
 
 describe("whose a memory is", () => {
-  it("is one character's, and the scene is the story's", () => {
+  it("is one character's, the scene included", () => {
     expect(MemoryVersionSchema(version()).ok).toBe(true);
     expect(MemoryVersionSchema(scene()).ok).toBe(true);
   });
 
-  it("refuses a memory nobody holds, and a scene somebody does", () => {
-    const { characterId, ...unowned } = version();
+  it.each([version(), scene()])("refuses a memory nobody holds (%#)", ({ characterId: _, ...unowned }) => {
     expect(MemoryVersionSchema(unowned).ok).toBe(false);
-    expect(MemoryVersionSchema({ ...scene(), characterId }).ok).toBe(false);
   });
 });
 

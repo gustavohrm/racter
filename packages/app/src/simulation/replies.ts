@@ -1,5 +1,6 @@
 import { SINGLE_ENTRY_IDS, type MemoryVersion } from "../memory/schema";
 import { hasHeard, USER, type Message } from "../stories/schema";
+import { foldMemory } from "./fold";
 
 /*
  * Which messages are a character's replies, and which of them that character's memory has caught up with.
@@ -18,9 +19,9 @@ export function listHeard(messages: readonly Message[], characterId: string): Me
   return messages.filter((message) => hasHeard(message, characterId));
 }
 
-/** What a character's steps read: their own memory, and the scene, which those present share. */
+/** What a character's steps read: their own memory. */
 export function listOwnVersions(versions: readonly MemoryVersion[], characterId: string): MemoryVersion[] {
-  return versions.filter((version) => version.characterId === undefined || version.characterId === characterId);
+  return versions.filter((version) => version.characterId === characterId);
 }
 
 /** The characters who said something in the story, in the order they first did. */
@@ -49,6 +50,16 @@ export function findReflectedThrough(versions: readonly MemoryVersion[]): string
     }
   }
   return latest;
+}
+
+/**
+ * The latest message a character's scene accounts for, as the user or a reflection left it, or "" with none: a
+ * reflection that finds the scene unchanged does not write it again.
+ */
+export function findSceneThrough(versions: readonly MemoryVersion[]): string {
+  const written = foldMemory(versions).scene?.version.afterMessageId ?? "";
+  const reflected = findReflectedThrough(versions) ?? "";
+  return written > reflected ? written : reflected;
 }
 
 /** A character's replies no reflection has caught up with, oldest first, the order they must be reflected in. */
