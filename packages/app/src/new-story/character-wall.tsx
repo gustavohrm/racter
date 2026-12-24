@@ -1,22 +1,25 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { useT } from "../i18n";
 import type { Character } from "../stories/schema";
 import { Link } from "../ui/link";
 import { Portrait } from "../ui/portrait";
 
-/** Who the story is with: a row of portraits, of which one is chosen, and the way to make another. */
+/** Who the story is with: a row of portraits, of which some are picked, and the way to make another. */
 export function CharacterWall({
   characters,
   value,
-  onChange,
+  joinable,
+  onToggle,
 }: {
   characters: readonly Character[];
-  value: string;
-  onChange: (characterId: string) => void;
+  /** Who is picked, by id. */
+  value: readonly string[];
+  /** Who can still be picked. */
+  joinable: readonly Character[];
+  onToggle: (characterId: string) => void;
 }) {
   const t = useT();
-  const name = useId();
   const row = useRef<HTMLDivElement>(null);
 
   // On a phone the row scrolls, and the one the story is with may start out of sight.
@@ -29,18 +32,18 @@ export function CharacterWall({
 
   return (
     <fieldset className="cast">
-      <legend className="visually-hidden">{t("newStory.character")}</legend>
+      <legend className="visually-hidden">{t("newStory.characters")}</legend>
       <div ref={row} className="cast-row">
         {characters.map((character) => (
           <label key={character.id} className="cast-card">
             <input
-              type="radio"
+              type="checkbox"
               className="cover-input"
-              name={name}
               value={character.id}
-              checked={character.id === value}
+              checked={value.includes(character.id)}
+              disabled={!value.includes(character.id) && !joinable.includes(character)}
               onChange={() => {
-                onChange(character.id);
+                onToggle(character.id);
               }}
             />
             <span className="cast-frame">

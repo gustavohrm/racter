@@ -3,25 +3,21 @@ import type { IdSource } from "../ids";
 import type { Embedding, MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { SINGLE_ENTRY_IDS } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
-import { USER, type Message } from "../stories/schema";
+import { RELATIONSHIP_LEVELS, USER, type Message, type Relationship } from "../stories/schema";
 import { MAX_ENTRIES_SHOWN, type SimulationValues } from "./constants";
-import { applyEmotionProposal, createInitialEmotions, type EmotionProposal } from "./emotions";
+import { applyEmotionProposal, createInitialEmotions, type Emotions } from "./emotions";
 import { foldMemory, type CurrentMemory } from "./fold";
-import { parseAppraisal } from "./pipeline";
-import {
-  composePrompt,
-  writeBeliefTask,
-  writeReflectTask,
-  writeSummaryTask,
-  type ReferencedText,
-  type StoryCast,
-} from "./prompts";
-import { listExchange, listReplies } from "./replies";
+import { findPerson, isSameName, type StoryCast } from "./people";
+import { findOthers, listChanges, parseAppraisal, type RelationshipChange } from "./pipeline";
+import { composePrompt, writeBeliefTask, writeReflectTask, writeSummaryTask, type ReferencedText } from "./prompts";
+import { findReflectedThrough, listExchange, listReplies } from "./replies";
 import {
   BeliefRevisionSchema,
+  CastReflectionSchema,
   ReflectionSchema,
   SummaryAnswerSchema,
   type BeliefRevision,
+  type CastReflection,
   type Reflection,
 } from "./schemas";
 import { createTermIndex } from "./text-search";
@@ -55,9 +51,15 @@ export interface ReflectionDependencies {
 export interface ReflectionInput {
   cast: StoryCast;
   model: ModelInfo;
-  /** The story's messages through the reply, oldest first; the reply is the last. */
+  /** The messages the character heard or said through the reply, oldest first; the reply is the last. */
   messages: readonly Message[];
-  /** Every memory version of the story as it stands before this reflection. */
+  /**
+   * True to reflect on what the character heard while they were quiet, up to the last message, which is not
+   * theirs. It moves their feelings and memory, but not the scene, which whoever spoke keeps, nor any count of
+   * their replies.
+   */
+  isQuiet?: boolean;
+  /** The character's memory, and the scene, as they stand before this reflection. */
   versions: readonly MemoryVersion[];
   values: SimulationValues;
   /** False for the ablation without bounded emotions. */
@@ -161,14 +163,59 @@ function selectRevisable<T extends { entry: { text: string }; version: { id: str
   return entries.filter((_, index) => chosen.has(index));
 }
 
-/**
- * The change Speak was told about, kept in the reply's thoughts, or `undefined` when the reply has no valid
- * appraisal: an edited reply, whose thoughts the edit dropped, an imported one, or one from a run without
- * Appraise. Reflect then proposes the change itself.
- */
-function storedProposal(reply: Message): EmotionProposal | undefined {
-  const appraisal = parseAppraisal(reply.thoughts);
-  return appraisal ? { person: USER, change: appraisal.relationshipChange, mood: appraisal.mood } : undefined;
+/** The words Reflect answers with for whose intention it is, in a story of one. */
+const HOLDER_CHARACTER = "character";
+const HOLDER_USER = "user";
+
+function findHolder(cast: StoryCast, holder: string): string | undefined {
+  return (
+    findPerson(cast, holder) ??
+    (isSameName(holder, HOLDER_CHARACTER) ? cast.character.id : isSameName(holder, HOLDER_USER) ? USER : undefined)
+  );
+}
+
+/** Whom the character was with in an exchange, whose feelings toward them drift when nothing moves them. */
+function listCompany(
+  cast: StoryCast,
+  { exchange, scene }: { exchange: readonly Message[]; scene: MemoryEntryOf<"scene"> },
+): Set<string> {
+  const reply = exchange.at(-1)!;
+  const company = new Set([...exchange.map(({ author }) => author), ...reply.heardBy]);
+  if (cast.others.length === 0 || scene.present.some((name) => isSameName(name, cast.persona.name))) {
+    company.add(USER);
+  }
+  return company;
+}
+
+function hasChange(change: Readonly<Relationship>): boolean {
+  return RELATIONSHIP_LEVELS.some((level) => change[level] !== 0);
+}
+
+/** The emotional state after an exchange: the mood, and what is felt toward each person it moved or was with. */
+function moveEmotions(
+  { cast, values, isBounded }: Pick<ReflectionInput, "cast" | "values" | "isBounded">,
+  current: Emotions,
+  { changes, mood, company }: { changes: readonly RelationshipChange[]; mood: string; company: ReadonlySet<string> },
+): Emotions {
+  let next: Emotions = { ...current, mood: clip(mood, STORED_TEXT).trim() || current.mood };
+  for (const person of [USER, ...cast.others.map(({ id }) => id)]) {
+    const change = changes.find((proposed) => proposed.person === person)?.relationshipChange;
+    if (!company.has(person) && !(change && hasChange(change))) {
+      continue;
+    }
+    next = applyEmotionProposal(
+      next,
+      { person, change: change ?? { trust: 0, affection: 0, tension: 0 }, mood: "" },
+      cast.character.personality.temperament.relationship,
+      {
+        maxChange: values.maxRelationshipChange,
+        driftAfterQuietReplies: values.driftAfterQuietReplies,
+        isBounded,
+        canDrift: company.has(person),
+      },
+    );
+  }
+  return next;
 }
 
 function fitScene(scene: Reflection["scene"]): MemoryEntryOf<"scene"> {
@@ -231,7 +278,7 @@ function createVersionWriter(
 function writeFacts(
   memory: CurrentMemory,
   factRefs: Map<string, CurrentMemory["facts"][number]>,
-  answer: Reflection,
+  answer: Pick<Reflection, "facts">,
   limit: number,
   writer: VersionWriter,
   ids: IdSource,
@@ -259,18 +306,19 @@ function writeFacts(
 function writeIntentions(
   cast: StoryCast,
   intentionRefs: Map<string, CurrentMemory["intentions"][number]>,
-  answer: Reflection,
+  answer: Reflection | CastReflection,
   limit: number,
   writer: VersionWriter,
   ids: IdSource,
 ) {
   let added = 0;
   for (const { ref, text: proposed, holder: whose, status } of answer.intentions) {
-    const holder = whose === "user" ? USER : cast.character.id;
+    const holder = findHolder(cast, whose);
     const text = clip(proposed.trim(), STORED_TEXT);
     const existing = intentionRefs.get(ref.trim());
     if (
       !text ||
+      !holder ||
       (ref.trim() && !existing) ||
       (existing &&
         existing.entry.text === text &&
@@ -328,7 +376,7 @@ export async function workOutReflection(
   deps: ReflectionDependencies,
   input: ReflectionInput,
 ): Promise<ReflectionResult> {
-  const { cast, model, messages, versions, values, isBounded, signal } = input;
+  const { cast, model, messages, versions, values, isQuiet = false, signal } = input;
   const reply = messages.at(-1)!;
   const memory = foldMemory(versions);
   const summaryThrough = memory.summary?.entry.throughMessageId;
@@ -343,7 +391,7 @@ export async function workOutReflection(
     kind: "emotions" as const,
     ...createInitialEmotions(cast.character.personality),
   };
-  const exchange = listExchange(messages, messages.length - 1);
+  const exchange = listExchange(messages, cast.character.id, findReflectedThrough(versions));
   const factRefs = refsFor("F", selectRevisable(memory.facts, exchange, MAX_ENTRIES_SHOWN));
   const intentionRefs = refsFor(
     "I",
@@ -360,6 +408,7 @@ export async function workOutReflection(
       facts: referenced(factRefs),
       intentions: referenced(intentionRefs),
       limits: values,
+      exchangeLength: exchange.length,
     });
     const prompt = composePrompt({
       cast,
@@ -368,7 +417,10 @@ export async function workOutReflection(
       notes: { scene: memory.scene?.entry, emotions, reference },
       task,
     });
-    return deps.provider.generateObject({ model, name: "reflection", schema: ReflectionSchema, ...prompt, signal });
+    const request = { model, name: "reflection", ...prompt, signal };
+    return cast.others.length
+      ? deps.provider.generateObject({ ...request, schema: CastReflectionSchema })
+      : deps.provider.generateObject({ ...request, schema: ReflectionSchema });
   };
 
   const summarise = async () => {
@@ -413,7 +465,7 @@ export async function workOutReflection(
   const newSummary = summarised.value;
 
   const scene = fitScene(answer.scene);
-  if (!isSameScene(scene, memory.scene?.entry)) {
+  if (!isQuiet && !isSameScene(scene, memory.scene?.entry)) {
     writer.write(SINGLE_ENTRY_IDS.scene, scene);
   }
   const episodeMessageIds = exchange.map(({ id }) => id).slice(-STORED_IDS);
@@ -429,20 +481,25 @@ export async function workOutReflection(
   }
   writeFacts(memory, factRefs, answer, values.maxNewFacts, writer, deps.ids);
   writeIntentions(cast, intentionRefs, answer, values.maxNewIntentions, writer, deps.ids);
-  const proposal = storedProposal(reply) ?? { person: USER, change: answer.relationshipChange, mood: answer.mood };
-  const nextEmotions = applyEmotionProposal(
-    emotions,
-    { ...proposal, mood: clip(proposal.mood, STORED_TEXT) },
-    cast.character.personality.temperament.relationship,
-    { maxChange: values.maxRelationshipChange, driftAfterQuietReplies: values.driftAfterQuietReplies, isBounded },
-  );
+  // The change Speak was told about, kept in the reply's thoughts. An edited reply, whose thoughts the edit
+  // dropped, an imported one, one from a run without Appraise, and what a quiet character heard have none, and
+  // Reflect's own is used.
+  const proposal = (isQuiet ? undefined : parseAppraisal(reply.thoughts)) ?? {
+    ...answer,
+    others: "others" in answer ? findOthers(cast, answer.others) : undefined,
+  };
+  const nextEmotions = moveEmotions(input, emotions, {
+    changes: listChanges(proposal),
+    mood: proposal.mood,
+    company: isQuiet ? new Set() : listCompany(cast, { exchange, scene }),
+  });
   if (newSummary) {
     writer.write(SINGLE_ENTRY_IDS.summary, { kind: "summary", ...newSummary });
   }
 
-  const replies = listReplies(messages);
+  const replies = listReplies(messages, cast.character.id);
   const replyNumber = replies.length;
-  if (replyNumber % values.beliefRevisionInterval === 0) {
+  if (!isQuiet && replyNumber % values.beliefRevisionInterval === 0) {
     // The episodes since the last revision: those first written after the reply that revision followed.
     const since = replies[replyNumber - values.beliefRevisionInterval - 1]?.id;
     const recentEpisodes = foldMemory([...versions, ...writer.versions]).episodes.filter(

@@ -8,6 +8,8 @@ import {
   type MemoryEntryOf,
   type MemoryKind,
 } from "../memory/schema";
+import { feelingsToward } from "../simulation";
+import type { Person } from "../stories/people";
 import { RELATIONSHIP_LEVELS, USER, type Relationship } from "../stories/schema";
 
 /** How the details panel edits one value of a memory entry. */
@@ -30,6 +32,8 @@ export type FieldName =
 
 export interface Field {
   name: FieldName;
+  /** Whom a relationship level is toward, by id; absent for everything else. */
+  person?: string;
   type: FieldType;
   /** The most characters the field takes, which is where storage would refuse more; absent for a select. */
   max?: number;
@@ -40,21 +44,33 @@ export type Draft = Record<string, string>;
 
 const WEIGHTS = ["1", "2", "3", "4", "5"];
 
-const NEUTRAL: Relationship = { trust: 0, affection: 0, tension: 0 };
-
-/** What the character feels toward the user's character, which is what the panel shows and edits. */
-export function levelsTowardUser(entry: MemoryEntryOf<"emotions">): Relationship {
-  return entry.relationships.find(({ person }) => person === USER)?.levels ?? NEUTRAL;
+/** Whose memory an entry is part of, and who else is in the story with them. */
+export interface MemoryCircle {
+  self: Person;
+  /** Everybody they can feel something about, the user's character first. */
+  others: readonly Person[];
+  /** Where they stand with somebody the story has not moved them on yet. */
+  temperament: Relationship;
 }
 
-/** The values a select field offers, as raw values; the panel names them. `characterId` is whose memory it is. */
-export function optionsOf(name: FieldName, characterId: string): readonly string[] {
+/** Where a field's value is kept in a draft. */
+export function keyOf({ name, person }: Pick<Field, "name" | "person">): string {
+  return person === undefined ? name : `${name} ${person}`;
+}
+
+/** What the character feels toward one person. */
+export function levelsToward(entry: MemoryEntryOf<"emotions">, person: string, circle: MemoryCircle): Relationship {
+  return feelingsToward(entry, person, circle.temperament).levels;
+}
+
+/** The values a select field offers, as raw values; the panel names them. */
+export function optionsOf(name: FieldName, circle: MemoryCircle): readonly string[] {
   switch (name) {
     case "importance":
     case "intensity":
       return WEIGHTS;
     case "holder":
-      return [characterId, USER];
+      return [circle.self.id, ...circle.others.map(({ id }) => id)];
     case "status":
       return INTENTION_STATUSES;
     case "trust":
@@ -67,7 +83,7 @@ export function optionsOf(name: FieldName, characterId: string): readonly string
 }
 
 /** The fields the panel offers for a kind of entry, in the order they show. */
-export function fieldsOf(kind: MemoryKind): Field[] {
+export function fieldsOf(kind: MemoryKind, circle: MemoryCircle): Field[] {
   switch (kind) {
     case "scene":
       return [
@@ -80,7 +96,9 @@ export function fieldsOf(kind: MemoryKind): Field[] {
     case "emotions":
       return [
         { name: "mood", type: "area", max: SHORT_TEXT_MAX },
-        ...RELATIONSHIP_LEVELS.map((name): Field => ({ name, type: "select" })),
+        ...circle.others.flatMap(({ id }) =>
+          RELATIONSHIP_LEVELS.map((name): Field => ({ name, person: id, type: "select" })),
+        ),
       ];
     case "episode":
       return [
@@ -103,16 +121,19 @@ export function fieldsOf(kind: MemoryKind): Field[] {
 }
 
 /** Turns an entry into the text its form starts with. */
-export function toDraft(entry: MemoryEntry): Draft {
+export function toDraft(entry: MemoryEntry, circle: MemoryCircle): Draft {
   switch (entry.kind) {
     case "scene":
       return { place: entry.place, present: entry.present.join("\n"), time: entry.time, situation: entry.situation };
     case "emotions":
       return {
         mood: entry.mood,
-        trust: String(levelsTowardUser(entry).trust),
-        affection: String(levelsTowardUser(entry).affection),
-        tension: String(levelsTowardUser(entry).tension),
+        ...Object.fromEntries(
+          circle.others.flatMap(({ id }) => {
+            const levels = levelsToward(entry, id, circle);
+            return RELATIONSHIP_LEVELS.map((name) => [keyOf({ name, person: id }), String(levels[name])]);
+          }),
+        ),
       };
     case "episode":
       return { text: entry.text, importance: String(entry.importance), intensity: String(entry.intensity) };
@@ -134,6 +155,24 @@ function whole(value: string | undefined, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+/** What the character feels toward everyone, with the levels of a form in place of the ones it started from. */
+function readFeelings(draft: Draft, entry: MemoryEntryOf<"emotions">, circle: MemoryCircle) {
+  const ids = circle.others.map(({ id }) => id);
+  return [
+    ...ids.flatMap((person) => {
+      const before = feelingsToward(entry, person, circle.temperament);
+      const read = (name: keyof Relationship) => whole(draft[keyOf({ name, person })], before.levels[name]);
+      const levels = { trust: read("trust"), affection: read("affection"), tension: read("tension") };
+      // Somebody the story has not moved them on, and the user has not either, still rests at their temperament.
+      const isKept = entry.relationships.includes(before) || person === USER;
+      return isKept || RELATIONSHIP_LEVELS.some((name) => levels[name] !== before.levels[name])
+        ? [{ ...before, levels }]
+        : [];
+    }),
+    ...entry.relationships.filter(({ person }) => !ids.includes(person)),
+  ];
+}
+
 /**
  * Puts a form's text back into the entry it came from.
  *
@@ -142,7 +181,7 @@ function whole(value: string | undefined, fallback: number): number {
  * quiet replies an emotion has had. Anything the form holds that storage would refuse comes back as an entry the
  * engine refuses, with a safe message, rather than being fixed up here.
  */
-export function fromDraft(draft: Draft, entry: MemoryEntry): MemoryEntry {
+export function fromDraft(draft: Draft, entry: MemoryEntry, circle: MemoryCircle): MemoryEntry {
   switch (entry.kind) {
     case "scene":
       return {
@@ -156,23 +195,7 @@ export function fromDraft(draft: Draft, entry: MemoryEntry): MemoryEntry {
         situation: draft.situation ?? entry.situation,
       };
     case "emotions":
-      return {
-        ...entry,
-        mood: draft.mood ?? entry.mood,
-        relationships: [
-          {
-            person: USER,
-            quietReplies: { trust: 0, affection: 0, tension: 0 },
-            ...entry.relationships.find(({ person }) => person === USER),
-            levels: {
-              trust: whole(draft.trust, levelsTowardUser(entry).trust),
-              affection: whole(draft.affection, levelsTowardUser(entry).affection),
-              tension: whole(draft.tension, levelsTowardUser(entry).tension),
-            },
-          },
-          ...entry.relationships.filter(({ person }) => person !== USER),
-        ],
-      };
+      return { ...entry, mood: draft.mood ?? entry.mood, relationships: readFeelings(draft, entry, circle) };
     case "episode":
       return {
         ...entry,

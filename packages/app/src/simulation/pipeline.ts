@@ -2,7 +2,7 @@ import type { ModelInfo, TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import type { MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
-import { listListeners, MessageSchema, type Message, type Thoughts } from "../stories/schema";
+import { MessageSchema, USER, type Message, type Relationship, type Thoughts } from "../stories/schema";
 import {
   MAX_APPRAISAL_TOOL_CALLS,
   MAX_ENTRIES_SHOWN,
@@ -13,6 +13,7 @@ import {
 } from "./constants";
 import { boundChange, createInitialEmotions, type Emotions } from "./emotions";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
+import { findPerson, nameOf, type StoryCast } from "./people";
 import {
   composePrompt,
   writeAppraiseTask,
@@ -20,12 +21,20 @@ import {
   writeCheckTask,
   writeRecallTask,
   writeSpeakTask,
+  type Moment,
   type PromptNotes,
   type RecalledNote,
-  type StoryCast,
 } from "./prompts";
 import { LATEST_MESSAGE_WEIGHT, rankMemories, type RankedMemory } from "./recall";
-import { AppraisalSchema, CheckAnswerSchema, RecallAnswerSchema, type Appraisal } from "./schemas";
+import {
+  AppraisalSchema,
+  CastAppraisalSchema,
+  CheckAnswerSchema,
+  RecallAnswerSchema,
+  StoredAppraisalSchema,
+  type Appraisal,
+  type CastAppraisal,
+} from "./schemas";
 import { clip, createAppraisalTools } from "./tools";
 import { recentMessageBudget, selectRecentMessages } from "./window";
 
@@ -74,9 +83,14 @@ export interface PipelineDependencies {
 export interface PipelineInput {
   cast: StoryCast;
   model: ModelInfo;
-  /** The story's messages, oldest first, the user's latest last. */
+  /** The messages the character heard or said, oldest first; they answer the last, or go on when it is theirs. */
   messages: readonly Message[];
+  /** The character's memory, and the scene. */
   versions: readonly MemoryVersion[];
+  /** Whether the character interrupts, as Turn decided. */
+  isCuttingIn: boolean;
+  /** The characters the reply is saved as heard by. */
+  heardBy: readonly string[];
   settings: PipelineSettings;
   signal: AbortSignal | undefined;
   /** Told whether each use of the embedder worked, for the story's status. */
@@ -118,13 +132,46 @@ export function parseAppraisal(thoughts: Thoughts | undefined): Appraisal | unde
     return undefined;
   }
   try {
-    const checked = AppraisalSchema(JSON.parse(thoughts.appraisal));
+    const checked = StoredAppraisalSchema(JSON.parse(thoughts.appraisal));
     return checked.ok ? checked.value : undefined;
   } catch {
     // Thoughts are read from storage, which a hand edit or an older version may have written; text that is
     // not an appraisal shows as none.
     return undefined;
   }
+}
+
+/** A change to what the character feels toward one person. */
+export interface RelationshipChange {
+  person: string;
+  relationshipChange: Relationship;
+}
+
+/** Every change an appraisal or a reflection proposes, the one toward the user's character first. */
+export function listChanges({ relationshipChange, others = [] }: Pick<Appraisal, "relationshipChange" | "others">) {
+  return [{ person: USER, relationshipChange }, ...others] satisfies RelationshipChange[];
+}
+
+/** The changes toward the rest of the cast, by id; a name that is nobody else's in it is dropped. */
+export function findOthers(cast: StoryCast, others: CastAppraisal["others"]): RelationshipChange[] {
+  const found = new Map<string, RelationshipChange>();
+  for (const { name, relationshipChange } of others) {
+    const person = findPerson(cast, name);
+    if (person && person !== USER && person !== cast.character.id && !found.has(person)) {
+      found.set(person, { person, relationshipChange });
+    }
+  }
+  return [...found.values()];
+}
+
+function findMoment({ cast, messages, isCuttingIn }: PipelineInput): Moment {
+  const latest = messages.at(-1);
+  if (!latest) {
+    return { kind: "open" };
+  }
+  return latest.author === cast.character.id
+    ? { kind: "go-on" }
+    : { kind: "answer", to: nameOf(cast, latest.author), isCuttingIn };
 }
 
 function currentEmotions(memory: CurrentMemory, cast: StoryCast): Emotions {
@@ -251,6 +298,7 @@ export async function* runPipeline(
     values,
   });
   const base = { cast, summary: summary?.text, recent };
+  const moment = findMoment(input);
   const notes: PromptNotes = {
     scene: memory.scene?.entry,
     intentions: openIntentions(memory),
@@ -268,11 +316,11 @@ export async function* runPipeline(
       notes,
     });
     speakNotes = { ...notes, intentions, reference: writeBaselineReference(cast, reference) };
-    speakTask = writeSpeakTask(cast, { hasAppraisal: false, repeatsVoice: false });
+    speakTask = writeSpeakTask(cast, { moment, hasAppraisal: false, repeatsVoice: false });
   } else {
     if (steps.recall) {
       yield { type: "thinking", step: "recall" };
-      const prompt = composePrompt({ ...base, notes, task: writeRecallTask(cast, values.maxRecallQueries) });
+      const prompt = composePrompt({ ...base, notes, task: writeRecallTask(cast, moment, values.maxRecallQueries) });
       const answer = await deps.provider.generateObject({
         model,
         name: "recall",
@@ -308,20 +356,24 @@ export async function* runPipeline(
       const tools = hasTools
         ? createAppraisalTools({ cast, messages, episodes: memory.episodes, embedder: deps.embedder })
         : undefined;
-      const appraise = (revision?: { appraisal: Appraisal; note: string }) => {
+      const appraise = async (revision?: { appraisal: Appraisal; note: string }): Promise<Appraisal> => {
         const prompt = composePrompt({
           ...base,
           notes: recallNotes,
-          task: writeAppraiseTask(cast, { hasTools, revision }),
+          task: writeAppraiseTask(cast, { moment, hasTools, revision }),
         });
-        return deps.provider.generateObject({
+        const request = {
           model,
           name: "appraisal",
-          schema: AppraisalSchema,
           ...prompt,
           ...(tools ? { tools, maxToolCalls: MAX_APPRAISAL_TOOL_CALLS } : {}),
           signal,
-        });
+        };
+        if (cast.others.length === 0) {
+          return deps.provider.generateObject({ ...request, schema: AppraisalSchema });
+        }
+        const answer = await deps.provider.generateObject({ ...request, schema: CastAppraisalSchema });
+        return { ...answer, others: findOthers(cast, answer.others) };
       };
       yield { type: "thinking", step: "appraise" };
       appraisal = await appraise();
@@ -358,11 +410,23 @@ export async function* runPipeline(
         appraisal = {
           ...appraisal,
           relationshipChange: boundChange(appraisal.relationshipChange, values.maxRelationshipChange),
+          ...(appraisal.others
+            ? {
+                others: appraisal.others.map(({ person, relationshipChange }) => ({
+                  person,
+                  relationshipChange: boundChange(relationshipChange, values.maxRelationshipChange),
+                })),
+              }
+            : {}),
         };
       }
     }
     speakNotes = { ...recallNotes, appraisal };
-    speakTask = writeSpeakTask(cast, { hasAppraisal: appraisal !== undefined, repeatsVoice: steps.repeatVoice });
+    speakTask = writeSpeakTask(cast, {
+      moment,
+      hasAppraisal: appraisal !== undefined,
+      repeatsVoice: steps.repeatVoice,
+    });
   }
 
   const thoughts: Thoughts | undefined =
@@ -380,7 +444,7 @@ export async function* runPipeline(
       id: deps.ids(),
       storyId: cast.story.id,
       author: cast.character.id,
-      heardBy: listListeners(cast.story, cast.character.id),
+      heardBy: [...input.heardBy],
       text,
       createdAt: deps.now(),
       ...flags,

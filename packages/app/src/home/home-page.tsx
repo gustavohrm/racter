@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { useServices } from "../services";
 import { useResource } from "../services/use-resource";
 import { noteLibraryChange } from "../shell/use-library";
+import { createPeople } from "../stories/people";
 import type { Character, Message, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
 import { confirmDeletion } from "../ui/dialogs";
@@ -72,6 +73,10 @@ export function HomePage() {
     }
   }
 
+  const personOf = createPeople(
+    undefined,
+    new Map(data.status === "ready" ? data.value.characters.map((character) => [character.id, character]) : []),
+  );
   const stories = data.status === "ready" ? data.value.stories.filter((story) => !removed.has(story.id)) : [];
 
   return (
@@ -99,7 +104,7 @@ export function HomePage() {
             <StoryCard
               key={story.id}
               story={story}
-              character={data.value.characters.find(({ id }) => id === story.cast[0]!.characterId)}
+              cast={story.cast.map(({ characterId }) => personOf(characterId))}
               name={nameCast(story, data.value.characters)}
               isLatest={index === 0}
               lastMessage={data.value.lastMessage?.storyId === story.id ? data.value.lastMessage : undefined}

@@ -43,6 +43,14 @@
   overflow: hidden;
   box-shadow: 0 0 0 1px var(--color-hairline);
 }
+/* A cast shares the frame, side by side, and the line between them is the page showing through. */
+.portrait-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  height: 100%;
+}
 .story-frame .portrait {
   object-position: 50% 14%;
 }
@@ -187,7 +195,7 @@
     width: auto;
     height: auto;
   }
-  .is-latest .story-frame > .portrait {
+  .is-latest .story-frame > :is(.portrait, .portrait-group) {
     position: absolute;
     inset: 0;
     mask-image: linear-gradient(to right, transparent, #000 28%);
@@ -778,7 +786,13 @@
 .cast-row:has(:checked) .cast-card:not(:has(:checked), .cast-new) .cast-frame {
   opacity: 0.55;
 }
-.cast-card:active .cast-frame {
+.cast-card:has(:disabled) {
+  cursor: not-allowed;
+}
+.cast-card:has(:disabled) .cast-frame {
+  opacity: 0.25;
+}
+.cast-card:not(:has(:disabled)):active .cast-frame {
   transform: scale(0.97);
 }
 .cast-new .cast-frame {
@@ -787,7 +801,7 @@
   font-size: 1.25rem;
 }
 @media (hover: hover) {
-  .cast-row .cast-card:not(:has(:checked)):hover .cast-frame {
+  .cast-row .cast-card:not(:has(:checked, :disabled)):hover .cast-frame {
     opacity: 1;
   }
 }
@@ -809,12 +823,14 @@
 .setup-side > * {
   padding: 1rem;
 }
-/* A legend sits on its fieldset's edge, not in its padding, so it brings the space above it. */
-.setup-side > fieldset {
-  padding-block-start: 0;
-}
+/* A legend sits on its fieldset's edge, and moves the line drawn there down with it, unless it floats. */
 .setup-side > fieldset > legend {
-  padding-block-start: 1rem;
+  float: inline-start;
+  inline-size: 100%;
+  margin-block-end: 0.5rem;
+}
+.setup-side > fieldset > legend + * {
+  clear: both;
 }
 .setup-side > * + * {
   border-block-start: 1px solid var(--color-hairline);
@@ -864,6 +880,9 @@
   gap: 0.5rem;
   margin-block-start: 0.5rem;
 }
+.chips + .hint {
+  margin-block-start: 0.5rem;
+}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -879,6 +898,10 @@
     background-color 0.12s,
     color 0.12s,
     box-shadow 0.12s;
+}
+/* A chip with no picture to start with. */
+.chip.is-plain {
+  padding-inline: 0.875rem;
 }
 .chip:has(:checked) {
   background: var(--color-text);

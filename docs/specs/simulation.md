@@ -34,7 +34,7 @@ The rules around it are Racter's, not the model's:
 - **A round has a limit** on messages in a row, set per story as how much the characters talk among themselves, with its default among the [starting values](#starting-values). At the limit the user is up, and Continue starts another round without writing anything. Without a limit, two characters who enjoy an argument would spend the user's credit until someone noticed.
 - **The user cuts in** by sending a message. The reply being written stops and keeps its text so far, as [Providers](providers.md#replies) describes, and a new round starts from what the user wrote. Stop ends the round as well as the reply.
 - **A character who cuts in does so at the start of their own message**, and is told that they are interrupting. The message before it is whole.
-- **A failed Turn never fails a reply.** Racter then picks the character the message names, else the one last spoken to, else the last who spoke, treats the message as heard by whoever heard the one before it, and hands back to the user after that one reply.
+- **A failed Turn never fails a reply.** Racter then picks the character the message names, else the one last spoken to, else the last who spoke, treats the message as heard by whoever heard the one before it, and hands back to the user after that one reply. When it fails after a character has spoken, the round ends there.
 - **A failed reply ends the round.** What was already said stays, and trying again picks up with the same character.
 
 Each message in a round is a whole reply with its own cost, so a round of three costs about three replies, plus one small request a message for Turn.
@@ -76,7 +76,7 @@ Recall, Appraise, and Check run before the first word of the reply, so the reply
 
 ### Characters who stay quiet
 
-A character who hears a message and does not speak costs nothing at that moment. Their exchange runs from their last reflection to their next reply, so what they heard is in the messages their next Appraise reads, and is reflected with that reply. When more has gone by than the [starting values](#starting-values) allow, they reflect on it first, in one request for the whole stretch, and then answer. The details panel says when a character's memory was last brought up to date, since one who has been quiet for a while shows how they felt back then.
+A character who hears a message and does not speak costs nothing at that moment. Their exchange runs from their last reflection to their next reply, so what they heard is in the messages their next Appraise reads, and is reflected with that reply. When more has gone by than the [starting values](#starting-values) allow, they reflect on it first, in one request for the whole stretch up to the message they are about to answer, and then answer. The details panel says when a character's memory was last brought up to date, since one who has been quiet for a while shows how they felt back then.
 
 Rejected: reflecting for everyone present after every message, which charges for the inner life of characters who may never speak again.
 
@@ -233,6 +233,7 @@ Until a run settles a question above, the simulation plays on these values, chos
 These are engineering bounds, not questions for the evaluation, so they are set in the code and are not among the values a run can vary. They are still chosen by judgment, not measured, and change when a reason to change them appears. A run that wants to compare two of them compares two builds of the code, which the [evaluation](evaluation.md#cost) keeps apart because its memory cache is keyed on the code the run imports.
 
 - **Summary:** rewritten when the messages it does not cover fill 80% of the recent-messages budget, retiring the oldest down to 50%, and asked for again 5 replies after a rewrite fails.
+- **Turn:** reads the end of each message, at most its last 2,000 characters, since who a message turns to is usually there.
 - **Fact history:** a recalled fact brings at most its 3 latest earlier values.
 - **Direction history:** a direction brings at most its 2 latest kept versions.
 - **Recall ranking:** reciprocal rank fusion with a damping of 60, the latest message's lists counted 3 times, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, a recency that halves every 100 messages, and each list's first 2 matches kept for the places the score does not take.

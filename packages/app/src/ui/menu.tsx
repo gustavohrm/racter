@@ -1,22 +1,35 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { IconButton } from "./icon-button";
 
 export interface MenuItem {
   label: string;
-  icon: string;
+  /** The icon's class, or a picture. */
+  icon: ReactNode;
   onSelect: () => void;
   isDestructive?: boolean;
 }
 
 /**
- * A button with three dots that opens the actions people need now and then, so the ones they need always have
- * the room.
+ * A button, with three dots unless it is given an icon, that opens the actions people need now and then, so the
+ * ones they need always have the room.
  *
  * @param props - The button's name, which says what the actions are for, and the actions.
  */
-export function Menu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+export function Menu({
+  label,
+  items,
+  icon = "ic-phosphor-dots-three",
+  tip = "",
+  isDisabled = false,
+}: {
+  label: string;
+  items: readonly MenuItem[];
+  icon?: string;
+  tip?: string;
+  isDisabled?: boolean;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -70,9 +83,10 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
     <div className="menu" ref={box} onKeyDown={onKeyDown}>
       <IconButton
         ref={trigger}
-        icon="ic-phosphor-dots-three"
+        icon={icon}
         label={label}
-        tip=""
+        tip={isOpen ? "" : tip}
+        disabled={isDisabled}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? id : undefined}
@@ -94,7 +108,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
                 item.onSelect();
               }}
             >
-              <i className={item.icon} aria-hidden="true" />
+              {typeof item.icon === "string" ? <i className={item.icon} aria-hidden="true" /> : item.icon}
               {item.label}
             </button>
           ))}

@@ -29,6 +29,13 @@ const KINDS = {
     "Write one or two short paragraphs, 90 words at most, in the character's own voice, and end on something the player can answer.",
     "Never write what the player's character says, does, or feels.",
   ],
+  relations: [
+    "The text is how the characters of a story know each other as it starts. Every one of them is told all of it.",
+    "Say in a sentence about each what anyone who looks at them can see, then what they are to one another, and to the player's character when that is known.",
+    "Call each by name. Leave out everything a description keeps from the others: a secret, a plan, a past nobody was told of, what somebody feels and does not show.",
+    "Where nothing says that two of them have met, let them be strangers.",
+    "Write in the third person, one to three sentences for each character.",
+  ],
   example: [
     "The text is an example of how the character talks.",
     "Write three or four short exchanges. Start each line with who speaks and a colon: You for the player, and the character's name.",

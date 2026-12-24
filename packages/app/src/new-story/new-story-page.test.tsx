@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
 import { character, persona, story } from "../storage/fixtures";
-import { MODEL_ID_MAX } from "../stories/schema";
+import { CAST_MAX, MODEL_ID_MAX } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { NewStoryPage } from "./new-story-page";
@@ -96,10 +96,13 @@ describe("starting a story", () => {
     expect(await screen.findByRole("button", { name: "Model: Acme Haiku. Change it" })).toBeVisible();
   });
 
-  it("refills the scenario and opening when another character is chosen", async () => {
+  it("refills the scenario and opening when another character comes first", async () => {
     const services = await setup({ preferred: "acme/haiku" });
     renderPage(services, "/stories/new?character=c1");
-    await userEvent.click(await screen.findByRole("radio", { name: "Baker" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Baker" }));
+    expect(screen.getByLabelText("Scenario")).toHaveValue("A storm is coming.");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Keeper" }));
 
     expect(screen.getByLabelText("Scenario")).toHaveValue("");
     expect(screen.getByLabelText("Opening message")).toHaveValue("");
@@ -203,5 +206,91 @@ describe("starting a story", () => {
     renderPage(createTestServices());
 
     expect(await screen.findByText(/needs a character/)).toBeInTheDocument();
+  });
+});
+
+describe("a story of several", () => {
+  async function pickBoth() {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c1");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Baker" }));
+    return services;
+  }
+
+  it("asks a story of one nothing about a cast", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    renderPage(services, "/stories/new?character=c1");
+    await screen.findByLabelText("Scenario");
+
+    expect(screen.queryByLabelText("How they know each other")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "How much they talk" })).not.toBeInTheDocument();
+  });
+
+  it("saves who is in it, how they know each other, how much they talk, and who says the first line", async () => {
+    const services = await pickBoth();
+    await userEvent.type(screen.getByLabelText("How they know each other"), "Old rivals.");
+    await userEvent.click(screen.getByRole("radio", { name: "A lot" }));
+    const opener = screen.getByRole("group", { name: "Who says it" });
+    expect(within(opener).getByRole("radio", { name: "Keeper" })).toBeChecked();
+    await userEvent.click(within(opener).getByRole("radio", { name: "Baker" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    await screen.findByText("the story");
+    const [saved] = await services.storage.stories.list();
+    expect(saved).toMatchObject({
+      cast: [{ characterId: "c1" }, { characterId: "c2" }],
+      relations: "Old rivals.",
+      talk: "lot",
+    });
+    await expect(services.storage.messages.list(saved!.id)).resolves.toMatchObject([
+      { author: "c2", heardBy: ["c1"], text: "See that sail?" },
+    ]);
+  });
+
+  it("keeps the scene the author wrote when another character comes first", async () => {
+    await pickBoth();
+    await userEvent.type(screen.getByLabelText("Scenario"), " Soon.");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Keeper" }));
+
+    expect(screen.getByLabelText("Scenario")).toHaveValue("A storm is coming. Soon.");
+  });
+
+  it("does not take two people with one name, and says why", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    await services.storage.characters.put(character({ id: "c3", name: "keeper " }));
+    await services.storage.characters.put(character({ id: "c4", name: "Sailor" }));
+    renderPage(services, "/stories/new?character=c1");
+
+    expect(await screen.findByRole("checkbox", { name: "keeper" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Sailor" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Baker" })).toBeEnabled();
+    expect(screen.getByText(/tells people apart by name/)).toBeVisible();
+  });
+
+  it("does not start with a character who has the player's name", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    await services.storage.characters.put(character({ id: "c4", name: "Sailor" }));
+    renderPage(services, "/stories/new?character=c4");
+    await userEvent.click(await screen.findByRole("button", { name: "Start story" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You and a character are both Sailor");
+    await expect(services.storage.stories.list()).resolves.toEqual([]);
+  });
+
+  it("takes no more than a cast holds", async () => {
+    const services = await setup({ preferred: "acme/haiku" });
+    for (let index = 0; index < CAST_MAX; index += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- a handful of writes to a fake store.
+      await services.storage.characters.put(character({ id: `x${index}`, name: `Extra ${index}` }));
+    }
+    renderPage(services);
+    for (let index = 0; index < CAST_MAX; index += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one press after another, as a person does.
+      await userEvent.click(await screen.findByRole("checkbox", { name: `Extra ${index}` }));
+    }
+
+    expect(screen.getByRole("checkbox", { name: "Baker" })).toBeDisabled();
+    expect(screen.getByText(/this one is full/)).toBeVisible();
   });
 });

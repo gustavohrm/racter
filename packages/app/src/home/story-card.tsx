@@ -1,12 +1,13 @@
 import { useT } from "../i18n";
 import { useServices } from "../services";
-import type { Character, Message, Story } from "../stories/schema";
+import type { Person } from "../stories/people";
+import type { Message, Story } from "../stories/schema";
 import { Ambient } from "../ui/ambient";
 import { excerpt } from "../ui/excerpt";
 import { formatSince } from "../ui/format-since";
 import { Link } from "../ui/link";
 import { Menu } from "../ui/menu";
-import { Portrait } from "../ui/portrait";
+import { PortraitGroup } from "../ui/portrait-group";
 
 const QUOTE_MAX = 220;
 
@@ -16,15 +17,15 @@ const QUOTE_MAX = 220;
  */
 export function StoryCard({
   story,
-  character,
+  cast,
   name,
   isLatest,
   lastMessage,
   onDelete,
 }: {
   story: Story;
-  /** Whose picture the story shows. */
-  character: Character | undefined;
+  /** Whose pictures the story shows. */
+  cast: readonly Person[];
   /** The names of its cast. */
   name: string;
   isLatest: boolean;
@@ -39,9 +40,9 @@ export function StoryCard({
   return (
     <li className={isLatest ? "story-card is-latest" : "story-card"}>
       <Link className="story-link" to={`/stories/${story.id}`} aria-label={isLatest ? undefined : label}>
-        {isLatest ? <Ambient picture={character?.picture} hue={character?.hue} name={name} /> : null}
+        {isLatest ? <Ambient picture={cast[0]!.picture} hue={cast[0]!.hue} name={cast[0]!.name} /> : null}
         <span className="story-frame">
-          <Portrait picture={character?.picture} hue={character?.hue} name={name} characterId={character?.id} />
+          <PortraitGroup people={cast} />
         </span>
         <span className="story-text">
           <span className="story-title">{label}</span>

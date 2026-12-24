@@ -133,6 +133,15 @@ fieldset {
   height: 4rem;
   font-size: 1.5rem;
 }
+/* Several faces, one over the edge of the next. The ring is the page showing between them. */
+.avatar-group {
+  flex: none;
+  display: flex;
+}
+.avatar-group > .avatar + .avatar {
+  margin-inline-start: -0.625rem;
+  box-shadow: 0 0 0 2px var(--color-background);
+}
 .portrait {
   display: block;
   width: 100%;

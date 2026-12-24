@@ -5,17 +5,18 @@ import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import type { MemoryEntry } from "../memory/schema";
 import { useServices } from "../services";
-import type { CurrentMemory, StoryStatus } from "../simulation";
-import { parseAppraisal } from "../simulation";
-import { createInitialEmotions } from "../simulation/emotions";
-import type { Character, Message, Persona, Story } from "../stories/schema";
+import type { CharacterMemory, StoryChange, StoryStatus } from "../simulation";
+import { createInitialEmotions, listChanges, parseAppraisal } from "../simulation";
+import type { Person } from "../stories/people";
+import type { Character, Message, Persona, Relationship, Story } from "../stories/schema";
 import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
-import { Avatar } from "../ui/avatar";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
-import { SheetRow } from "../ui/sheet";
 import { Tabs } from "../ui/tabs";
+import { DetailsSection } from "./details-section";
 import { MemoryEntryRow } from "./memory-entry";
+import type { MemoryCircle } from "./memory-fields";
+import { StorySetup } from "./story-setup";
 
 /** What the panel is divided into: how things stand, what is remembered, the last reply's reasons, and the setup. */
 export type DetailsTab = "now" | "memory" | "thoughts" | "story";
@@ -23,6 +24,8 @@ const TABS: readonly DetailsTab[] = ["now", "memory", "thoughts", "story"];
 
 /** The search shows once there is more to look through than fits on a screen. */
 const SEARCH_FROM = 12;
+
+const NEUTRAL: Relationship = { trust: 0, affection: 0, tension: 0 };
 
 /** An entry of the story's memory as the panel needs it, whatever its kind. */
 interface StoredEntry {
@@ -32,7 +35,11 @@ interface StoredEntry {
 
 export interface DetailsPanelProps {
   story: Story;
-  character: Character | undefined;
+  /** Whose memory and thoughts it shows. */
+  characterId: string;
+  /** Every character there is. */
+  characters: readonly Character[];
+  personOf: (id: string) => Person;
   persona: Persona | undefined;
   /** The messages as shown, so the panel reads the latest reply's reasoning and rereads memory after a reply. */
   messages: readonly Message[];
@@ -42,44 +49,50 @@ export interface DetailsPanelProps {
   onTabChange: (tab: DetailsTab) => void;
   /** Called with what the panel did, for the screen to announce. */
   onChanged: (done: "saved" | "deleted") => void;
+  /** Changes the cast or how the story is played, and says whether that was kept. */
+  onStoryChange: (update: (story: Story) => StoryChange) => Promise<boolean>;
   /** The story's model and the way to change it, which the screen shares with the box messages are written in. */
   model: ReactNode;
 }
 
 /**
- * Everything the character knows in this story, laid out so each piece can be read, corrected, or deleted.
+ * Everything one character knows in this story, laid out so each piece can be read, corrected, or deleted.
  *
  * @remarks A correction is written as the user's own version of that memory, after the latest message, and the
  * next reply reads it; replies already written do not change.
  */
 export function DetailsPanel({
   story,
-  character,
+  characterId,
+  characters,
+  personOf,
   persona,
   messages,
   activity,
   tab,
   onTabChange,
   onChanged,
+  onStoryChange,
   model,
 }: DetailsPanelProps) {
   const t = useT();
   const { engine } = useServices();
-  const [memory, setMemory] = useState<CurrentMemory | undefined>(undefined);
+  const [read, setRead] = useState<{ characterId: string; memory: CharacterMemory } | undefined>(undefined);
+  /** Nothing until the memory of the character now picked has been read, never that of the one before. */
+  const memory = read?.characterId === characterId ? read.memory : undefined;
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const storyId = story.id;
-  const characterId = story.cast[0]!.characterId;
   const [round, setRound] = useState(0);
   const [query, setQuery] = useState("");
   const id = useId();
 
   useEffect(() => {
     let isCurrent = true;
-    async function read() {
+    async function load() {
       try {
-        const current = await engine.readMemory(storyId);
+        const current = await engine.readMemory(storyId, characterId);
         if (isCurrent) {
-          setMemory(current);
+          setRead({ characterId, memory: current });
         }
       } catch (error) {
         if (isCurrent) {
@@ -87,16 +100,19 @@ export function DetailsPanel({
         }
       }
     }
-    void read();
+    void load();
     return () => {
       isCurrent = false;
     };
-  }, [engine, storyId, messages, activity, round]);
+  }, [engine, storyId, characterId, messages, activity, round]);
 
-  async function correct(correction: Parameters<typeof engine.correctMemory>[1], done: "saved" | "deleted") {
+  async function correct(
+    correction: { entryId?: string; entry: MemoryEntry } | { entryId: string; isDeleted: true },
+    done: "saved" | "deleted",
+  ) {
     setProblem(undefined);
     try {
-      await engine.correctMemory(storyId, correction);
+      await engine.correctMemory(storyId, { characterId, ...correction });
       setRound((current) => current + 1);
       onChanged(done);
       return true;
@@ -129,7 +145,7 @@ export function DetailsPanel({
             <MemoryEntryRow
               key={item.entryId}
               entry={item.entry}
-              characterId={characterId}
+              circle={circle}
               label={label}
               onSave={(entry: MemoryEntry) => correct({ entryId: item.entryId, entry }, "saved")}
               onDelete={() => remove(item, label)}
@@ -140,10 +156,25 @@ export function DetailsPanel({
     );
   }
 
-  const lastReply = [...messages].reverse().find((message) => message.author !== USER);
+  const character = characters.find((candidate) => candidate.id === characterId);
+  const self = personOf(characterId);
+  const isShared = story.cast.length > 1;
+  const circle: MemoryCircle = {
+    self,
+    others: [USER, ...story.cast.map((member) => member.characterId).filter((id) => id !== characterId)].map(personOf),
+    temperament: character?.personality.temperament.relationship ?? NEUTRAL,
+  };
+  const lastReply = messages.findLast((message) => message.author === characterId);
   const appraisal = parseAppraisal(lastReply?.thoughts);
   const emotions = memory?.emotions;
   const temperament = !emotions && character ? createInitialEmotions(character.personality) : undefined;
+
+  /** How many messages they heard since their memory was last written. */
+  const heardSince = countHeard(messages, characterId, memory?.throughMessageId);
+  const describeChange = (change: Relationship) =>
+    RELATIONSHIP_LEVELS.map(
+      (level) => `${t(`story.details.relationshipLevels.${level}`)} ${signed(change[level])}`,
+    ).join(", ");
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found = (items: readonly StoredEntry[] | undefined): StoredEntry[] =>
@@ -182,12 +213,20 @@ export function DetailsPanel({
 
         {tab === "now" ? (
           <>
-            <Section title={t("story.details.mood")} isTitleHidden>
+            {isShared && memory ? (
+              <p className="hint">
+                {heardSince === 0
+                  ? t("story.details.upToDate", { name: self.name })
+                  : t("story.details.quietSince", { name: self.name, count: heardSince })}
+              </p>
+            ) : null}
+            <DetailsSection title={t("story.details.mood")} isTitleHidden>
               {emotions ? (
                 <ul className="memories">
                   <MemoryEntryRow
+                    key={characterId}
                     entry={emotions.entry}
-                    characterId={characterId}
+                    circle={circle}
                     label={t("story.details.mood")}
                     onSave={(entry) => correct({ entry }, "saved")}
                   />
@@ -196,8 +235,9 @@ export function DetailsPanel({
                 <>
                   <ul className="memories">
                     <MemoryEntryRow
+                      key={characterId}
                       entry={{ kind: "emotions", ...temperament }}
-                      characterId={characterId}
+                      circle={circle}
                       label={t("story.details.mood")}
                       onSave={(entry) => correct({ entry }, "saved")}
                     />
@@ -207,13 +247,14 @@ export function DetailsPanel({
               ) : (
                 <p className="quiet">{t("story.details.none")}</p>
               )}
-            </Section>
-            <Section title={t("story.details.scene")}>
+            </DetailsSection>
+            <DetailsSection title={t("story.details.scene")}>
               {memory?.scene ? (
                 <ul className="memories">
                   <MemoryEntryRow
+                    key={characterId}
                     entry={memory.scene.entry}
-                    characterId={characterId}
+                    circle={circle}
                     label={t("story.details.scene")}
                     onSave={(entry) => correct({ entry }, "saved")}
                     onDelete={() => remove(memory.scene!, t("story.details.scene"))}
@@ -222,8 +263,8 @@ export function DetailsPanel({
               ) : (
                 <p className="quiet">{t("story.details.none")}</p>
               )}
-            </Section>
-            <Section title={t("story.details.intentions")}>{rows(memory?.intentions ?? [])}</Section>
+            </DetailsSection>
+            <DetailsSection title={t("story.details.intentions")}>{rows(memory?.intentions ?? [])}</DetailsSection>
           </>
         ) : null}
 
@@ -248,13 +289,13 @@ export function DetailsPanel({
             {kinds
               .filter(({ items }) => words.length === 0 || items.length > 0)
               .map(({ key, items }) => (
-                <Section
+                <DetailsSection
                   key={key}
                   title={t(`story.details.${key}`)}
                   count={key === "summary" ? undefined : items.length}
                 >
                   {rows(items)}
-                </Section>
+                </DetailsSection>
               ))}
             {words.length > 0 && kinds.every(({ items }) => items.length === 0) ? (
               <p className="quiet">{t("story.details.noMatch")}</p>
@@ -265,7 +306,7 @@ export function DetailsPanel({
 
         {tab === "thoughts" ? (
           <>
-            <Section title={t("story.details.lastReply")}>
+            <DetailsSection title={t("story.details.lastReply")}>
               {appraisal ? (
                 <dl className="sheet terms">
                   <Term icon="ic-phosphor-eye" label={t("story.details.appraisal.notices")} value={appraisal.notices} />
@@ -293,18 +334,30 @@ export function DetailsPanel({
                   <Term
                     icon="ic-phosphor-handshake"
                     label={t("story.details.appraisal.relationshipChange")}
-                    value={RELATIONSHIP_LEVELS.map(
-                      (level) =>
-                        `${t(`story.details.relationshipLevels.${level}`)} ${signed(appraisal.relationshipChange[level])}`,
-                    ).join(", ")}
+                    value={
+                      isShared ? (
+                        <ul>
+                          {listChanges(appraisal).map(({ person, relationshipChange }) => (
+                            <li key={person}>
+                              {t("story.details.appraisal.toward", {
+                                name: personOf(person).name,
+                                change: describeChange(relationshipChange),
+                              })}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        describeChange(appraisal.relationshipChange)
+                      )
+                    }
                   />
                 </dl>
               ) : (
                 <p className="quiet">{t("story.details.appraisal.none")}</p>
               )}
-            </Section>
+            </DetailsSection>
             {lastReply?.thoughts ? (
-              <Section title={t("story.details.recalled")}>
+              <DetailsSection title={t("story.details.recalled")}>
                 {lastReply.thoughts.recalled.length > 0 ? (
                   <ul className="memories is-list">
                     {lastReply.thoughts.recalled.map((line, index) => (
@@ -317,29 +370,20 @@ export function DetailsPanel({
                 ) : (
                   <p className="quiet">{t("story.details.recalledNone")}</p>
                 )}
-              </Section>
+              </DetailsSection>
             ) : null}
           </>
         ) : null}
 
         {tab === "story" ? (
-          <>
-            <div className="details-section">{model}</div>
-            <Section title={t("story.details.scenario")}>
-              <p className="sheet sheet-pad details-prose">{story.scenario || t("story.details.noScenario")}</p>
-            </Section>
-            {persona ? (
-              <Section title={t("story.details.persona")}>
-                <div className="sheet">
-                  <SheetRow
-                    lead={<Avatar picture={persona.picture} hue={persona.hue} name={persona.name} size="sm" />}
-                    name={persona.name}
-                    note={persona.description}
-                  />
-                </div>
-              </Section>
-            ) : null}
-          </>
+          <StorySetup
+            story={story}
+            characters={characters}
+            persona={persona}
+            personOf={personOf}
+            model={model}
+            onChange={onStoryChange}
+          />
         ) : null}
       </div>
     </div>
@@ -350,29 +394,14 @@ function signed(value: number): string {
   return value > 0 ? `+${value}` : String(value);
 }
 
-function Section({
-  title,
-  count,
-  isTitleHidden = false,
-  children,
-}: {
-  title: string;
-  count?: number;
-  isTitleHidden?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section className="details-section">
-      <h3 className={isTitleHidden ? "visually-hidden" : "details-title"}>
-        {title}
-        {count ? <span className="details-count"> {count}</span> : null}
-      </h3>
-      {children}
-    </section>
-  );
+/** How many messages the character heard, or said, after `messageId`, or in all when there is none. */
+function countHeard(messages: readonly Message[], characterId: string, messageId: string | undefined): number {
+  const from = messageId === undefined ? 0 : messages.findIndex(({ id }) => id === messageId) + 1;
+  return messages.slice(from).filter(({ author, heardBy }) => author === characterId || heardBy.includes(characterId))
+    .length;
 }
 
-function Term({ icon, label, value }: { icon: string; label: string; value: string }) {
+function Term({ icon, label, value }: { icon: string; label: string; value: ReactNode }) {
   return value ? (
     <div>
       <dt>

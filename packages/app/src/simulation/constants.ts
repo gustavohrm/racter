@@ -42,6 +42,15 @@ export const MAX_NEW_FACTS = 3;
 /** At most this many new intentions per reflection. */
 export const MAX_NEW_INTENTIONS = 2;
 
+/** At most this many messages from characters in a row, in a story that says nothing about it. */
+export const MAX_ROUND_MESSAGES = 3;
+
+/** Turn reads this many of the latest messages. */
+export const TURN_MESSAGES = 12;
+
+/** A character who has heard more messages than this since their last reflection reflects before answering. */
+export const MAX_QUIET_MESSAGES = 12;
+
 /** How many times Check sends an appraisal back at most. */
 export const MAX_APPRAISAL_REVISIONS = 1;
 
@@ -63,6 +72,9 @@ export interface SimulationValues {
   maxNewEpisodes: number;
   maxNewFacts: number;
   maxNewIntentions: number;
+  maxRoundMessages: number;
+  turnMessages: number;
+  maxQuietMessages: number;
   maxAppraisalRevisions: number;
 }
 
@@ -79,6 +91,9 @@ export const STARTING_VALUES: Readonly<SimulationValues> = Object.freeze({
   maxNewEpisodes: MAX_NEW_EPISODES,
   maxNewFacts: MAX_NEW_FACTS,
   maxNewIntentions: MAX_NEW_INTENTIONS,
+  maxRoundMessages: MAX_ROUND_MESSAGES,
+  turnMessages: TURN_MESSAGES,
+  maxQuietMessages: MAX_QUIET_MESSAGES,
   maxAppraisalRevisions: MAX_APPRAISAL_REVISIONS,
 });
 
@@ -119,6 +134,13 @@ export const MAX_TOOL_RESULTS = 8;
 
 /** At most this many characters of each message a tool returns. */
 export const TOOL_MESSAGE_CHARACTERS = 500;
+
+/** The messages from characters in a row in a story the user set to one answer each time, or to a lot. */
+export const ONCE_ROUND_MESSAGES = 1;
+export const LOT_ROUND_MESSAGES = 6;
+
+/** Turn sees the end of each message, at most this many characters of it: who it turns to is usually there. */
+export const TURN_MESSAGE_CHARACTERS = 2000;
 
 /** Check and Reflect see at most this many facts, and Reflect this many open intentions: the latest written. */
 export const MAX_ENTRIES_SHOWN = 40;

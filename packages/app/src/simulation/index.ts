@@ -1,9 +1,12 @@
 export {
   createStoryEngine,
   PIPELINE_VERSIONS,
+  type CharacterMemory,
   type MemoryCorrection,
   type MessageChange,
   type ReplyEvent,
+  type Said,
+  type StoryChange,
   type StoryEngine,
   type StoryEngineDependencies,
   type StoryEngineOptions,
@@ -18,9 +21,10 @@ export {
   LOWEST_STEP,
   RELATIONSHIP_STEP_NAMES,
   createInitialEmotions,
+  feelingsToward,
   nameRelationshipStep,
   type Emotions,
 } from "./emotions";
 export type { CurrentEntry, CurrentMemory } from "./fold";
-export { parseAppraisal, type PipelineSteps, type ThinkingStep } from "./pipeline";
+export { listChanges, parseAppraisal, type PipelineSteps, type ThinkingStep } from "./pipeline";
 export type { Appraisal } from "./schemas";

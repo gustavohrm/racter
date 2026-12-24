@@ -15,7 +15,7 @@ import type { Embedder } from "../memory/types";
 import { character, persona, story } from "../storage/fixtures";
 import { createStoreStorage } from "../storage/store";
 import type { Storage } from "../storage/types";
-import { USER, type Message } from "../stories/schema";
+import { USER, type Character, type Message, type Story } from "../stories/schema";
 import {
   createStoryEngine,
   type ReplyEvent,
@@ -24,7 +24,7 @@ import {
   type StoryLockManager,
 } from "./engine";
 import { createLock, type Lock } from "./lock";
-import type { Appraisal, CheckAnswer, Reflection } from "./schemas";
+import type { Appraisal, CheckAnswer, Reflection, TurnAnswer } from "./schemas";
 
 /*
  * Test helpers for the simulation: a provider that answers each step by name, records every request in full,
@@ -41,7 +41,7 @@ export const TEST_MODEL: ModelInfo = {
   supports: { tools: true, structuredOutputs: true, jsonMode: true },
 };
 
-export type StepName = "recall" | "appraisal" | "check" | "reflection" | "beliefs" | "summary";
+export type StepName = "recall" | "appraisal" | "check" | "reflection" | "beliefs" | "summary" | "turn";
 
 /** A recorded request, in full. */
 export interface RecordedRequest {
@@ -85,13 +85,20 @@ export function verdict(overrides: Partial<CheckAnswer> = {}): CheckAnswer {
   return { verdict: "ok", note: "", ...overrides };
 }
 
+/** A Turn that hands the story back to the user, everybody having heard. */
+export function turn(overrides: Partial<TurnAnswer> = {}): TurnAnswer {
+  return { heard: ["Keeper", "Mara", "Jo"], next: "Sailor", isCuttingIn: false, ...overrides };
+}
+
 const DEFAULT_ANSWERS: Record<StepName, () => unknown> = {
   recall: () => ({ queries: [] }),
-  appraisal: () => appraisal(),
+  // With `others`, which a story of several asks for and a story of one leaves out unread.
+  appraisal: () => ({ ...appraisal(), others: [] }),
   check: () => verdict(),
-  reflection: () => reflection(),
+  reflection: () => ({ ...reflection(), others: [] }),
   beliefs: () => ({ beliefs: [] }),
   summary: () => ({ summary: "Earlier, they met at the lighthouse." }),
+  turn: () => turn(),
 };
 
 /** An answer for one step: a value, or what the scripted provider takes, such as tool calls first. */
@@ -222,7 +229,7 @@ export function createFakeLockManager(): FakeLockManager {
         lock = createLock();
         locks.set(name, lock);
       }
-      const release = await lock.acquire(options.signal);
+      const release = await lock.acquire(options.signal, options.mode);
       try {
         return await callback();
       } finally {
@@ -259,14 +266,23 @@ export interface PlaygroundOptions {
   model?: ModelInfo;
   /** `null` gives the engine none, so it falls back to `navigator.locks`, or to none. */
   locks?: FakeLockManager | null;
+  /** Characters who share the story with the Keeper, as {@link mara} and {@link jo} do. */
+  others?: readonly Character[];
+  story?: Partial<Story>;
 }
+
+export const mara = () => character({ id: "M", name: "Mara" });
+export const jo = () => character({ id: "J", name: "Jo" });
 
 /** A story with a character and a persona, an engine to play it, and no messages. */
 export async function createPlayground(settings: PlaygroundOptions = {}): Promise<Playground> {
   const storage = createStoreStorage({ driver: memoryDriver() });
   await storage.characters.put(character());
   await storage.personas.put(persona());
-  await storage.stories.put(story({ id: STORY_ID }));
+  const others = settings.others ?? [];
+  await Promise.all(others.map((other) => storage.characters.put(other)));
+  const cast = ["C", ...others.map(({ id }) => id)].map((characterId) => ({ characterId }));
+  await storage.stories.put(story({ id: STORY_ID, cast, ...settings.story }));
   const provider = createStepProvider(settings.model);
   const embedder = settings.embedder ?? createFakeEmbedder();
   const ids = createCountingIds();
@@ -300,7 +316,7 @@ export async function createPlayground(settings: PlaygroundOptions = {}): Promis
           id: ids(),
           storyId: STORY_ID,
           author: isUser ? USER : "C",
-          heardBy: isUser ? ["C"] : [],
+          heardBy: [...(isUser ? ["C"] : []), ...others.map(({ id: other }) => other)],
           text,
           createdAt: ++clock,
         };

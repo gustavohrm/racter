@@ -3,20 +3,22 @@ import type { KeyboardEvent } from "react";
 
 import { DraftWand } from "../drafting";
 import type { Answered, DraftBrief } from "../drafting";
-import { useT } from "../i18n";
+import { i18n, useT } from "../i18n";
+import type { Person } from "../stories/people";
 import { MESSAGE_MAX, USER } from "../stories/schema";
 import type { Message } from "../stories/schema";
 import { Avatar } from "../ui/avatar";
 import { IconButton } from "../ui/icon-button";
+import { Menu } from "../ui/menu";
+import { HeardEditor } from "./heard-editor";
 import { MessageMarkdown } from "./message-markdown";
 
 export interface MessageItemProps {
   message: Message;
-  /** Who wrote it, as the story shows them: the persona's name, or the character's. */
-  authorName: string;
-  authorPicture: string | undefined;
-  /** The colour chosen for the author, for when there is no picture. */
-  authorHue: number | undefined;
+  /** Who wrote it: the player's persona, or a character. */
+  author: Person;
+  /** In a story of several characters, who else could have heard it. */
+  audience?: MessageAudience;
   /** Whether this is the latest reply, the only one that can be written again. */
   canRegenerate: boolean;
   /** Whether a reply is on its way, which holds every change until it ends. */
@@ -31,9 +33,21 @@ export interface MessageItemProps {
   /** Changes the text, and says whether it was kept, so a change the user backed out of leaves the editor open. */
   onEdit: (text: string) => Promise<boolean>;
   onDelete: () => Promise<void>;
-  onRegenerate: () => Promise<void>;
+  /** Writes it again, by the same character or by another. */
+  onRegenerate: (answerFrom?: string) => Promise<void>;
+  /** The other characters who could give the latest reply in its place. */
+  answerers?: readonly Person[];
   /** The record of the model that wrote it, or none when there is none to mark. */
   refusal?: MessageRefusal;
+}
+
+/** The rest of the cast, whom the author of a message spoke in front of, or did not. */
+export interface MessageAudience {
+  others: readonly Person[];
+  /** Those of them who take part now; only they are missed when they did not hear. */
+  activeIds: readonly string[];
+  /** Corrects who heard it, and says whether that was kept. */
+  onChange: (heardBy: string[]) => Promise<boolean>;
 }
 
 /** Whether the player says a reply is the model refusing, and how often that model has. */
@@ -49,9 +63,8 @@ export interface MessageRefusal {
 /** One message of the story: who wrote it, the text, how it ended if it did not end well, and what can be done to it. */
 export function MessageItem({
   message,
-  authorName,
-  authorPicture,
-  authorHue,
+  author,
+  audience,
   canRegenerate,
   isBusy,
   isNew,
@@ -61,16 +74,22 @@ export function MessageItem({
   onEdit,
   onDelete,
   onRegenerate,
+  answerers = [],
   refusal,
 }: MessageItemProps) {
   const t = useT();
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
+  const [isCorrectingHeard, setIsCorrectingHeard] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const heardButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const isEditing = draft !== undefined;
   const isUser = message.author === USER;
+  const authorName = author.name;
+  const isPrivate = audience?.others.some(({ id }) => audience.activeIds.includes(id) && !message.heardBy.includes(id));
+  const listeners = audience?.others.filter(({ id }) => message.heardBy.includes(id)).map(({ name }) => name) ?? [];
 
   useEffect(() => {
     if (isEditing && !wasEditing.current) {
@@ -121,7 +140,7 @@ export function MessageItem({
         <span className="visually-hidden">{authorName}</span>
       ) : (
         <div className="message-author">
-          <Avatar picture={authorPicture} hue={authorHue} name={authorName} size="sm" />
+          <Avatar picture={author.picture} hue={author.hue} name={authorName} size="sm" />
           <strong>{authorName}</strong>
         </div>
       )}
@@ -192,6 +211,14 @@ export function MessageItem({
             ) : (
               <p className="hint">{t("story.message.empty")}</p>
             )}
+            {isPrivate ? (
+              <p className="message-note heard-by">
+                <i className="ic-phosphor-ear" aria-hidden="true" />
+                {listeners.length > 0
+                  ? t("story.heard.by", { names: i18n.formatList(listeners) })
+                  : t("story.heard.nobody")}
+              </p>
+            ) : null}
             {message.isStopped ? <p className="message-note">{t("story.message.stopped")}</p> : null}
             {message.isFiltered ? <p className="message-note">{t("story.message.filtered")}</p> : null}
           </div>
@@ -220,6 +247,19 @@ export function MessageItem({
                 onClick={() => void onRegenerate()}
               />
             ) : null}
+            {canRegenerate && answerers.length > 0 ? (
+              <Menu
+                icon="ic-phosphor-user-switch"
+                label={t("story.message.anotherVoice")}
+                tip={t("story.message.anotherVoice")}
+                isDisabled={isBusy}
+                items={answerers.map(({ id, name, picture, hue }) => ({
+                  label: name,
+                  icon: <Avatar picture={picture} hue={hue} name={name} size="xs" />,
+                  onSelect: () => void onRegenerate(id),
+                }))}
+              />
+            ) : null}
             <IconButton
               ref={editButton}
               icon="ic-phosphor-pencil-simple"
@@ -230,6 +270,18 @@ export function MessageItem({
                 setDraft(message.text);
               }}
             />
+            {audience ? (
+              <IconButton
+                ref={heardButton}
+                icon="ic-phosphor-ear"
+                label={t("story.heard.button")}
+                aria-expanded={isCorrectingHeard}
+                disabled={isBusy}
+                onClick={() => {
+                  setIsCorrectingHeard((current) => !current);
+                }}
+              />
+            ) : null}
             {refusal ? (
               <IconButton
                 icon={refusal.isMarked ? "ic-phosphor-fill-hand-palm" : "ic-phosphor-hand-palm"}
@@ -250,6 +302,17 @@ export function MessageItem({
               onClick={() => void onDelete()}
             />
           </div>
+          {audience && isCorrectingHeard ? (
+            <HeardEditor
+              others={audience.others}
+              heardBy={message.heardBy}
+              onSave={audience.onChange}
+              onCancel={() => {
+                setIsCorrectingHeard(false);
+                heardButton.current?.focus();
+              }}
+            />
+          ) : null}
         </>
       )}
     </li>

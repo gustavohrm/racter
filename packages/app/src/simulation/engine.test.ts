@@ -73,7 +73,10 @@ describe("a reply", () => {
   it("keeps the appraisal and what was recalled in the reply's thoughts", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
-    await playground.engine.correctMemory(STORY_ID, { entry: { kind: "fact", text: "The lamp is broken." } });
+    await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
+      entry: { kind: "fact", text: "The lamp is broken." },
+    });
     playground.provider.answer("recall", { queries: ["lamp"] });
     playground.provider.answer("appraisal", appraisal({ feeling: "Ashamed of the lamp." }));
 
@@ -88,6 +91,7 @@ describe("a reply", () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
     await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entry: { kind: "fact", text: "The bell is named Saint Agnes." },
     });
     playground.provider.answer("recall", { queries: ["has this person lied to me?"] });
@@ -315,7 +319,10 @@ describe("the baseline", () => {
   it("replies in one request with memory in the prompt", async () => {
     const playground = await createPlayground({ options: PIPELINE_VERSIONS.baseline });
     await playground.seed(["Welcome."], "character");
-    await playground.engine.correctMemory(STORY_ID, { entry: { kind: "fact", text: "The lamp is broken." } });
+    await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
+      entry: { kind: "fact", text: "The lamp is broken." },
+    });
 
     await collect(playground.engine.send(STORY_ID, "Is the lamp lit?"));
 
@@ -327,7 +334,7 @@ describe("the baseline", () => {
     for (const entry of entries) {
       // Each correction is one version, written in order.
       // oxlint-disable-next-line no-await-in-loop
-      await playground.engine.correctMemory(STORY_ID, { entry });
+      await playground.engine.correctMemory(STORY_ID, { characterId: "C", entry });
     }
   }
 
@@ -437,7 +444,7 @@ describe("Reflect", () => {
     const versions = await reflectVersions(playground);
     expect(versions.map(({ entry }) => entry.kind).sort()).toEqual(["emotions", "episode", "scene"]);
     expect(versions.every(({ afterMessageId }) => afterMessageId === replyId)).toBe(true);
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.episodes[0]!.entry).toMatchObject({ importance: 4, intensity: 2 });
     expect(memory.episodes[0]!.entry.messageIds).toHaveLength(2);
   });
@@ -451,7 +458,7 @@ describe("Reflect", () => {
 
     await play(playground, "Hello.");
 
-    const [episode] = (await playground.engine.readMemory(STORY_ID)).episodes;
+    const [episode] = (await playground.engine.readMemory(STORY_ID, "C")).episodes;
     expect(episode!.version.embedding?.model).toBe(playground.embedder.model);
     expect(episode!.version.embedding?.vector).toHaveLength(playground.embedder.dimensions);
   });
@@ -467,7 +474,7 @@ describe("Reflect", () => {
     const facts = (await reflectVersions(playground)).filter(({ entry }) => entry.kind === "fact");
     expect(facts).toHaveLength(2);
     expect(new Set(facts.map(({ entryId }) => entryId)).size).toBe(1);
-    expect((await playground.engine.readMemory(STORY_ID)).facts.map(({ entry }) => entry.text)).toEqual([
+    expect((await playground.engine.readMemory(STORY_ID, "C")).facts.map(({ entry }) => entry.text)).toEqual([
       "The lamp is mended.",
     ]);
   });
@@ -482,7 +489,7 @@ describe("Reflect", () => {
     await play(playground, "I lied to you.");
 
     // The character's temperament is trust 1, affection 0, tension -1.
-    expect((await playground.engine.readMemory(STORY_ID)).emotions?.entry).toMatchObject({
+    expect((await playground.engine.readMemory(STORY_ID, "C")).emotions?.entry).toMatchObject({
       mood: "Hurt",
       relationships: [{ person: USER, levels: { trust: 0, affection: 1, tension: -1 } }],
     });
@@ -507,7 +514,7 @@ describe("Reflect", () => {
       expect(requestsNamed(playground, "beliefs")).toHaveLength(reply < 5 ? 0 : 1);
     }
 
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     const cited = memory.beliefs[0]!.entry.episodeIds;
     expect(cited).toEqual([memory.episodes[0]!.entryId, memory.episodes[4]!.entryId]);
   });
@@ -519,7 +526,7 @@ describe("Reflect", () => {
     await play(playground, "And then?");
 
     expect(requestsNamed(playground, "summary")).toHaveLength(1);
-    const { summary } = await playground.engine.readMemory(STORY_ID);
+    const { summary } = await playground.engine.readMemory(STORY_ID, "C");
     // Half the budget holds the latest two short messages and seven long ones, so six go to the summary.
     expect(summary?.entry.throughMessageId).toBe(seeded[5]!.id);
   });
@@ -542,7 +549,7 @@ describe("Reflect", () => {
       isMemoryBehind: false,
       isSummaryFailing: true,
     });
-    const memory = await playground.engine.readMemory(STORY_ID);
+    const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.summary).toBeUndefined();
     expect(memory.episodes.map(({ entry }) => entry.text)).toContain("Asked what came next.");
 
@@ -555,7 +562,7 @@ describe("Reflect", () => {
     await play(playground, "Message 5.");
 
     expect(requestsNamed(playground, "summary")).toHaveLength(2);
-    expect((await playground.engine.readMemory(STORY_ID)).summary).toBeDefined();
+    expect((await playground.engine.readMemory(STORY_ID, "C")).summary).toBeDefined();
     expect((await playground.engine.getStatus(STORY_ID)).isSummaryFailing).toBe(false);
   });
 
@@ -742,12 +749,13 @@ describe("corrections and vectors", () => {
     const latest = (await playground.storage.messages.list(STORY_ID)).at(-1)!;
 
     const written = await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entry: { kind: "fact", text: "The keeper has a sister." },
     });
 
     expect(written).toMatchObject({ source: "user", afterMessageId: latest.id });
     expect(written.embedding?.model).toBe(playground.embedder.model);
-    expect((await playground.engine.readMemory(STORY_ID)).facts.map(({ entry }) => entry.text)).toContain(
+    expect((await playground.engine.readMemory(STORY_ID, "C")).facts.map(({ entry }) => entry.text)).toContain(
       "The keeper has a sister.",
     );
   });
@@ -756,12 +764,13 @@ describe("corrections and vectors", () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
     const { entryId } = await playground.engine.correctMemory(STORY_ID, {
+      characterId: "C",
       entry: { kind: "fact", text: "The keeper has a sister." },
     });
 
-    await playground.engine.correctMemory(STORY_ID, { entryId, isDeleted: true });
+    await playground.engine.correctMemory(STORY_ID, { characterId: "C", entryId, isDeleted: true });
 
-    expect((await playground.engine.readMemory(STORY_ID)).facts).toEqual([]);
+    expect((await playground.engine.readMemory(STORY_ID, "C")).facts).toEqual([]);
   });
 
   it("refuses a correction storage would not keep, naming the field but not the value", async () => {
@@ -770,7 +779,10 @@ describe("corrections and vectors", () => {
 
     let refused: unknown;
     try {
-      await playground.engine.correctMemory(STORY_ID, { entry: { kind: "fact", text: "x".repeat(2001) } });
+      await playground.engine.correctMemory(STORY_ID, {
+        characterId: "C",
+        entry: { kind: "fact", text: "x".repeat(2001) },
+      });
     } catch (error) {
       refused = error;
     }
@@ -791,7 +803,7 @@ describe("corrections and vectors", () => {
     const events = await play(playground, "Remember me?");
 
     expect(lastEvent(events).type).toBe("done");
-    expect((await playground.engine.readMemory(STORY_ID)).episodes[0]!.version.embedding).toBeUndefined();
+    expect((await playground.engine.readMemory(STORY_ID, "C")).episodes[0]!.version.embedding).toBeUndefined();
     expect((await playground.engine.getStatus(STORY_ID)).isEmbedderFailing).toBe(true);
     await expect(playground.engine.reembed(STORY_ID)).rejects.toBeInstanceOf(EmbedderError);
   });

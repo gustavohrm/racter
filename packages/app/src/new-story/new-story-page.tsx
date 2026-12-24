@@ -1,17 +1,21 @@
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
-import { DraftArea } from "../drafting";
+import { buildRelationsBrief, DraftArea } from "../drafting";
 import { toAppError } from "../errors";
-import { useT } from "../i18n";
+import { i18n, useT } from "../i18n";
 import { ModelButton } from "../models";
 import { requestPersistence, useServices } from "../services";
 import { useResource } from "../services/use-resource";
-import { LONG_TEXT_MAX, MODEL_ID_MAX, TITLE_MAX } from "../stories/schema";
-import type { Character, Persona } from "../stories/schema";
+import { isSameName, listJoinable } from "../stories/cast";
+import { CAST_MAX, DEFAULT_TALK, LONG_TEXT_MAX, MODEL_ID_MAX, TITLE_MAX } from "../stories/schema";
+import type { Character, Persona, TalkLevel } from "../stories/schema";
+import { nameCast } from "../stories/story-labels";
+import { TalkChoice } from "../stories/talk-choice";
 import { Ambient } from "../ui/ambient";
 import { CastArt } from "../ui/art";
+import { Avatar } from "../ui/avatar";
 import { Empty } from "../ui/empty";
 import { ErrorAlert } from "../ui/error-alert";
 import { useGo } from "../ui/go";
@@ -27,8 +31,8 @@ function askedModelId(asked: string | null): string | undefined {
 }
 
 /**
- * New story: pick a character, and everything else is already filled in, from the character, the default persona,
- * and the last model used, for the player to change or leave.
+ * New story: pick who is in it, and everything else is already filled in, from the first one picked, the default
+ * persona, and the last model used, for the player to change or leave.
  */
 export function NewStoryPage() {
   const t = useT();
@@ -96,7 +100,11 @@ function NewStoryForm({
   const first =
     characters.find((candidate) => candidate.id === initialCharacterId) ??
     (characters.length === 1 ? characters[0] : undefined);
-  const [characterId, setCharacterId] = useState(first?.id ?? "");
+  /** Who the story is with, in the order they were picked: the first brings the scene and the first line. */
+  const [castIds, setCastIds] = useState(first ? [first.id] : []);
+  const [chosenOpenerId, setChosenOpenerId] = useState<string | undefined>(undefined);
+  const [relations, setRelations] = useState("");
+  const [talk, setTalk] = useState<TalkLevel>(DEFAULT_TALK);
   const [personaId, setPersonaId] = useState(personas.find((persona) => persona.isDefault)?.id ?? "");
   const [newPersona, setNewPersona] = useState<NewPersona>({ name: "", description: "" });
   const [scenario, setScenario] = useState(first?.scenario ?? "");
@@ -105,29 +113,54 @@ function NewStoryForm({
   const [modelId, setModelId] = useState(initialModelId);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
-  const character = characters.find((candidate) => candidate.id === characterId);
-
+  const openerName = useId();
+  const cast = castIds.flatMap((id) => characters.find((candidate) => candidate.id === id) ?? []);
+  const [lead] = cast;
+  const isShared = cast.length > 1;
+  const opener = cast.find(({ id }) => id === chosenOpenerId) ?? lead;
   const persona = personas.length === 0 ? newPersona : personas.find((candidate) => candidate.id === personaId);
-  /** Who a drafted scene or first line is about. */
-  const cast = [
-    { label: "The character", text: character && `${character.name}\n${character.description}` },
-    { label: "How the character talks", text: character?.personality.voice },
+  const joinable = listJoinable({
+    cast: castIds,
+    characters,
+    persona: personas.find((candidate) => candidate.id === personaId),
+  });
+  const namesakes =
+    cast.length < CAST_MAX
+      ? characters.filter(({ id }) => !castIds.includes(id) && !joinable.some((one) => one.id === id))
+      : [];
+  /** Who a drafted scene or first line is about, seen from one of the cast. */
+  const describePeople = (subject: Character | undefined) => [
+    { label: "The character", text: subject && `${subject.name}\n${subject.description}` },
+    { label: "How the character talks", text: subject?.personality.voice },
+    ...cast
+      .filter((member) => member !== subject)
+      .map(({ name, description }) => ({ label: "Another character", text: `${name}\n${description}` })),
+    { label: "How they know each other", text: isShared ? relations : undefined },
     { label: "The player's character", text: persona?.name.trim() && `${persona.name}\n${persona.description}` },
   ];
 
-  function chooseCharacter(id: string) {
-    setCharacterId(id);
-    const chosen = characters.find((candidate) => candidate.id === id);
-    setScenario(chosen?.scenario ?? "");
-    setOpening(chosen?.openingMessage ?? "");
+  function toggleCharacter(id: string) {
+    const next = castIds.includes(id) ? castIds.filter((current) => current !== id) : [...castIds, id];
+    setCastIds(next);
+    const nextLead = characters.find((candidate) => candidate.id === next[0]);
+    if (nextLead === lead) {
+      return;
+    }
+    // Another first character brings their own scene, but never over what the author wrote.
+    setScenario((current) => (current === (lead?.scenario ?? "") ? (nextLead?.scenario ?? "") : current));
+    setOpening((current) => (current === (lead?.openingMessage ?? "") ? (nextLead?.openingMessage ?? "") : current));
   }
 
   function findProblem(): string | undefined {
-    if (!characterId) {
+    if (!lead) {
       return t("newStory.problem.character");
     }
     if (personas.length === 0 ? !newPersona.name.trim() : !personaId) {
       return personas.length === 0 ? t("newStory.problem.name") : t("newStory.problem.persona");
+    }
+    const namesake = persona && cast.find(({ name }) => isSameName(name, persona.name));
+    if (namesake) {
+      return t("newStory.problem.sameName", { name: namesake.name });
     }
     return modelId ? undefined : t("newStory.problem.model");
   }
@@ -135,7 +168,7 @@ function NewStoryForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     const found = findProblem();
-    if (found || !modelId) {
+    if (found || !modelId || !opener) {
       setProblem(found);
       return;
     }
@@ -155,10 +188,11 @@ function NewStoryForm({
       }
       await storage.stories.put({
         id: storyId,
-        cast: [{ characterId }],
+        cast: castIds.map((characterId) => ({ characterId })),
         personaId: personas.length === 0 ? newPersonaId : personaId,
         title: title.trim(),
         scenario,
+        ...(isShared ? { talk, ...(relations.trim() ? { relations: relations.trim() } : {}) } : {}),
         modelId,
         createdAt: moment,
         updatedAt: moment,
@@ -167,8 +201,8 @@ function NewStoryForm({
         await storage.messages.put({
           id: messageId,
           storyId,
-          author: characterId,
-          heardBy: [],
+          author: opener.id,
+          heardBy: castIds.filter((id) => id !== opener.id),
           text: opening,
           createdAt: moment,
         });
@@ -188,12 +222,16 @@ function NewStoryForm({
 
   return (
     <form className="setup-form" noValidate onSubmit={(event) => void submit(event)}>
-      {character ? (
-        <Ambient key={character.id} picture={character.picture} hue={character.hue} name={character.name} />
+      {lead ? <Ambient key={lead.id} picture={lead.picture} hue={lead.hue} name={lead.name} /> : null}
+      <CharacterWall characters={characters} value={castIds} joinable={joinable} onToggle={toggleCharacter} />
+      {cast.length === CAST_MAX ? <p className="hint">{t("cast.full", { max: CAST_MAX })}</p> : null}
+      {namesakes.length > 0 ? (
+        <p className="hint">
+          {t("newStory.namesakes", { names: i18n.formatList([...new Set(namesakes.map(({ name }) => name))]) })}
+        </p>
       ) : null}
-      <CharacterWall characters={characters} value={characterId} onChange={chooseCharacter} />
 
-      {character ? (
+      {lead && opener ? (
         <div className="setup-body">
           <div className="setup-scene">
             <DraftArea
@@ -204,20 +242,62 @@ function NewStoryForm({
               max={LONG_TEXT_MAX}
               placeholder={t("drafting.placeholder")}
               modelId={modelId}
-              getBrief={() => ({ kind: "scenario", facts: [...cast, { label: "Opening message", text: opening }] })}
+              getBrief={() => ({
+                kind: "scenario",
+                facts: [...describePeople(lead), { label: "Opening message", text: opening }],
+              })}
               onChange={setScenario}
             />
             <DraftArea
               id="story-opening"
               label={t("newStory.opening")}
-              hint={t("newStory.openingHint", { name: character.name })}
+              hint={t("newStory.openingHint", { name: opener.name })}
               value={opening}
               rows={4}
               max={LONG_TEXT_MAX}
               modelId={modelId}
-              getBrief={() => ({ kind: "opening", facts: [...cast, { label: "Scenario", text: scenario }] })}
+              getBrief={() => ({
+                kind: "opening",
+                facts: [...describePeople(opener), { label: "Scenario", text: scenario }],
+              })}
               onChange={setOpening}
             />
+            {isShared && opening.trim() ? (
+              <fieldset>
+                <legend className="label">{t("newStory.opener")}</legend>
+                <div className="chips">
+                  {cast.map(({ id, name, picture, hue }) => (
+                    <label key={id} className="chip">
+                      <input
+                        type="radio"
+                        className="cover-input"
+                        name={openerName}
+                        value={id}
+                        checked={id === opener.id}
+                        onChange={() => {
+                          setChosenOpenerId(id);
+                        }}
+                      />
+                      <Avatar picture={picture} hue={hue} name={name} size="xs" />
+                      <span className="wrap-anywhere">{name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
+            {isShared ? (
+              <DraftArea
+                id="story-relations"
+                label={t("cast.relations.label")}
+                hint={t("cast.relations.hint")}
+                value={relations}
+                rows={3}
+                max={LONG_TEXT_MAX}
+                modelId={modelId}
+                getBrief={() => buildRelationsBrief({ cast, persona, scenario })}
+                onChange={setRelations}
+              />
+            ) : null}
           </div>
           <div className="setup-side sheet">
             <PersonaChoice
@@ -228,6 +308,7 @@ function NewStoryForm({
               onCreate={setNewPersona}
               modelId={modelId}
             />
+            {isShared ? <TalkChoice value={talk} onChange={setTalk} /> : null}
             <ModelButton look="field" value={modelId} onChange={setModelId} />
             <div className="field">
               <label className="label" htmlFor="story-title">
@@ -238,7 +319,7 @@ function NewStoryForm({
                 className="ipt"
                 value={title}
                 maxLength={TITLE_MAX}
-                placeholder={character.name}
+                placeholder={nameCast({ cast: castIds.map((characterId) => ({ characterId })) }, characters)}
                 autoComplete="off"
                 aria-describedby="story-title-hint"
                 onChange={(event) => {

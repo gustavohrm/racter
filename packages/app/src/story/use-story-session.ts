@@ -5,29 +5,42 @@ import { useServices } from "../services";
 import type { ReplyEvent, StoryStatus, ThinkingStep } from "../simulation";
 import type { Message } from "../stories/schema";
 
-/** A reply on its way: the step the character is in before the first word, then the words so far. */
+/** What is happening before the words come: nothing yet, who speaks being worked out, or a character thinking. */
+export type ReplyStep = "start" | "turn" | ThinkingStep;
+
+/** A round on its way: who is speaking, the step before their first word, then the words so far. */
 export interface ReplyInProgress {
-  step: ThinkingStep | undefined;
+  /** Who is speaking, once that is known. */
+  characterId: string | undefined;
+  /** Left out while the words arrive, and between one reply and the next. */
+  step: ReplyStep | undefined;
   text: string;
 }
 
 export interface StorySession {
   /** The story's messages, oldest first, as storage holds them. */
   messages: Message[];
-  /** Set while a reply is on its way, and only then. */
+  /** Set while a round is on its way, and only then: from the first request to the user's turn. */
   reply: ReplyInProgress | undefined;
   /** The registered message for the reply that failed last, until the next reply starts. */
   failure: string | undefined;
   /** The registered code of that failure, such as `provider.invalid-request`, for what the screen offers. */
   failureCode: string | undefined;
+  /** Whether that failure cut a round short, which `retry` picks up. */
+  isCutShort: boolean;
   status: StoryStatus | undefined;
-  /** Replies to a new message. `onUnsent` runs when the message could not even be saved, to give its text back. */
-  send(text: string, onUnsent: () => void): Promise<void>;
-  /** Replies again to the user's latest message. */
+  /**
+   * Has the characters answer a new message, `answerFrom` first when it is given. A round on its way stops, and
+   * keeps the text it has. `onUnsent` runs when the message was not saved, to give its text back.
+   */
+  send(said: { text: string; answerFrom?: string }, onUnsent: () => void): Promise<void>;
+  /** Replies again to the user's latest message, or picks up the round a failure cut short. */
   retry(): Promise<void>;
-  /** Replaces the latest reply with a new one. */
-  regenerate(): Promise<void>;
-  /** Stops the reply on its way, keeping the text it has. */
+  /** Has the characters go on without a message from the user, `answerFrom` first when it is given. */
+  carryOn(answerFrom?: string): Promise<void>;
+  /** Replaces the latest reply with a new one, by the same character or by `answerFrom`. */
+  regenerate(answerFrom?: string): Promise<void>;
+  /** Stops the round on its way, keeping the text it has. */
   stop(): void;
   /** Reads the messages from storage again, after a change made outside a reply. */
   reload(): Promise<void>;
@@ -38,13 +51,20 @@ function describe(caught: unknown) {
   return { message, code };
 }
 
+/** The messages with `message` in place of the one with its id, or at the end when there is none. */
+function withMessage(messages: Message[], message: Message): Message[] {
+  return messages.some(({ id }) => id === message.id)
+    ? messages.map((current) => (current.id === message.id ? message : current))
+    : [...messages, message];
+}
+
 /**
  * Plays one story through the engine: sends messages, streams replies, and keeps what the screen shows, the
- * messages, the reply on its way, the failure, and the memory status, in step with storage.
+ * messages, the round on its way, the failure, and the memory status, in step with storage.
  *
  * @remarks
- * Storage is the truth about the messages: when a reply ends, in any way, they are read again, so what the
- * screen shows is what a reload would show. Leaving the screen stops a reply on its way, as the stop button
+ * Storage is the truth about the messages: when a round ends, in any way, they are read again, so what the
+ * screen shows is what a reload would show. Leaving the screen stops a round on its way, as the stop button
  * would, rather than billing the user for text nobody is reading.
  *
  * @param storyId - The story to play.
@@ -55,6 +75,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
   const [messages, setMessages] = useState(initialMessages);
   const [reply, setReply] = useState<ReplyInProgress | undefined>(undefined);
   const [failed, setFailed] = useState<{ message: string; code: string | null } | undefined>(undefined);
+  const [isCutShort, setIsCutShort] = useState(false);
   const [status, setStatus] = useState<StoryStatus | undefined>(undefined);
   const controller = useRef<AbortController | undefined>(undefined);
 
@@ -72,11 +93,29 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
   }, [storage, storyId]);
 
   const play = useCallback(
-    async (start: (signal: AbortSignal) => AsyncIterable<ReplyEvent>, onUnsent?: () => void) => {
+    async (
+      start: (signal: AbortSignal) => AsyncIterable<ReplyEvent>,
+      options: { characterId?: string; onUnsent?: () => void; canRetry?: boolean } = {},
+    ) => {
+      // What the user starts cuts in on what is on its way. The engine starts the new round once the old one has
+      // kept its text, and from here on only the new one says what is on its way.
+      controller.current?.abort();
       const own = new AbortController();
       controller.current = own;
+      const isCurrent = () => controller.current === own;
+      const show = (next: ReplyInProgress) => {
+        if (isCurrent()) {
+          setReply(next);
+        }
+      };
+      const fail = (error: unknown) => {
+        if (isCurrent()) {
+          setFailed(describe(error));
+        }
+      };
       setFailed(undefined);
-      setReply({ step: undefined, text: "" });
+      setIsCutShort(false);
+      setReply({ characterId: options.characterId, step: "start", text: "" });
       let isSent = false;
       let text = "";
       try {
@@ -84,38 +123,58 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
           switch (event.type) {
             case "sent":
               isSent = true;
-              setMessages((current) => [...current, event.message]);
+              setMessages((current) => withMessage(current, event.message));
+              break;
+            case "turn":
+              show({ characterId: undefined, step: "turn", text: "" });
+              break;
+            case "heard":
+              setMessages((current) => withMessage(current, event.message));
               break;
             case "thinking":
-              setReply({ step: event.step, text: "" });
+              show({ characterId: event.characterId, step: event.step, text: "" });
               break;
             case "text":
               text += event.text;
-              setReply({ step: undefined, text });
+              show({ characterId: event.characterId, step: undefined, text });
               break;
             case "failed":
-              setFailed(describe(event.error));
-              if (!isSent) {
-                onUnsent?.();
+              fail(event.error);
+              if (isCurrent()) {
+                setIsCutShort(options.canRetry !== false);
               }
               break;
-            case "done":
+            case "done": {
+              const { message } = event;
+              text = "";
+              if (message) {
+                setMessages((current) => withMessage(current, message));
+              }
+              show({ characterId: undefined, step: undefined, text: "" });
               break;
+            }
           }
         }
       } catch (error) {
-        setFailed(describe(error));
-      } finally {
-        if (controller.current === own) {
-          controller.current = undefined;
-        }
-        try {
-          // The messages and the end of the reply change in one render, so the reply never shows twice.
-          const saved = await storage.messages.list(storyId);
+        fail(error);
+      }
+      if (!isSent) {
+        options.onUnsent?.();
+      }
+      if (!isCurrent()) {
+        return;
+      }
+      try {
+        // The messages and the end of the round change in one render, so a reply never shows twice.
+        const saved = await storage.messages.list(storyId);
+        if (isCurrent()) {
           setMessages(saved);
-        } catch (error) {
-          setFailed(describe(error));
         }
+      } catch (error) {
+        fail(error);
+      }
+      if (isCurrent()) {
+        controller.current = undefined;
         setReply(undefined);
       }
     },
@@ -127,13 +186,17 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
     reply,
     failure: failed?.message,
     failureCode: failed?.code ?? undefined,
+    isCutShort,
     status,
-    send: (text, onUnsent) => play((signal) => engine.send(storyId, text, signal), onUnsent),
+    send: (said, onUnsent) =>
+      play((signal) => engine.send(storyId, said, signal), { characterId: said.answerFrom, onUnsent }),
     retry: () => play((signal) => engine.retry(storyId, signal)),
-    regenerate: () => {
-      // The engine deletes the reply first, so the screen stops showing it now; storage settles it at the end.
+    carryOn: (answerFrom) => play((signal) => engine.carryOn(storyId, signal, answerFrom), { characterId: answerFrom }),
+    regenerate: (answerFrom) => {
+      const characterId = answerFrom ?? messages.at(-1)?.author;
+      // The new reply takes the old one's place, so the screen stops showing it now; storage settles it at the end.
       setMessages((current) => current.slice(0, -1));
-      return play((signal) => engine.regenerate(storyId, signal));
+      return play((signal) => engine.regenerate(storyId, signal, answerFrom), { characterId, canRetry: false });
     },
     stop() {
       controller.current?.abort();
