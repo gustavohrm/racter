@@ -130,7 +130,7 @@ export type MemoryEntry = Infer<typeof MemoryEntrySchema>;
 export type MemoryKind = MemoryEntry["kind"];
 export type MemoryEntryOf<TKind extends MemoryKind> = Extract<MemoryEntry, { kind: TKind }>;
 
-/** The entries there is one of at most, under these fixed entry ids: one scene a story, the others one a character. */
+/** The entries there is one of at most, in each character's memory, under these fixed entry ids. */
 export const SINGLE_ENTRY_IDS = { scene: "scene", summary: "summary", emotions: "emotions" } as const;
 
 export const MEMORY_SOURCES = ["reflect", "user"] as const;
@@ -142,12 +142,12 @@ export const EmbeddingSchema = object({
 });
 export type Embedding = Infer<typeof EmbeddingSchema>;
 
-const MemoryVersionShape = {
+export const MemoryVersionSchema = object({
   /** Sorts in the order versions were written. */
   id: ID,
   storyId: ID,
-  /** Whose memory it is. Left out on the scene alone, which belongs to the story, since those present share it. */
-  characterId: optional(ID),
+  /** Whose memory it is. */
+  characterId: ID,
   /** Stays the same across an entry's versions. */
   entryId: ID,
   /** The message this version was written after; editing or deleting it, or an earlier one, discards it. */
@@ -158,9 +158,5 @@ const MemoryVersionShape = {
   /** Set on the version that deletes its entry; `entry` then repeats the last value. */
   isDeleted: optional(boolean()),
   embedding: optional(EmbeddingSchema),
-};
-export const MemoryVersionSchema = object(
-  MemoryVersionShape,
-  check(({ characterId, entry }) => (characterId === undefined) === (entry.kind === "scene")),
-);
+});
 export type MemoryVersion = Infer<typeof MemoryVersionSchema>;

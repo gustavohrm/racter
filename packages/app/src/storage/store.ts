@@ -287,7 +287,7 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
           return versions;
         }
         checkId(characterId);
-        return versions.filter((version) => version.characterId === undefined || version.characterId === characterId);
+        return versions.filter((version) => version.characterId === characterId);
       },
       async add(versions) {
         versions.forEach(checkVersion);

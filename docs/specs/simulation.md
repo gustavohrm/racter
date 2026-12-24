@@ -22,7 +22,7 @@ A story has a cast of one or more characters, as [Stories](stories.md) describes
 
 A message from the user starts a **round**: one or more characters answer, one message each, until the scene comes back to the user. Characters answer each other, cut in, and carry on without the user writing a line between each, and the user can cut in too.
 
-With two or more characters, a small step, **Turn**, runs after the user's message and after each character's. From the cast, the scene, the [directions](#directions), and the latest messages, it answers two things:
+With two or more characters, a small step, **Turn**, runs after the user's message and after each character's. From the cast, the latest scene any of them wrote, the [directions](#directions), and the latest messages, it answers two things:
 
 - **Who heard the message**, as [Who knows what](#who-knows-what) uses it.
 - **Who speaks next:** a character, and whether they are cutting in, or the user, which ends the round.
@@ -49,11 +49,13 @@ A character knows what they saw and heard, and nothing else. Each message record
 - A character's requests hold only the messages they heard. A message they did not hear is not there to be ignored, so it cannot slip out. Their own messages are theirs, and everyone else's carry the name of who wrote them.
 - What a character felt or thought in private, their appraisal, is never sent for anyone but them.
 - The user can correct who heard a message. That changes the story the characters lived, so it rebuilds memory from that message on, as an edit does.
-- The scene belongs to the story, since those present share it. Everything else in [Memory](#memory) belongs to one character: two people who saw the same fight remember two fights.
+- Everything in [Memory](#memory) belongs to one character, the scene included: two people who saw the same fight remember two fights. They may then disagree on a small detail, such as who holds the lantern, as people do.
 - A character added later knows nothing from before, except what the story tells them.
 - What each knows of the others at the start is what the story says of [how they know each other](stories.md#stories). Another character's description is never sent to them, because a description holds secrets.
 
 Rejected: **one shared memory with a note on who may know what**, which leaves the keeping of every secret to the model that is reading it.
+
+Rejected: **one scene for the whole story, since those present share it**, which is how it first worked. Those present are not always everyone, and whoever writes the scene writes what they know into it. In the [run with three characters](../../apps/eval/reports/2026-12-24-lamp-af82b400.md), a secret one character told the user alone reached the scene, on two of the four models the other two characters then stored it as something they knew, and on a third one of them said it aloud ([#89](https://github.com/gustavohrm/racter/issues/89)).
 
 ## A reply
 
@@ -67,7 +69,7 @@ Each reply is one character's, and runs these steps, in order:
 
 Every step uses the story's model, for every character in it. A failed step before Speak fails the reply, which keeps the user's message and offers to try again, as [Providers](providers.md#replies) describes. A failed Reflect leaves the reply as it is, and the details panel says memory is behind.
 
-A reply starts from current memory. When the user sends a message while a reflection is still running, the reply's steps wait for it; when an earlier reflection failed, the reply runs the missed reflections first, in order, so Appraise never reads a mood from before the last exchange. It waits for its own character's reflection only: another character's can still be running, and what it may add to the scene is in the messages the reply reads. If that catch-up fails too, the reply goes ahead on the memory it has, and the panel keeps saying memory is behind: a story never stops because its memory could not be written.
+A reply starts from current memory. When the user sends a message while a reflection is still running, the reply's steps wait for it; when an earlier reflection failed, the reply runs the missed reflections first, in order, so Appraise never reads a mood from before the last exchange. It waits for its own character's reflection only: another character's can still be running, and writes nothing this one reads. If that catch-up fails too, the reply goes ahead on the memory it has, and the panel keeps saying memory is behind: a story never stops because its memory could not be written.
 
 Recall, Appraise, and Check run before the first word of the reply, so the reply starts a few seconds later than a single request would. The story shows that the character is thinking meanwhile, and which step it is on: catching up on what happened, remembering, working out how this lands, reading it over, and writing it again when Check sent the appraisal back.
 
@@ -90,7 +92,7 @@ Rejected: **one request per reply, with the notes in the prompt**, which is what
 Each character's memory of a story has layers, like a person's. The recent messages and what Recall brings up for a reply are its working memory, what the character holds in mind while answering; the rest is long-term memory, split the way people's is: what happened, what is true, what they concluded, and what they mean to do.
 
 - **Recent messages:** the last stretch of the conversation, sent as it is.
-- **Scene:** where they are, who is present, the time and how much has passed, and the physical situation, such as an injury, the weather, a locked door, or who is holding the lantern. Models lose these inside prose, which is how a character sits down twice or someone who left the room speaks, so the scene is kept apart and sent with every step. It is one entry, replaced by each reflection rather than added to, so it is where the state of the moment goes.
+- **Scene:** where they are, who is present, the time and how much has passed, and the physical situation, such as an injury, the weather, a locked door, or who is holding the lantern. Models lose these inside prose, which is how a character sits down twice or someone who left the room speaks, so the scene is kept apart and sent with every step. It is one entry, replaced by each reflection rather than added to, so it is where the state of the moment goes. It is as old as the character's last reflection, so for one who has been quiet since, the steps are told how many messages ago it stood that way.
 - **Summary:** the story so far, in a paragraph or a few, covering what has left the recent messages.
 - **Episodes:** what happened that the character would still remember days later, one entry per event, such as "Mara burned her brother's letter after you read it aloud", with the messages it came from, when in the story it happened, how important it was to the character, and how strongly it affected them. Passing an object or crossing a room is not an episode.
 - **Facts:** what stays true, about the user's character, the world, and other people, such as "Mara's sister is called Ana", "the cat is called Tuppence", or "you are afraid of deep water". A state that lasts only for the moment, such as "Pip is holding the lantern", is the scene's, not a fact. A fact that changes gets a new value, never a second fact beside the old one, and keeps its earlier values as its history: a change is part of the story, and a revision can drop a detail the story still needs, such as the time a stopped watch showed. A value that a correction by the user replaced, or that a deletion removed, was never true, and is not kept in the history.

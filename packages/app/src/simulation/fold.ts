@@ -32,7 +32,7 @@ export interface CurrentFact extends CurrentEntry<"fact"> {
   earlier: EarlierValue[];
 }
 
-/** A story's memory as every step reads it: the latest version of each entry, with deleted entries left out. */
+/** A character's memory as every step reads it: the latest version of each entry, with deleted entries left out. */
 export interface CurrentMemory {
   scene: CurrentEntry<"scene"> | undefined;
   summary: CurrentEntry<"summary"> | undefined;
@@ -58,7 +58,7 @@ function compareIds(a: string, b: string): number {
 }
 
 /**
- * Turns a story's memory versions into its current memory.
+ * Turns a character's memory versions into their current memory.
  *
  * @remarks
  * Each entry is read from its latest version, by version id, which sorts in the order versions were written.
@@ -66,7 +66,7 @@ function compareIds(a: string, b: string): number {
  * its fixed id in `SINGLE_ENTRY_IDS`, and no other kind may use one of those ids, so a version written by
  * something else cannot stand in for one. The versions given are not changed.
  *
- * @param versions - The story's versions, in any order.
+ * @param versions - The character's versions, in any order.
  */
 export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
   const sorted = [...versions].sort((a, b) => compareIds(a.id, b.id));

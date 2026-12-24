@@ -56,11 +56,10 @@ export interface ReflectionInput {
   messages: readonly Message[];
   /**
    * True to reflect on what the character heard while they were quiet, up to the last message, which is not
-   * theirs. It moves their feelings and memory, but not the scene, which whoever spoke keeps, nor any count of
-   * their replies.
+   * theirs. It moves their feelings and memory, but no count of their replies.
    */
   isQuiet?: boolean;
-  /** The character's memory, and the scene, as they stand before this reflection. */
+  /** The character's memory as it stands before this reflection. */
   versions: readonly MemoryVersion[];
   values: SimulationValues;
   /** False for the ablation without bounded emotions. */
@@ -270,7 +269,7 @@ function createVersionWriter(
       const version: MemoryVersion = {
         id: deps.ids(),
         storyId: cast.story.id,
-        ...(entry.kind === "scene" ? {} : { characterId: cast.character.id }),
+        characterId: cast.character.id,
         entryId,
         afterMessageId,
         source: "reflect",
@@ -480,7 +479,7 @@ export async function workOutReflection(
   const newSummary = summarised.value;
 
   const scene = fitScene(answer.scene);
-  if (!isQuiet && !isSameScene(scene, memory.scene?.entry)) {
+  if (!isSameScene(scene, memory.scene?.entry)) {
     writer.write(SINGLE_ENTRY_IDS.scene, scene);
   }
   const episodeMessageIds = exchange.map(({ id }) => id).slice(-STORED_IDS);

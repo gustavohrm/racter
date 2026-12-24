@@ -256,7 +256,7 @@ describe("what Reflect may revise", () => {
 });
 
 describe("whose memory it is", () => {
-  it("writes the scene as the story's, the rest as the character's, and each intention as its person's", async () => {
+  it("is the character's, the scene included, with each intention its person's", async () => {
     const playground = await createPlayground();
     playground.provider.answer(
       "reflection",
@@ -284,9 +284,7 @@ describe("whose memory it is", () => {
     expect(versions.map(({ entry }) => entry.kind)).toEqual(
       expect.arrayContaining(["scene", "fact", "intention", "emotions"]),
     );
-    for (const { entry, characterId } of versions) {
-      expect(characterId).toBe(entry.kind === "scene" ? undefined : "C");
-    }
+    expect(versions.every(({ characterId }) => characterId === "C")).toBe(true);
     const memory = await playground.engine.readMemory(STORY_ID, "C");
     expect(memory.intentions.map(({ entry }) => [entry.text, entry.holder])).toEqual([
       ["Mend the lamp.", "C"],

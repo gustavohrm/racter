@@ -361,10 +361,55 @@ describe("what a character knows", () => {
     ]);
     expect(mars.facts).toHaveLength(1);
     expect(keepers.facts).toEqual([]);
-    expect(mars.scene).toEqual(keepers.scene);
+    expect(mars.scene?.version.characterId).toBe("M");
+    expect(keepers.scene?.version.characterId).toBe("C");
     const messages = await playground.storage.messages.list(STORY_ID);
     expect(mars.throughMessageId).toBe(messages[1]!.id);
     expect(keepers.throughMessageId).toBe(messages[2]!.id);
+  });
+
+  // In a real run, what one character whispered reached the others through a scene they all shared.
+  it("keeps a secret from whoever did not hear it, down to the scene", async () => {
+    const playground = await createCast();
+    const tellMara = "The map is behind the clock.";
+    playground.provider.answer(
+      "turn",
+      turn({ heard: ["Mara"], next: "Mara" }),
+      turn({ heard: [], next: "Sailor" }),
+      turn({ heard: ["Keeper"], next: "Keeper" }),
+      turn({ heard: [] }),
+    );
+    const scene = { place: "The hall", present: ["Mara"], time: "Dusk", situation: tellMara };
+    playground.provider.answer("reflection", { ...reflection({ scene }), others: [] });
+
+    await play(playground, tellMara);
+    await play(playground, "Keeper?");
+
+    expect((await playground.engine.readMemory(STORY_ID, "M")).scene?.entry).toMatchObject(scene);
+    const keepers = playground.provider.requests.filter(({ instructions }) => instructions.includes("You play Keeper"));
+    expect(keepers.map(({ name }) => name)).toEqual(expect.arrayContaining(["speak", "reflection"]));
+    expect(keepers.filter((request) => textOf(request).includes(tellMara))).toEqual([]);
+  });
+
+  it("says how old their scene is once more than the latest message came after it", async () => {
+    const playground = await createCast();
+    await playground.seed(["Evening.", "Evening to you."]);
+    await playground.engine.catchUp(STORY_ID);
+    playground.provider.answer(
+      "turn",
+      turn({ next: "Mara" }),
+      turn({ next: "Keeper" }),
+      turn(),
+      turn({ next: "Keeper" }),
+      turn(),
+    );
+
+    await play(playground, "To the pier, both of you.");
+    await play(playground, "Here we are.");
+
+    const [, afterMara, atOnce] = requestsNamed(playground, "speak").map(textOf);
+    expect(afterMara).toContain("## Scene, as it stood 2 messages ago\n");
+    expect(atOnce).toContain("## Scene\n");
   });
 
   it("is rebuilt when the user corrects who heard a message", async () => {
@@ -446,8 +491,11 @@ describe("a character who was quiet", () => {
     expect(textOf(quiet)).not.toContain("Mara?");
     await playground.engine.whenIdle(STORY_ID);
     expect(requestsNamed(playground, "reflection")).toHaveLength(before + 2);
-    // The scene the Keeper's reflection wrote was not taken back.
-    expect((await playground.engine.readMemory(STORY_ID, "C")).scene).toBeDefined();
+    // Each keeps the scene as they last knew it.
+    for (const characterId of ["C", "M"]) {
+      // oxlint-disable-next-line no-await-in-loop
+      expect((await playground.engine.readMemory(STORY_ID, characterId)).scene?.version).toMatchObject({ characterId });
+    }
   });
 
   it("answers at once after no more than that", async () => {

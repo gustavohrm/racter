@@ -31,6 +31,7 @@ import {
 } from "./prompts";
 import { LATEST_MESSAGE_WEIGHT, rankMemories, type RankedMemory } from "./recall";
 import { cleanRef, directionRef } from "./refs";
+import { findSceneThrough } from "./replies";
 import {
   appraisalSchemaFor,
   CheckAnswerSchema,
@@ -341,8 +342,10 @@ export async function* runPipeline(
   const inForce = directions.filter(isInForce);
   const hasDirections = inForce.length > 0;
   const known = listKnownGrudges(memory);
+  const sceneThrough = findSceneThrough(input.versions);
   const notes: PromptNotes = {
     scene: memory.scene?.entry,
+    messagesSinceScene: messages.filter(({ id }) => id > sceneThrough).length,
     intentions: openIntentions(memory),
     grudges: listHeldGrudges(memory).map(({ entry }) => entry),
     emotions: currentEmotions(memory, cast),

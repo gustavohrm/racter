@@ -172,9 +172,8 @@ async function openStory(session: Session, now: () => number) {
 
 export async function buildMemory(session: Session, file: string): Promise<MemoryVersion[]> {
   const { engine, storage } = await openStory(session, () => 1000);
-  // Reflecting as each reply arrives, as in play: every character writes the one scene they share, so a catch-up
-  // over the whole story would have each read a scene the others had not reached. Versions are append-only, so
-  // each afterMessageId is a snapshot boundary without duplicating the vectors.
+  // Reflecting as each reply arrives, as in play. Versions are append-only, so each afterMessageId is a snapshot
+  // boundary without duplicating the vectors.
   for (const message of messagesFor(session.transcript)) {
     /* oxlint-disable no-await-in-loop */
     await storage.messages.put(message);

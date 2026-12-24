@@ -242,14 +242,14 @@ export function describeStorageContract(name: string, createHarness: () => Promi
       await expectContents("A");
     });
 
-    it("lists one character's memory with what belongs to the story, and without the others'", async () => {
+    it("lists one character's memory without the others', the scene included", async () => {
       const hers = version({ id: "V1" });
       const his = version({ id: "V2", characterId: "D" });
-      const shared = scene({ id: "V3" });
-      await storage.memory.add([shared, his, hers]);
-      expect(await storage.memory.list("A", "C")).toStrictEqual([hers, shared]);
-      expect(await storage.memory.list("A", "D")).toStrictEqual([his, shared]);
-      expect(await storage.memory.list("A")).toStrictEqual([hers, his, shared]);
+      const herScene = scene({ id: "V3" });
+      await storage.memory.add([herScene, his, hers]);
+      expect(await storage.memory.list("A", "C")).toStrictEqual([hers, herScene]);
+      expect(await storage.memory.list("A", "D")).toStrictEqual([his]);
+      expect(await storage.memory.list("A")).toStrictEqual([hers, his, herScene]);
     });
 
     it("reports nothing unreadable among records it wrote itself", async () => {

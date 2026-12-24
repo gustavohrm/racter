@@ -46,7 +46,15 @@ import {
   listUnreflectedReplies,
 } from "./replies";
 import { createStoryStates } from "./story-states";
-import { guessSpeaker, presumeListeners, roundLimit, runTurn, type NextSpeaker, type TurnDecision } from "./turn";
+import {
+  findLatestScene,
+  guessSpeaker,
+  presumeListeners,
+  roundLimit,
+  runTurn,
+  type NextSpeaker,
+  type TurnDecision,
+} from "./turn";
 
 /** A failure a story operation reports; none carries story text. */
 export type StoryFailure = ProviderError | StoreError | StorageError | EmbedderError | SimulationError;
@@ -92,7 +100,7 @@ export interface StoryStatus {
   isSummaryFailing: boolean;
 }
 
-/** A change to one entry the user made by hand, in one character's memory; the scene is every character's. */
+/** A change to one entry the user made by hand, in one character's memory. */
 export type MemoryCorrection = { characterId: string } & (
   | /** A new value; `entryId` names the entry to change, and is left out to add one. Single entries need none. */
     { entryId?: string; entry: MemoryEntry }
@@ -219,7 +227,7 @@ export interface StoryEngine {
   correctHeard(storyId: string, messageId: string, heardBy: readonly string[], signal?: AbortSignal): Promise<void>;
   /** How many reflections a change would run, for the confirmation the story shows first. */
   countReflectionsAfter(storyId: string, change: MessageChange, signal?: AbortSignal): Promise<number>;
-  /** A character's current memory, as their steps read it, with the scene. */
+  /** A character's current memory, as their steps read it. */
   readMemory(storyId: string, characterId: string, signal?: AbortSignal): Promise<CharacterMemory>;
   /** The story's status, read now. */
   getStatus(storyId: string, signal?: AbortSignal): Promise<StoryStatus>;
@@ -327,7 +335,7 @@ interface Round {
 interface Heard {
   /** The messages they heard or said. */
   heard: Message[];
-  /** Their memory, and the scene. */
+  /** Their memory. */
   versions: MemoryVersion[];
 }
 
@@ -845,9 +853,9 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             signal,
           },
         );
-        // Read again: the story may have changed, and another character's reflection may have written the scene.
+        // Read again, since the story may have changed; under the character's lock, nothing else wrote their memory.
         // oxlint-disable-next-line no-await-in-loop
-        const [current, stored] = await readOwn(cast.others.length ? undefined : versions);
+        const [current, stored] = await readOwn(versions);
         if (!isSamePrefix(read, current)) {
           return false;
         }
@@ -1030,9 +1038,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         },
       );
       signal.throwIfAborted();
-      // Without the scene, which whoever spoke then wrote, and which this would otherwise take for its own.
-      const own = versions.filter(({ entry }) => entry.kind !== "scene");
-      await writeReflection(own, anchor.id, result);
+      await writeReflection(versions, anchor.id, result);
       noteReflection(state, { characterId, replyNumber, result });
     } finally {
       await meter.settle("memory");
@@ -1208,7 +1214,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           cast,
           model,
           messages,
-          scene: foldMemory(versions).scene?.entry,
+          scene: findLatestScene(versions),
           ...(isAsked ? { speakers } : {}),
           isFirst,
           values: settings.values,
@@ -1644,7 +1650,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             const version: MemoryVersion = {
               id,
               storyId,
-              ...(entry.kind === "scene" ? {} : { characterId }),
+              characterId,
               entryId,
               afterMessageId,
               source: "user",

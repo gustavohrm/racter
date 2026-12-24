@@ -1,11 +1,13 @@
 import type { ModelInfo, TextProvider } from "../ai/types";
-import type { MemoryEntryOf } from "../memory/schema";
+import type { MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { listActive } from "../stories/cast";
 import { isInForce } from "../stories/directions";
 import { DEFAULT_TALK, hasHeard, listListeners, USER, type Message, type Story } from "../stories/schema";
 import { LOT_ROUND_MESSAGES, ONCE_ROUND_MESSAGES, TURN_MESSAGE_CHARACTERS, type SimulationValues } from "./constants";
+import { foldMemory } from "./fold";
 import { findPerson, nameOf, type StoryCast } from "./people";
 import { writeTurn, type TurnLine } from "./prompts";
+import { findSceneThrough, listOwnVersions } from "./replies";
 import { HeardAnswerSchema, TurnAnswerSchema } from "./schemas";
 
 /*
@@ -55,6 +57,25 @@ export function presumeListeners(story: Story, author: string, previous: Message
   return !previous || listActive(story.cast).length === 1
     ? listeners
     : listeners.filter((characterId) => hasHeard(previous, characterId));
+}
+
+/**
+ * The scene Turn directs from, since each character keeps their own: the one that accounts
+ * for the latest message, whoever's it is. Turn may read any of them, because it says only who heard and who speaks.
+ *
+ * @param versions - Every character's versions, in any order.
+ */
+export function findLatestScene(versions: readonly MemoryVersion[]): MemoryEntryOf<"scene"> | undefined {
+  let latest: { scene: MemoryEntryOf<"scene">; through: string } | undefined;
+  for (const characterId of new Set(versions.map((version) => version.characterId))) {
+    const own = listOwnVersions(versions, characterId);
+    const scene = foldMemory(own).scene?.entry;
+    const through = findSceneThrough(own);
+    if (scene && (!latest || through > latest.through)) {
+      latest = { scene, through };
+    }
+  }
+  return latest?.scene;
 }
 
 /** The character who first answered the user's latest message that got an answer. */

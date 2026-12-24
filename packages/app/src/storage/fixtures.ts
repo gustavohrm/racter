@@ -78,16 +78,15 @@ export function version(overrides: Partial<MemoryVersion> = {}): MemoryVersion {
   };
 }
 
-/** Where the story stands, which belongs to it and to none of its characters. */
+/** Where a character last knew the story to stand. */
 export function scene(overrides: Partial<MemoryVersion> = {}): MemoryVersion {
-  const shared = version({
+  const stored = version({
     entryId: "scene",
     entry: { kind: "scene", place: "The gallery", present: ["Keeper"], time: "Dusk", situation: "Rain" },
     ...overrides,
   });
-  delete shared.characterId;
-  delete shared.embedding;
-  return shared;
+  delete stored.embedding;
+  return stored;
 }
 
 export function modelUse(overrides: Partial<ModelUse> = {}): ModelUse {

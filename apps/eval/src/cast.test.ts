@@ -142,12 +142,8 @@ it("builds each character's memory only from what they heard, one reply after an
   expect(prompts.map((prompt) => /anvil/.test(prompt))).toEqual([false, true, false]);
   expect(prompts.every((prompt) => prompt.includes("Old Fen"))).toBe(true);
   expect(prompts.every((prompt) => prompt.includes("They keep the light together."))).toBe(true);
-  // They share one scene, so each reads where the one before them left it.
-  expect(prompts.map((prompt) => /the (?:lamp room|pantry)/.exec(prompt)?.[0])).toEqual([
-    undefined,
-    "the lamp room",
-    "the pantry",
-  ]);
+  // Nobody reads the scene another character wrote.
+  expect(prompts.filter((prompt) => /the (?:lamp room|pantry)/.test(prompt))).toEqual([]);
   const moods = memory.filter(({ entry }) => entry.kind === "emotions");
   expect(moods.map(({ characterId }) => characterId)).toEqual(["ada", "bo", "cy"]);
 });
