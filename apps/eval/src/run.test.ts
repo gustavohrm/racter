@@ -26,6 +26,7 @@ const steps = [
     action: "row",
     relationshipChange: reflection.relationshipChange,
     changeCause: "",
+    grudges: [],
     mood: "alert",
   },
   { verdict: "ok", note: "" },

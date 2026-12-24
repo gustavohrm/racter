@@ -63,20 +63,20 @@ A version is a configuration of the pipeline, built from the app's code:
 - **Full:** the pipeline as [Simulation](simulation.md#a-reply) specifies it.
 - **Ablations:** the full pipeline without one part, such as without Check or without Recall, one ablation per part in question.
 
-The baseline's notes fill a budget equal to the recent messages' budget, a share of the model's context window at so many characters per token, as [Simulation](simulation.md#starting-values) sets it and a run may override it. They hold the current scene and emotional state, then every fact and open intention, then the beliefs, then the episodes, each kind newest first, until the budget is full. With today's models, whose windows reach a million tokens, the whole memory fits. The baseline stands for what most apps do with the memory, so it sees the same memory the full pipeline recalls from. Rejected: notes capped at the latest episodes and facts, which makes the full pipeline win by construction: a fact planted at message 30 and asked about at message 450 is cut from the baseline's notes, so the baseline cannot recall it, however well it plays.
+The baseline's notes fill a budget equal to the recent messages' budget, a share of the model's context window at so many characters per token, as [Simulation](simulation.md#starting-values) sets it and a run may override it. They hold the current scene, the emotional state, and the grudges not yet forgiven, then every fact and open intention, then the beliefs, then the episodes, each kind newest first, until the budget is full. With today's models, whose windows reach a million tokens, the whole memory fits. The baseline stands for what most apps do with the memory, so it sees the same memory the full pipeline recalls from. Rejected: notes capped at the latest episodes and facts, which makes the full pipeline win by construction: a fact planted at message 30 and asked about at message 450 is cut from the baseline's notes, so the baseline cannot recall it, however well it plays.
 
 Each version is the same engine with different options, not a second implementation, so a part that is switched off is the only difference:
 
-| Version                    | The engine runs                                                              |
-| -------------------------- | ---------------------------------------------------------------------------- |
-| `baseline`                 | The one-request design, with no steps of the pipeline.                       |
-| `full`                     | Every step.                                                                  |
-| `without-recall`           | Without Recall. Appraise works from the scene and the open intentions alone. |
-| `without-appraise`         | Without Appraise, and so without Check, which reads its output.              |
-| `without-check`            | Without Check.                                                               |
-| `without-tools`            | Without the tools that search memory during Appraise.                        |
-| `without-repeated-voice`   | Without the personality's voice and limits repeated before the reply.        |
-| `without-bounded-emotions` | With the emotional change applied as proposed, not bounded to one step.      |
+| Version                    | The engine runs                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `baseline`                 | The one-request design, with no steps of the pipeline.                                     |
+| `full`                     | Every step.                                                                                |
+| `without-recall`           | Without Recall. Appraise works from the scene, the open intentions, and the grudges alone. |
+| `without-appraise`         | Without Appraise, and so without Check, which reads its output.                            |
+| `without-check`            | Without Check.                                                                             |
+| `without-tools`            | Without the tools that search memory during Appraise.                                      |
+| `without-repeated-voice`   | Without the personality's voice and limits repeated before the reply.                      |
+| `without-bounded-emotions` | With the emotional change applied as proposed, not bounded to one step.                    |
 
 A run may also override a starting value of Simulation for a version, which the report records.
 

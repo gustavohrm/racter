@@ -174,6 +174,10 @@ export function DetailsPanel({
   const emotions = memory?.emotions;
   const temperament = !emotions && character ? createInitialEmotions(character.personality) : undefined;
 
+  const grudges = memory?.grudges ?? [];
+  const isForgiven = ({ entry }: (typeof grudges)[number]) => entry.status === "forgiven";
+  const heldFirst = [...grudges.filter((item) => !isForgiven(item)), ...grudges.filter(isForgiven)];
+
   /** How many messages they heard since their memory was last written. */
   const heardSince = countHeard(messages, characterId, memory?.throughMessageId);
   const describeChange = (change: Relationship) =>
@@ -253,6 +257,7 @@ export function DetailsPanel({
                 <p className="quiet">{t("story.details.none")}</p>
               )}
             </DetailsSection>
+            <DetailsSection title={t("story.details.grudges")}>{rows(heldFirst)}</DetailsSection>
             <DetailsSection title={t("story.details.scene")}>
               {memory?.scene ? (
                 <ul className="memories">
@@ -354,6 +359,21 @@ export function DetailsPanel({
                       ) : (
                         describeChange(appraisal.relationshipChange)
                       )
+                    }
+                  />
+                  <Term
+                    icon="ic-phosphor-bandaids"
+                    label={t("story.details.appraisal.grudges")}
+                    value={
+                      appraisal.grudges?.length ? (
+                        <ul>
+                          {appraisal.grudges.map(({ id: grudgeId, person, status, text }) => (
+                            <li key={grudgeId}>
+                              {t("story.details.appraisal.grudge", { name: personOf(person).name, status, text })}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : undefined
                     }
                   />
                 </dl>

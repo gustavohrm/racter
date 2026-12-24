@@ -32,6 +32,10 @@ const FIELD_LABELS = {
   intensity: "story.details.fields.intensity",
   holder: "story.details.fields.holder",
   status: "story.details.fields.status",
+  against: "story.details.fields.against",
+  depth: "story.details.fields.depth",
+  mends: "story.details.fields.mends",
+  stage: "story.details.fields.stage",
   trust: "story.details.fields.trust",
   affection: "story.details.fields.affection",
   tension: "story.details.fields.tension",
@@ -44,6 +48,8 @@ const STATUS_LABELS = {
 } as const;
 
 const STATUS_KINDS = { open: "plain", kept: "good", broken: "warning" } as const;
+
+const STAGE_KINDS = { open: "warning", softened: "plain", forgiven: "good" } as const;
 
 export interface MemoryEntryRowProps {
   entry: MemoryEntry;
@@ -98,6 +104,15 @@ export function MemoryEntryRow({ entry, circle, label, onSave, onDelete }: Memor
     }
     if (name === "status") {
       return t(STATUS_LABELS[value === "kept" ? "kept" : value === "broken" ? "broken" : "open"]);
+    }
+    if (name === "against") {
+      return nameOther(value, circle);
+    }
+    if (name === "depth") {
+      return t(`story.details.depths.${value === "slight" || value === "hurt" ? value : "betrayal"}`);
+    }
+    if (name === "stage") {
+      return t(`story.details.stages.${value === "softened" || value === "forgiven" ? value : "open"}`);
     }
     if (name === "trust" || name === "affection" || name === "tension") {
       return describeStep(name, Number(value));
@@ -245,6 +260,11 @@ function nameHolder(holder: string, { self, others }: MemoryCircle): string {
     : translate("story.details.holders.character");
 }
 
+/** Who else in the story something is about, by name. */
+function nameOther(person: string, { others }: MemoryCircle): string {
+  return others.find(({ id }) => id === person)?.name ?? translate("home.unknownCharacter");
+}
+
 /** What an entry says, read-only. */
 function EntryText({ entry, circle }: { entry: MemoryEntry; circle: MemoryCircle }) {
   const t = useT();
@@ -302,6 +322,17 @@ function EntryText({ entry, circle }: { entry: MemoryEntry; circle: MemoryCircle
           <p className="intention-meta">
             <State kind={STATUS_KINDS[entry.status]}>{t(STATUS_LABELS[entry.status])}</State>
             {nameHolder(entry.holder, circle)}
+          </p>
+        </div>
+      );
+    case "grudge":
+      return (
+        <div className="intention">
+          <p>{entry.text}</p>
+          {entry.mends.trim() ? <p className="hint">{t("story.details.mends", { mends: entry.mends })}</p> : null}
+          <p className="intention-meta">
+            <State kind={STAGE_KINDS[entry.status]}>{t(`story.details.stages.${entry.status}`)}</State>
+            {t(`story.details.depthsBy.${entry.depth}`, { name: nameOther(entry.person, circle) })}
           </p>
         </div>
       );

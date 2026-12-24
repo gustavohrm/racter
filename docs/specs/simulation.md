@@ -112,7 +112,7 @@ A reflection that was cut short, by an error or a closed tab, wrote no emotional
 
 ### Recall
 
-The scene and the open intentions go to Appraise with every reply. The latest message is searched as one more query, and counts more than any query the model wrote: the model's queries follow what matters to the character, and miss what the message plainly asks, such as the name of a ship said fifty messages earlier, which the message's own words find. The model's queries still bring up what the message does not say. Each query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter. The ranking is built from the [fixed values](#fixed-values) below:
+The scene, the open intentions, and the grudges go to Appraise with every reply. The latest message is searched as one more query, and counts more than any query the model wrote: the model's queries follow what matters to the character, and miss what the message plainly asks, such as the name of a ship said fifty messages earlier, which the message's own words find. The model's queries still bring up what the message does not say. Each query is searched against the episodes, facts, and beliefs by meaning, using embeddings computed in the browser, and by words, for names and other exact terms. Matches are ranked by relevance to the query, importance, and how recent they are, and the best few go to Appraise, with the messages an episode came from when they matter. The ranking is built from the [fixed values](#fixed-values) below:
 
 - Each query makes two ranked lists, one by meaning and one by words, and merges them by reciprocal rank fusion, which needs no common scale between a similarity and a word match. A match by meaning counts only above a similarity floor, so a story with nothing related brings up nothing. An entry that neither list found is never recalled, however important it is.
 - An entry's score is its relevance, its importance, and its recency, weighted. Facts and beliefs have no importance of their own, so a fact counts as 3 of 5 and a belief as 4. Recency halves with the messages since the entry was written.
@@ -158,11 +158,11 @@ Rejected: **six emotions as numbers from 0 to 100**, which the first draft of th
 
 Levels alone forgive everything. They drift back whatever pushed them, so a betrayal wears off after a few quiet replies as an awkward joke does, and a character who is meant to be stubborn is not. A grudge is what does not wear off by itself.
 
-- It holds who it is against, what they did, with the episode behind it, how deep it goes (a slight, a hurt, or a betrayal), what would mend it, and whether it is open, softened, or forgiven.
-- **It starts** when something crosses what the character values or fears, never for every rude line. Appraise proposes it, Check reads it against the personality, and Reflect stores it, as with any change of emotion.
-- **While it is open,** trust and affection toward that person do not drift up and tension does not drift down, however many quiet replies go by. Every open or softened grudge goes to Appraise with each reply, as open intentions do, so it is there without anything having to recall it.
+- It holds who it is against, what they did, with the episodes behind it, how deep it goes (a slight, a hurt, or a betrayal), what would mend it, and whether it is open, softened, or forgiven.
+- **It starts** when something crosses what the character values or fears, never for every rude line. Appraise proposes it, Check reads it against the personality, and Reflect stores it, as with any change of emotion. Behind it goes the episode of that exchange that affected the character the most. Told again in the same words, it is the same grudge, not a second one. Where a reply has no appraisal, as when a character only listened, or when an edit earlier in the story took back a grudge the appraisal moves, Reflect's own proposal stands in, by the same rules.
+- **While it is open,** trust and affection toward that person do not drift up and tension does not drift down, however many quiet replies go by, and none of those replies counts toward the drift, so the levels start to recover only once it softens. A change with a cause still moves them, and so does the drift the other way. Every open or softened grudge goes to each step with each reply, as open intentions do, so it is there without anything having to recall it.
 - **It moves for a reason:** an apology, an act that costs something, time together, an explanation that changes what happened. How much it takes is the personality's, in how they forgive. It moves one stage a reply at most, and Check sends back a forgiveness the story gives no cause for. A character may never forgive, and may say they have when they have not.
-- **Forgiven is not forgotten.** The episode stays, the levels are free to recover at their own pace, and the same thing done again opens the grudge again, one degree deeper.
+- **Forgiven is not forgotten.** The episode stays, the levels are free to recover at their own pace, and the same thing done again opens the grudge again, one degree deeper. For that, Appraise, Check, and Reflect also see the latest forgiven ones. One that had only softened opens again as deep as it was.
 
 It works the same between two characters as toward the user.
 
@@ -238,6 +238,7 @@ These are engineering bounds, not questions for the evaluation, so they are set 
 - **Turn:** reads the end of each message, at most its last 2,000 characters, since who a message turns to is usually there.
 - **Fact history:** a recalled fact brings at most its 3 latest earlier values.
 - **Direction history:** a direction brings at most its 2 latest kept versions.
+- **Grudges:** each step sees the latest 40 that are not forgiven, and Appraise, Check, and Reflect also see the latest 5 forgiven.
 - **Recall ranking:** reciprocal rank fusion with a damping of 60, the latest message's lists counted 3 times, a similarity floor of 0.25, weights of 0.6 for relevance, 0.25 for importance, and 0.15 for recency, a recency that halves every 100 messages, and each list's first 2 matches kept for the places the score does not take.
 
 ## Structured answers

@@ -159,7 +159,7 @@ export function CharacterProfile({ character }: { character: Character }) {
 
       <SheetGroup id="character-personality-heading" title={t("characters.personality.heading")}>
         <dl className="facets">
-          {FACETS.filter(({ id }) => character.personality[id].trim()).map(({ id, icon, hue }) => (
+          {FACETS.filter(({ id }) => character.personality[id]?.trim()).map(({ id, icon, hue }) => (
             <div key={id} className="facet">
               <dt>
                 <Glyph icon={icon} hue={hue} size="sm" />

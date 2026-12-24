@@ -16,6 +16,10 @@ describe("the personality prompt", () => {
     );
   });
 
+  it("asks for how they forgive, which grudges move by", () => {
+    expect(PERSONALITY_INSTRUCTIONS).toMatch(/forgiveness \(.*never forgive\)/);
+  });
+
   it("asks for the profile and gives no content direction", () => {
     expect(PERSONALITY_INSTRUCTIONS).toContain("answer with the profile and nothing else");
     expect(PERSONALITY_INSTRUCTIONS).not.toMatch(/content policy|appropriate|safe|refuse/i);

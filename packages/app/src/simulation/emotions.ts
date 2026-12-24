@@ -55,6 +55,16 @@ export interface EmotionRules {
    * level it proposes no change for then counts no quiet reply, and does not drift.
    */
   canDrift?: boolean;
+  /**
+   * True while the character holds an open grudge against the person: trust and affection then do not drift up,
+   * nor tension down, and no quiet reply counts toward it.
+   */
+  isHeld?: boolean;
+}
+
+/** Whether a level that moves this way takes the character closer to the person. */
+function isRecovery(level: RelationshipLevel, direction: number): boolean {
+  return level === "tension" ? direction < 0 : direction > 0;
 }
 
 function clampStep(step: number): number {
@@ -129,9 +139,13 @@ export function applyEmotionProposal(
     if (!rules.isBounded || rules.canDrift === false) {
       continue;
     }
+    const direction = Math.sign(temperament[level] - before.levels[level]);
+    if (rules.isHeld && isRecovery(level, direction)) {
+      continue;
+    }
     quietReplies[level] = before.quietReplies[level] + 1;
     if (quietReplies[level] >= rules.driftAfterQuietReplies) {
-      levels[level] = before.levels[level] + Math.sign(temperament[level] - before.levels[level]);
+      levels[level] = before.levels[level] + direction;
       quietReplies[level] = 0;
     }
   }

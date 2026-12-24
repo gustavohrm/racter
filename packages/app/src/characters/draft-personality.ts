@@ -1,5 +1,5 @@
 import type { ModelInfo, TextProvider } from "../ai/types";
-import { PersonalitySchema } from "../stories/schema";
+import { PersonalityDraftSchema } from "../stories/schema";
 import type { Personality } from "../stories/schema";
 import { buildPersonalityMessage, PERSONALITY_INSTRUCTIONS } from "./personality-prompt";
 import type { PersonalityDraftInput } from "./personality-prompt";
@@ -26,7 +26,7 @@ export async function draftPersonality({
     instructions: PERSONALITY_INSTRUCTIONS,
     messages: [{ role: "user", content: buildPersonalityMessage(character) }],
     name: "personality",
-    schema: PersonalitySchema,
+    schema: PersonalityDraftSchema,
     signal,
   });
 }

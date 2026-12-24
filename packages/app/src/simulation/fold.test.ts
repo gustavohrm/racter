@@ -18,6 +18,7 @@ describe("foldMemory", () => {
       facts: [],
       beliefs: [],
       intentions: [],
+      grudges: [],
     });
   });
 

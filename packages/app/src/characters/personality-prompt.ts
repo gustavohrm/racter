@@ -6,7 +6,7 @@ export const PERSONALITY_INSTRUCTIONS = [
   "You write the personality profile of a fictional character for a roleplay.",
   "Read the character's name, description, and example dialogue, and answer with the profile and nothing else.",
   "Each text field is a few plain sentences about the character, grounded in what the description says or implies, and under 1000 characters.",
-  "The fields are traits, values, fears, wants, voice (how they speak), limits (what they will not do), underStress (how they act under pressure), and temperament.",
+  "The fields are traits, values, fears, wants, voice (how they speak), limits (what they will not do), underStress (how they act under pressure), forgiveness (what it takes for them to forgive, how long, and what they never forgive), and temperament.",
   "temperament.mood is how they feel when nothing is happening, in a sentence or two.",
   "temperament.relationship gives where trust, affection, and tension toward the person they are talking to rest when nothing pushes them. Each is a whole number from -3 to 3, where 0 is neutral, -3 is the lowest and 3 the highest.",
 ].join("\n");
