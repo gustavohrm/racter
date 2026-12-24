@@ -326,6 +326,20 @@ describe("what a character knows", () => {
     }
   });
 
+  // Asked for the change "toward the Sailor", models put the three numbers one level down, under that name.
+  it("takes their change toward the user as three numbers directly in one object", async () => {
+    const playground = await createCast();
+    playground.provider.answer("turn", turn({ next: "Keeper" }), turn({ next: "Sailor" }));
+
+    await play(playground, "Evening.");
+
+    for (const name of ["appraisal", "reflection"] as const) {
+      const text = textOf(requestsNamed(playground, name)[0]!);
+      expect(text).toContain('"relationshipChange", an object with exactly "trust", "affection", and "tension"');
+      expect(text).not.toContain('"relationshipChange", toward');
+    }
+  });
+
   it("goes to a memory of their own", async () => {
     const playground = await createCast();
     playground.provider.answer("turn", turn({ next: "Mara" }), turn({ next: "Keeper" }), turn());
