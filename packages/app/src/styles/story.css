@@ -114,9 +114,7 @@ span.story-with {
   aspect-ratio: 4 / 5;
   overflow: hidden;
   border-radius: 1rem;
-  box-shadow:
-    0 0 0 1px var(--color-hairline),
-    0 20px 40px -18px light-dark(#0006, #000);
+  box-shadow: 0 0 0 1px var(--color-hairline);
 }
 .opening-title {
   margin-block-start: 0.5rem;
@@ -454,15 +452,11 @@ span.story-with {
   padding: 0.375rem 0.375rem 0.375rem 1rem;
   border-radius: 1.5rem;
   background: var(--color-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--pill-edge),
-    0 8px 24px -12px light-dark(#0003, #000);
+  box-shadow: inset 0 0 0 1px var(--pill-edge);
   transition: box-shadow 0.16s;
 }
 .composer-box:focus-within {
-  box-shadow:
-    inset 0 0 0 1px var(--pill-edge-focus),
-    0 12px 32px -12px light-dark(#0004, #000);
+  box-shadow: inset 0 0 0 1px var(--pill-edge-focus);
 }
 .composer-box[data-disabled] {
   opacity: 0.6;
@@ -596,7 +590,7 @@ span.story-with {
   padding: 0 0.875rem 0 0.75rem;
   border-radius: 99px;
   background: var(--color-raised);
-  box-shadow: var(--shadow-float);
+  box-shadow: 0 0 0 1px var(--pill-edge);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -990,9 +984,7 @@ span.story-with {
     z-index: 50;
     width: min(26rem, 100vw);
     padding-block-end: env(safe-area-inset-bottom);
-    box-shadow:
-      0 0 0 1px var(--color-hairline),
-      -24px 0 48px -24px #0008;
+    box-shadow: 0 0 0 1px var(--color-hairline);
     animation: from-side 0.3s var(--ease-out);
   }
   .scrim {
