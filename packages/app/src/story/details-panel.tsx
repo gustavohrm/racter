@@ -51,6 +51,9 @@ export interface DetailsPanelProps {
   onChanged: (done: "saved" | "deleted") => void;
   /** Changes the cast or how the story is played, and says whether that was kept. */
   onStoryChange: (update: (story: Story) => StoryChange) => Promise<boolean>;
+  /** Whether a new direction is being written in the Story tab. */
+  isDirecting: boolean;
+  onDirectingChange: (isDirecting: boolean) => void;
   /** The story's model and the way to change it, which the screen shares with the box messages are written in. */
   model: ReactNode;
 }
@@ -73,6 +76,8 @@ export function DetailsPanel({
   onTabChange,
   onChanged,
   onStoryChange,
+  isDirecting,
+  onDirectingChange,
   model,
 }: DetailsPanelProps) {
   const t = useT();
@@ -372,6 +377,21 @@ export function DetailsPanel({
                 )}
               </DetailsSection>
             ) : null}
+            {lastReply?.thoughts?.directions ? (
+              <DetailsSection title={t("story.details.followed")}>
+                {lastReply.thoughts.directions.length > 0 ? (
+                  <ul className="memories is-list" aria-label={t("story.details.followed")}>
+                    {lastReply.thoughts.directions.map((text) => (
+                      <li key={text} className="memory">
+                        <p>{text}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="quiet">{t("story.details.followedNone")}</p>
+                )}
+              </DetailsSection>
+            ) : null}
           </>
         ) : null}
 
@@ -382,6 +402,9 @@ export function DetailsPanel({
             persona={persona}
             personOf={personOf}
             model={model}
+            isReplying={activity === "replying"}
+            isDirecting={isDirecting}
+            onDirectingChange={onDirectingChange}
             onChange={onStoryChange}
           />
         ) : null}

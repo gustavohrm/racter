@@ -174,7 +174,8 @@ A direction is a note from the user to the simulation about how to play, such as
 - **Every direction in force goes in, as written,** to each step that decides or writes: Turn, Recall, Appraise, Check, and Speak, placed last, where a model attends most. One given to a single character goes only to that character's steps, and to Turn. The model judges whether a condition such as "when her brother comes up" is met.
 - **Earlier versions the user kept** go to Appraise beside the current one, marked as no longer true and with how long ago each stopped: a character who has moved on from a death plays differently from one who never minded it. They never go to Speak, which would only blur what to do now.
 - **It is not memory.** Characters do not know of directions, never mention them, and Reflect stores none. What a character does because of one is part of the story, and is remembered like the rest.
-- **It outranks the emotional rules and not the bounds in code.** "She forgives him" is a cause for a grudge to move, and it still moves one stage a reply.
+- **It outranks everything else the model reads,** the limits of the personality included, since the user wrote both and this one last. Check never counts following one as a contradiction, and what it asks for is cause enough for a feeling to move.
+- **It does not outrank the bounds in code.** "She forgives him" is a cause for a grudge to move, and it still moves one stage a reply.
 - The appraisal says which directions it followed, and the details panel shows them.
 
 Rejected: **finding the directions that apply by search**, as Recall finds memories: a miss drops the user's instruction in silence, to save a few hundred tokens.

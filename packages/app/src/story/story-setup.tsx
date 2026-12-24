@@ -14,6 +14,7 @@ import { Link } from "../ui/link";
 import { SheetRow, State } from "../ui/sheet";
 import { TextArea } from "../ui/text-area";
 import { DetailsSection } from "./details-section";
+import { Directions } from "./directions";
 
 export interface StorySetupProps {
   story: Story;
@@ -23,12 +24,27 @@ export interface StorySetupProps {
   personOf: (id: string) => Person;
   /** The story's model and the way to change it. */
   model: ReactNode;
+  /** Whether a reply is being written, which a change to the story waits for. */
+  isReplying: boolean;
+  /** Whether a new direction is being written. */
+  isDirecting: boolean;
+  onDirectingChange: (isDirecting: boolean) => void;
   /** Changes the story from the next reply on, and says whether that was kept. */
   onChange: (update: (story: Story) => StoryChange) => Promise<boolean>;
 }
 
-/** What a story is played with: its cast, how they know each other and talk, its model, its scene, and who the player is. */
-export function StorySetup({ story, characters, persona, personOf, model, onChange }: StorySetupProps) {
+/** What a story is played with: its directions, its cast, how they know each other and talk, its model, its scene, and who the player is. */
+export function StorySetup({
+  story,
+  characters,
+  persona,
+  personOf,
+  model,
+  isReplying,
+  isDirecting,
+  onDirectingChange,
+  onChange,
+}: StorySetupProps) {
   const t = useT();
   const [isSaving, setIsSaving] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -47,6 +63,15 @@ export function StorySetup({ story, characters, persona, personOf, model, onChan
 
   return (
     <>
+      <Directions
+        directions={story.directions ?? []}
+        cast={story.cast.map(({ characterId }) => personOf(characterId))}
+        isSaving={isSaving}
+        isReplying={isReplying}
+        isAdding={isDirecting}
+        onAddingChange={onDirectingChange}
+        onChange={(update) => change((current) => ({ directions: update(current.directions) }))}
+      />
       <DetailsSection title={t("cast.heading")} count={isShared ? story.cast.length : undefined}>
         <ul className="sheet">
           {story.cast.map(({ characterId, isSetAside = false }) => {

@@ -15,6 +15,12 @@ export const MODEL_ID_MAX = 200;
 export const MESSAGE_MAX = 100_000;
 /** Together, more characters than this lose track of each other, and a reply knows too little of each. */
 export const CAST_MAX = 8;
+export const DIRECTION_MAX = 500;
+/** How many directions a story holds in force: each is sent with every reply. */
+export const DIRECTIONS_MAX = 20;
+/** How many directions that are over a story keeps, and how many earlier versions each direction does. */
+export const DIRECTIONS_ENDED_MAX = 20;
+export const DIRECTION_EARLIER_MAX = 20;
 
 export const ID = string({ min: 1, max: 64 });
 /**
@@ -110,6 +116,26 @@ export type TalkLevel = (typeof TALK_LEVELS)[number];
 /** What a story that says nothing about it plays with. */
 export const DEFAULT_TALK: TalkLevel = "few";
 
+const DIRECTION_TEXT = string({ min: 1, max: DIRECTION_MAX });
+
+/** What a direction said before, which the user kept as no longer true. */
+export const EarlierDirectionSchema = object({ text: DIRECTION_TEXT, until: TIME });
+export type EarlierDirection = Infer<typeof EarlierDirectionSchema>;
+
+/** A note from the user about how the story is to be played, which its characters never see. */
+export const DirectionSchema = object({
+  id: ID,
+  /** Left out once it is over: only its earlier versions are left then. */
+  text: optional(DIRECTION_TEXT),
+  /** The one character it is for. Left out, it is for everyone. */
+  characterId: optional(CHARACTER_ID),
+  /** Set on one that holds for a single reply. */
+  isOnce: optional(boolean()),
+  /** What it said before, oldest first. */
+  earlier: optional(array(EarlierDirectionSchema, { min: 1, max: DIRECTION_EARLIER_MAX })),
+});
+export type Direction = Infer<typeof DirectionSchema>;
+
 export const StorySchema = object({
   id: ID,
   /** Who the model plays, in the order they joined; at least one of them is not set aside, so somebody answers. */
@@ -127,6 +153,14 @@ export const StorySchema = object({
   relations: optional(LONG_TEXT),
   /** Left out, it is {@link DEFAULT_TALK}. */
   talk: optional(oneOf(TALK_LEVELS)),
+  /** In the order they were added, those that are over among them. */
+  directions: optional(
+    array(
+      DirectionSchema,
+      { max: DIRECTIONS_MAX + DIRECTIONS_ENDED_MAX },
+      check((directions) => directions.filter(({ text }) => text !== undefined).length <= DIRECTIONS_MAX),
+    ),
+  ),
   modelId: string({ min: 1, max: MODEL_ID_MAX }),
   createdAt: TIME,
   /** Moves with every message, so the most recently played story lists first. */
@@ -138,6 +172,8 @@ export type Story = Infer<typeof StorySchema>;
 export const ThoughtsSchema = object({
   appraisal: string({ max: 10_000 }),
   recalled: array(string({ max: 2000 }), { max: 50 }),
+  /** The directions it followed, as they read then. Left out when none was in force. */
+  directions: optional(array(DIRECTION_TEXT, { max: 2 * DIRECTIONS_MAX })),
 });
 export type Thoughts = Infer<typeof ThoughtsSchema>;
 
@@ -155,6 +191,8 @@ export const MessageSchema = object({
   /** Set on a reply the provider ended because of its content filter. */
   isFiltered: optional(boolean()),
   thoughts: optional(ThoughtsSchema),
+  /** The directions for a single reply that this one used up, and that writing it again plays by once more. */
+  usedDirections: optional(array(DirectionSchema, { max: DIRECTIONS_MAX })),
   /** The {@link ModelUse} that wrote it. Left out on what no model wrote, and on replies older than the record. */
   useId: optional(ID),
 });

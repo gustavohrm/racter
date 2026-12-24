@@ -1,6 +1,7 @@
 import type { ModelInfo, TextProvider } from "../ai/types";
 import type { MemoryEntryOf } from "../memory/schema";
 import { listActive } from "../stories/cast";
+import { isInForce } from "../stories/directions";
 import { DEFAULT_TALK, hasHeard, listListeners, USER, type Message, type Story } from "../stories/schema";
 import { LOT_ROUND_MESSAGES, ONCE_ROUND_MESSAGES, TURN_MESSAGE_CHARACTERS, type SimulationValues } from "./constants";
 import { findPerson, nameOf, type StoryCast } from "./people";
@@ -145,6 +146,10 @@ export async function runTurn(provider: TextProvider, input: TurnInput): Promise
     story: cast.story,
     scene,
     lines: writeLines(input),
+    directions: (cast.story.directions ?? []).filter(isInForce).map(({ text, characterId }) => ({
+      text,
+      ...(characterId === undefined ? {} : { character: nameOf(cast, characterId) }),
+    })),
     question: {
       author: nameOf(cast, latest.author),
       listeners: nameAll(listeners),

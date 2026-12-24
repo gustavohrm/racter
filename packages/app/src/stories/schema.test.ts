@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { message, story } from "../storage/fixtures";
-import { CAST_MAX, hasHeard, listListeners, MessageSchema, StorySchema, USER } from "./schema";
+import {
+  CAST_MAX,
+  DIRECTION_MAX,
+  DIRECTIONS_MAX,
+  hasHeard,
+  listListeners,
+  MessageSchema,
+  StorySchema,
+  USER,
+  type Direction,
+} from "./schema";
 
 const members = (count: number) => Array.from({ length: count }, (_, index) => ({ characterId: `C${index}` }));
 
@@ -17,6 +27,25 @@ describe("a story's cast", () => {
     ["the user's character", [{ characterId: USER }]],
   ])("refuses %s", (_, cast) => {
     expect(StorySchema(story({ cast })).ok).toBe(false);
+  });
+});
+
+describe("a story's directions", () => {
+  const inForce = (count: number): Direction[] =>
+    Array.from({ length: count }, (_, index) => ({ id: `${index}`, text: "Slow down." }));
+  const ended: Direction = { id: "ended", earlier: [{ text: "She is sad.", until: 1 }] };
+
+  it("can be as many as fit in force, beside those that are over", () => {
+    expect(StorySchema(story({ directions: [...inForce(DIRECTIONS_MAX), ended] })).ok).toBe(true);
+  });
+
+  it.each([
+    ["one more than fits", inForce(DIRECTIONS_MAX + 1)],
+    ["one that says nothing", [{ id: "1", text: "" }]],
+    ["one that is too long", [{ id: "1", text: "a".repeat(DIRECTION_MAX + 1) }]],
+    ["one for the user's character", [{ id: "1", text: "Slow down.", characterId: USER }]],
+  ])("refuses %s", (_, directions) => {
+    expect(StorySchema(story({ directions })).ok).toBe(false);
   });
 });
 
