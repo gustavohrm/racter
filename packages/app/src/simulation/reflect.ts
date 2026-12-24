@@ -222,6 +222,7 @@ function moveEmotions(
       {
         maxChange: values.maxRelationshipChange,
         driftAfterQuietReplies: values.driftAfterQuietReplies,
+        driftFromEndAfterQuietReplies: values.driftFromEndAfterQuietReplies,
         isBounded,
         canDrift: company.has(person),
         isHeld: grudges.some(({ entry }) => entry.person === person && entry.status === "open"),

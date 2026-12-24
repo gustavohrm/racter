@@ -149,8 +149,11 @@ The emotional state is written by Reflect and read by Appraise:
 
 Change is bounded in code, not left to the model. Appraise proposes a change with its cause; Racter applies it at most one step per level per reply, and with nothing pushing them, the levels drift back toward the character's temperament over the story. One rude line can sour a mood; it cannot flip trust from its top to its bottom.
 
-- **The ends are hard to reach.** The nearer a level is to either end, the more replies in a row have to push it before it takes the next step, while a step back toward the middle always takes one. Without this, a few kind replies put trust at its top, where a rescue has nothing left to change ([#68](https://github.com/gustavohrm/racter/issues/68)). The count starts again once the level moves, or the user corrects it. The details panel says what a reply pushed, since not every push moves a level. Replaying what the evaluation's 18 saved memories proposed, without asking a model again, two or more levels stood at an end in 54% of the replies of the median story, down from 84%, and in 0% to 84% across them, so the rule helps and does not settle it.
+- **The ends are hard to reach.** The nearer a level is to either end, the more replies in a row have to push it before it takes the next step, while a step back toward the middle always takes one. Without this, a few kind replies put trust at its top, where a rescue has nothing left to change ([#68](https://github.com/gustavohrm/racter/issues/68)). The count starts again once the level moves, or the user corrects it. The details panel says what a reply pushed, since not every push moves a level.
+- **An end does not last.** A level at either end drifts back after fewer replies that leave it alone than one short of it, so complete trust is a moment and trusting is where it settles, unless the end is the character's own temperament. An open grudge still holds distrust, dislike, and tension there.
 - **Feelings for someone keep while they are away.** Only replies in a scene with that person count toward the drift, so a week apart does not cure anything by itself.
+
+The first two were chosen by replaying what the evaluation's 18 saved memories proposed, without asking a model again. In the median story, two or more levels stood at an end in 84% of the replies with neither of them, 54% with the first alone, and 25% with both, from 0% to 60% across the stories. A model that reads the calmer levels may propose other changes, which only a run can tell. Rejected: **three and six replies for the last two steps**, which left 35%, and left an end lasting as long once reached.
 
 Rejected: **six emotions as numbers from 0 to 100**, which the first draft of this spec had. Models do not keep numbers consistent, so a score jumps from 20 to 85 and back on one sentence, and a single "liking" number cannot hold "trusts you but is furious with you".
 
@@ -222,7 +225,7 @@ Until a run settles a question above, the simulation plays on these values, chos
 
 - **Recent messages:** as many of the latest messages as fit in a quarter of the model's context window, and never fewer than 12, counted at four characters per token.
 - **Relationship:** trust, affection, and tension, each on seven named steps, from the lowest to the highest, with the middle step as neutral. The names are the interface's, and Appraise and Reflect see the same ones.
-- **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament.
+- **Change:** at most one step per level per reply, as [Emotions](#emotions) requires. With no change proposed for a level for 6 replies in a row, it moves one step toward the temperament; from either end, after 2.
 - **Reaching the ends:** the first step away from the middle takes one reply that proposes it, the second takes 2, and the third takes 3, with no reply between them proposing the other way.
 - **A round** has at most 3 messages from characters. The user can set a story to 1 or to 6.
 - **Turn** reads the latest 12 messages.

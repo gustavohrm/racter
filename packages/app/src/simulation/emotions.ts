@@ -45,6 +45,7 @@ export interface EmotionProposal {
 export interface EmotionRules {
   maxChange: number;
   driftAfterQuietReplies: number;
+  driftFromEndAfterQuietReplies: number;
   /**
    * False only for the evaluation's ablation without bounded emotions: the whole proposed change applies,
    * within the scale, and nothing drifts.
@@ -114,8 +115,9 @@ export function feelingsToward(emotions: Emotions, person: string, temperament: 
  * A level moves at most `maxChange` steps toward the proposal, and never past the ends of its scale. Toward the
  * middle it moves at once; away from it, the first step takes one reply that pushes it, the second two, and the
  * third three, and a reply that pushes back starts the count again. A level
- * with no change proposed counts one more quiet reply; once it has `driftAfterQuietReplies` in a row, it moves
- * one step toward the temperament and the count starts again. Proposing any change, even one the scale's end
+ * with no change proposed counts one more quiet reply; once it has `driftAfterQuietReplies` in a row, or
+ * `driftFromEndAfterQuietReplies` at an end of its scale, it moves one step toward the temperament and the count
+ * starts again. Proposing any change, even one the scale's end
  * stops, ends the quiet stretch. What is felt toward anyone else stays as it is.
  *
  * @param current - The state after the previous reply.
@@ -158,7 +160,8 @@ export function applyEmotionProposal(
       continue;
     }
     quietReplies[level] = before.quietReplies[level] + 1;
-    if (quietReplies[level] >= rules.driftAfterQuietReplies) {
+    const isAtEnd = before.levels[level] === LOWEST_STEP || before.levels[level] === HIGHEST_STEP;
+    if (quietReplies[level] >= (isAtEnd ? rules.driftFromEndAfterQuietReplies : rules.driftAfterQuietReplies)) {
       levels[level] = before.levels[level] + direction;
       quietReplies[level] = 0;
       if (direction !== 0) {

@@ -18,6 +18,7 @@ import {
 const BOUNDED: EmotionRules = {
   maxChange: STARTING_VALUES.maxRelationshipChange,
   driftAfterQuietReplies: STARTING_VALUES.driftAfterQuietReplies,
+  driftFromEndAfterQuietReplies: STARTING_VALUES.driftFromEndAfterQuietReplies,
   isBounded: true,
 };
 const REST = { trust: 0, affection: 0, tension: 0 };
@@ -156,13 +157,21 @@ describe("emotions", () => {
   });
 
   it("drifts a quiet level one step toward temperament after six quiet replies, and not before", () => {
-    let state = emotions({ trust: 3, affection: 0, tension: 0 });
-    const history: number[] = [];
-    for (let reply = 0; reply < 12; reply++) {
-      state = applyEmotionProposal(state, { person: USER, change: NO_CHANGE, mood: "" }, REST, BOUNDED);
-      history.push(toward(state).levels.trust);
-    }
-    expect(history).toEqual([3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 1]);
+    const quiet = Array.from({ length: 12 }, () => 0);
+    expect(playTrust(2, quiet)).toEqual([2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0]);
+  });
+
+  it.each([
+    { from: 3, levels: [3, 2, 2, 2, 2, 2, 2, 1] },
+    { from: -3, levels: [-3, -2, -2, -2, -2, -2, -2, -1] },
+  ])("leaves the end at $from after two quiet replies", ({ from, levels }) => {
+    const quiet = levels.map(() => 0);
+    expect(playTrust(from, quiet)).toEqual(levels);
+  });
+
+  it("stays at an end that is the character's own temperament", () => {
+    const quiet = Array.from({ length: 12 }, () => 0);
+    expect(playTrust(3, quiet, { ...REST, trust: 3 })).toEqual(quiet.map(() => 3));
   });
 
   it("restarts the count of quiet replies when a level changes", () => {
