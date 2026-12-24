@@ -509,8 +509,9 @@ describe("the details panel", () => {
   it("changes whose plan it is, and what they feel toward the player and nobody else", async () => {
     const { services } = await setup({ messages: WAITING_FOR_A_REPLY });
     const quietReplies = { trust: 2, affection: 2, tension: 2 };
-    const levels = { trust: 0, affection: 0, tension: 0 };
-    const toBaker = { person: "B", levels, quietReplies };
+    const levels = { trust: -1, affection: 1, tension: 0 };
+    const pushes = { trust: 1, affection: 1, tension: 0 };
+    const toBaker = { person: "B", levels, quietReplies, pushes };
     await services.storage.memory.add([
       version({
         id: "0-1",
@@ -522,7 +523,11 @@ describe("the details panel", () => {
         id: "0-2",
         entryId: "emotions",
         afterMessageId: QUESTION.id,
-        entry: { kind: "emotions", mood: "Calm", relationships: [{ person: USER, levels, quietReplies }, toBaker] },
+        entry: {
+          kind: "emotions",
+          mood: "Calm",
+          relationships: [{ person: USER, levels, quietReplies, pushes }, toBaker],
+        },
       }),
     ]);
     renderStory(services);
@@ -546,7 +551,7 @@ describe("the details panel", () => {
     const { intentions, emotions } = await services.engine.readMemory(STORY_ID, "C");
     expect(intentions[0]?.entry.holder).toBe(USER);
     expect(emotions?.entry.relationships).toEqual([
-      { person: USER, levels: { ...levels, trust: 2 }, quietReplies },
+      { person: USER, levels: { ...levels, trust: 2 }, quietReplies, pushes: { ...pushes, trust: 0 } },
       toBaker,
     ]);
   });

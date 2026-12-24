@@ -93,7 +93,12 @@ export function createInitialEmotions(personality: Personality): Emotions {
 }
 
 function atRest(person: string, temperament: Relationship): Feelings {
-  return { person, levels: { ...temperament }, quietReplies: { trust: 0, affection: 0, tension: 0 } };
+  return {
+    person,
+    levels: { ...temperament },
+    quietReplies: { trust: 0, affection: 0, tension: 0 },
+    pushes: { trust: 0, affection: 0, tension: 0 },
+  };
 }
 
 /** What a character feels toward `person`: their temperament, until the story has moved it. */
@@ -106,7 +111,9 @@ export function feelingsToward(emotions: Emotions, person: string, temperament: 
  * sets in code rather than leaving to the model.
  *
  * @remarks
- * A level moves at most `maxChange` steps toward the proposal, and never past the ends of its scale. A level
+ * A level moves at most `maxChange` steps toward the proposal, and never past the ends of its scale. Toward the
+ * middle it moves at once; away from it, the first step takes one reply that pushes it, the second two, and the
+ * third three, and a reply that pushes back starts the count again. A level
  * with no change proposed counts one more quiet reply; once it has `driftAfterQuietReplies` in a row, it moves
  * one step toward the temperament and the count starts again. Proposing any change, even one the scale's end
  * stops, ends the quiet stretch. What is felt toward anyone else stays as it is.
@@ -127,13 +134,20 @@ export function applyEmotionProposal(
   const before = feelingsToward(current, person, temperament);
   const levels = { ...before.levels };
   const quietReplies = { ...before.quietReplies };
+  const pushes = { ...before.pushes };
   const bounded = boundChange(proposal.change, rules.maxChange);
   for (const level of RELATIONSHIP_LEVELS) {
     const proposed = Math.trunc(proposal.change[level]);
     if (proposed !== 0) {
-      const step = rules.isBounded ? bounded[level] : proposed;
-      levels[level] = clampStep(before.levels[level] + step);
       quietReplies[level] = 0;
+      const isOutward = before.levels[level] * proposed > 0;
+      const needed = rules.isBounded && isOutward ? Math.abs(before.levels[level]) + 1 : 1;
+      pushes[level] = before.pushes[level] + 1;
+      if (pushes[level] >= needed) {
+        const step = rules.isBounded ? bounded[level] : proposed;
+        levels[level] = clampStep(before.levels[level] + step);
+        pushes[level] = 0;
+      }
       continue;
     }
     if (!rules.isBounded || rules.canDrift === false) {
@@ -147,9 +161,12 @@ export function applyEmotionProposal(
     if (quietReplies[level] >= rules.driftAfterQuietReplies) {
       levels[level] = before.levels[level] + direction;
       quietReplies[level] = 0;
+      if (direction !== 0) {
+        pushes[level] = 0;
+      }
     }
   }
-  const after = { person, levels, quietReplies };
+  const after = { person, levels, quietReplies, pushes };
   return {
     mood: proposal.mood.trim() || current.mood,
     relationships: current.relationships.includes(before)

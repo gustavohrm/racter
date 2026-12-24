@@ -526,7 +526,7 @@ export const en = {
         action: "Decided",
         changeCause: "What moved things",
         mood: "Mood after",
-        relationshipChange: "Relationship moved",
+        relationshipChange: "Pushed the relationship",
         toward: "{name}: {change}",
         grudges: "Grudges",
         grudge:

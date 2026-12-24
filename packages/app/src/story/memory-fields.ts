@@ -191,10 +191,13 @@ function readFeelings(draft: Draft, entry: MemoryEntryOf<"emotions">, circle: Me
       const before = feelingsToward(entry, person, circle.temperament);
       const read = (name: keyof Relationship) => whole(draft[keyOf({ name, person })], before.levels[name]);
       const levels = { trust: read("trust"), affection: read("affection"), tension: read("tension") };
+      // What pushed a level counts from where the level stood, so a corrected one starts over.
+      const pushesOf = (name: keyof Relationship) => (levels[name] === before.levels[name] ? before.pushes[name] : 0);
+      const pushes = { trust: pushesOf("trust"), affection: pushesOf("affection"), tension: pushesOf("tension") };
       // Somebody the story has not moved them on, and the user has not either, still rests at their temperament.
       const isKept = entry.relationships.includes(before) || person === USER;
       return isKept || RELATIONSHIP_LEVELS.some((name) => levels[name] !== before.levels[name])
-        ? [{ ...before, levels }]
+        ? [{ ...before, levels, pushes }]
         : [];
     }),
     ...entry.relationships.filter(({ person }) => !ids.includes(person)),
