@@ -521,6 +521,24 @@ it("replaces the partial report in place with the same results as a calibrated r
   expect(options.provider.log.map((x) => x.request?.modelId)).toEqual([undefined, ...Array(3).fill(config.judge)]);
 }, 20000);
 
+it("resumes a run on the largest panel a config accepts", async () => {
+  const options = await setup(false);
+  const panel = Array.from({ length: 8 }, (_, index) => `m${index}/x`);
+  await save(options.configFile, { ...config, panel });
+  const provider = createScriptedProvider({
+    models: [...panel.map((id) => ({ ...models[0]!, id })), models[3]!],
+    objects: panel.flatMap(() => [reflection, reflection, ...steps.slice(0, 3), ...steps.slice(0, 3)]),
+    streams: panel.flatMap(() => ["Kestrel", "Unknown", "Row", "Wait"]).map((text) => ({ chunks: [text] })),
+  });
+  const result = await run({ ...options, ...(await loadConfig(options.configFile)), provider });
+  const slug = basename(result!.report, ".md");
+  await pass(options.root);
+
+  await resume({ ...options, slug, provider: judgeOnly(panel.length) });
+
+  expect(await readFile(result!.report, "utf8")).toContain("Completed.");
+}, 20000);
+
 it("rebuilds pending pairs with edited checks before judging", async () => {
   const options = await setup(false);
   const result = await run(options);
