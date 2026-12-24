@@ -124,10 +124,11 @@ const Values = object({
   maxQuietMessages: Count,
   maxAppraisalRevisions: optional(number({ int: true, min: 0, max: Number.MAX_SAFE_INTEGER })),
 });
+export const PANEL_SIZE = { min: 3, max: 8 };
 const Config = object({
   versions: array(VersionName, { min: 2, max: Object.keys(PIPELINE_VERSIONS).length }),
   values: optional(record(VersionName, Values, { max: Object.keys(PIPELINE_VERSIONS).length })),
-  panel: array(Model, { min: 3, max: 8 }),
+  panel: array(Model, PANEL_SIZE),
   judge: Model,
   transcripts: array(Name, { min: 1, max: 5 }),
   budget: number({ min: Number.MIN_VALUE, max: Number.MAX_SAFE_INTEGER }),

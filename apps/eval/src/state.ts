@@ -11,7 +11,7 @@ import {
   type Infer,
 } from "@codenhub/validation";
 
-import { Kind, Model, Name, Seed, VersionName, loadConfig, loadTranscript } from "./data.ts";
+import { Kind, Model, Name, PANEL_SIZE, Seed, VersionName, loadConfig, loadTranscript } from "./data.ts";
 import { checked, EvalError, hash, missing, readJson } from "./files.ts";
 import { RunPairs, Verdict, orderPair } from "./judge.ts";
 
@@ -28,7 +28,7 @@ const State = object({
   transcripts: array(Digest, { min: 1, max: 5 }),
   repliesHash: Digest,
   estimate: Amount,
-  noteBudgets: array(object({ model: Model, characters: Amount }), { min: 3, max: 3 }),
+  noteBudgets: array(object({ model: Model, characters: Amount }), PANEL_SIZE),
   replyCost: Cost,
   judgeCost: Cost,
   judging: boolean(),
