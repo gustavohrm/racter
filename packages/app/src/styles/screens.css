@@ -312,7 +312,6 @@
   overflow: hidden;
   border-radius: 1rem;
   box-shadow: 0 0 0 1px var(--color-hairline);
-  transition: box-shadow 0.3s var(--ease-out);
 }
 .wall-name {
   font-weight: 600;
@@ -327,13 +326,6 @@
   color: var(--color-quiet);
   font-size: 0.875rem;
   line-height: 1.45;
-}
-@media (hover: hover) {
-  .wall-card:hover .wall-frame {
-    box-shadow:
-      0 0 0 1px var(--color-hairline),
-      0 18px 36px -16px light-dark(#0005, #000);
-  }
 }
 @media (min-width: 64rem) {
   .wall {
@@ -355,9 +347,7 @@
   aspect-ratio: 4 / 5;
   overflow: hidden;
   border-radius: 1.125rem;
-  box-shadow:
-    0 0 0 1px var(--color-hairline),
-    0 24px 48px -20px light-dark(#0006, #000);
+  box-shadow: 0 0 0 1px var(--color-hairline);
 }
 .profile-text {
   display: flex;

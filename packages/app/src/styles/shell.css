@@ -216,9 +216,7 @@
   border-radius: 1rem;
   background: var(--color-raised);
   color: var(--color-text);
-  box-shadow:
-    var(--shadow-float),
-    0 40px 80px -20px #0006;
+  box-shadow: 0 0 0 1px var(--color-hairline);
   overflow: hidden;
 }
 .palette::backdrop {
