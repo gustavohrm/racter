@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
-import { buildRelationsBrief, DraftArea } from "../drafting";
+import { buildCastBrief, DraftArea } from "../drafting";
 import { useT } from "../i18n";
 import type { StoryChange } from "../simulation";
 import { addMember, listActive, listJoinable, setMemberAside } from "../stories/cast";
@@ -51,6 +51,14 @@ export function StorySetup({
   const isShared = story.cast.length > 1;
   const activeCount = listActive(story.cast).length;
   const relations = story.relations ?? "";
+  const sideCharacters = story.sideCharacters ?? "";
+  const getBrief = (kind: "relations" | "side") => () =>
+    buildCastBrief({
+      kind,
+      cast: story.cast.flatMap(({ characterId }) => characters.find(({ id }) => id === characterId) ?? []),
+      persona,
+      scenario: story.scenario,
+    });
 
   async function change(update: (current: Story) => StoryChange): Promise<boolean> {
     setIsSaving(true);
@@ -148,19 +156,15 @@ export function StorySetup({
 
       {isShared ? (
         <>
-          <RelationsEditor
+          <CastText
             // The text a new character brought, or the one just saved, is where the next change starts.
             key={relations}
+            label={t("cast.relations.label")}
+            hint={t("cast.relations.hint")}
             saved={relations}
             isSaving={isSaving}
             modelId={story.modelId}
-            getBrief={() =>
-              buildRelationsBrief({
-                cast: story.cast.flatMap(({ characterId }) => characters.find(({ id }) => id === characterId) ?? []),
-                persona,
-                scenario: story.scenario,
-              })
-            }
+            getBrief={getBrief("relations")}
             onSave={(text) => change(() => ({ relations: text }))}
           />
           <TalkChoice
@@ -170,6 +174,16 @@ export function StorySetup({
           />
         </>
       ) : null}
+      <CastText
+        key={`side ${sideCharacters}`}
+        label={t("cast.side.label")}
+        hint={t("cast.side.hint")}
+        saved={sideCharacters}
+        isSaving={isSaving}
+        modelId={story.modelId}
+        getBrief={getBrief("side")}
+        onSave={(text) => change(() => ({ sideCharacters: text }))}
+      />
 
       <div className="details-section">{model}</div>
       <DetailsSection title={t("story.details.scenario")}>
@@ -190,18 +204,23 @@ export function StorySetup({
   );
 }
 
-function RelationsEditor({
+/** A text about the people of the story, saved when the user says so. */
+function CastText({
+  label,
+  hint,
   saved,
   isSaving,
   modelId,
   getBrief,
   onSave,
 }: {
+  label: string;
+  hint: string;
   saved: string;
   isSaving: boolean;
   modelId: string;
-  getBrief: () => ReturnType<typeof buildRelationsBrief>;
-  onSave: (relations: string) => Promise<boolean>;
+  getBrief: () => ReturnType<typeof buildCastBrief>;
+  onSave: (text: string) => Promise<boolean>;
 }) {
   const t = useT();
   const id = useId();
@@ -216,8 +235,8 @@ function RelationsEditor({
     >
       <DraftArea
         id={id}
-        label={t("cast.relations.label")}
-        hint={t("cast.relations.hint")}
+        label={label}
+        hint={hint}
         value={text}
         rows={3}
         max={LONG_TEXT_MAX}

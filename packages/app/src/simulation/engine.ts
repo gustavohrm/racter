@@ -113,7 +113,7 @@ export interface CharacterMemory extends CurrentMemory {
 }
 
 /** What can be changed about a story while it is played. */
-export type StoryChange = Partial<Pick<Story, "cast" | "relations" | "talk" | "directions">>;
+export type StoryChange = Partial<Pick<Story, "cast" | "relations" | "sideCharacters" | "talk" | "directions">>;
 
 /** Selects the version of the pipeline a run plays, for the evaluation; the default is the full pipeline. */
 export interface StoryEngineOptions {

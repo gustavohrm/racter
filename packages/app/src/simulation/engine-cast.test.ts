@@ -265,6 +265,42 @@ describe("a reply that fails", () => {
   });
 });
 
+describe("side characters", () => {
+  const TOM = "Tom, the barman, hears everything.";
+
+  it("are known to everyone, voiced by whoever speaks, and never picked to speak", async () => {
+    const playground = await createCast({ story: { sideCharacters: ` ${TOM} ` } });
+    playground.provider.answer("turn", turn({ next: "Mara" }), turn({ next: "Keeper" }), turn());
+
+    await play(playground, "Tom, a beer.");
+
+    const speaks = requestsNamed(playground, "speak");
+    expect(speaks.map(({ instructions }) => /You play (\w+)/.exec(instructions)![1])).toEqual(["Mara", "Keeper"]);
+    for (const { instructions } of speaks) {
+      expect(instructions).toMatch(new RegExp(`# Side characters\n.*you voice them.*\n${TOM}`));
+    }
+    expect(requestsNamed(playground, "turn")[0]!.instructions).toMatch(
+      new RegExp(`# Side characters\n.*none of them can be picked.*\n${TOM}`),
+    );
+  });
+
+  it("are voiced by the only character there is too", async () => {
+    const playground = await createPlayground({ story: { sideCharacters: TOM } });
+
+    await play(playground, "Tom, a beer.");
+
+    expect(requestsNamed(playground, "speak")[0]!.instructions).toContain(TOM);
+  });
+
+  it("are not mentioned in a story without any", async () => {
+    const playground = await createCast({ story: { sideCharacters: " " } });
+
+    await play(playground, "Hello.");
+
+    expect(playground.provider.requests.map(textOf).join()).not.toContain("Side characters");
+  });
+});
+
 describe("what a character knows", () => {
   it("is only what they heard, and never another's appraisal or description", async () => {
     const playground = await createCast({

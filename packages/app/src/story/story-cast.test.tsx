@@ -355,6 +355,24 @@ describe("the details of a cast", () => {
 describe("a story of one", () => {
   const alone = { cast: [{ characterId: "C" }] };
 
+  it("has side characters, who can change at any time", async () => {
+    const { services } = await setup({ story: { ...alone, sideCharacters: "Tom, the barman." } });
+    const panel = await openDetails("Story");
+    const field = within(panel).getByRole("textbox", { name: "Side characters" });
+    expect(field).toHaveValue("Tom, the barman.");
+    expect(field).toHaveAccessibleDescription(/no secrets/);
+
+    await userEvent.type(field, " Ana, his wife.");
+    await userEvent.click(within(panel).getByRole("button", { name: "Save" }));
+
+    await waitFor(async () => {
+      await expect(services.storage.stories.get(STORY_ID)).resolves.toMatchObject({
+        sideCharacters: "Tom, the barman. Ana, his wife.",
+      });
+    });
+    expect(within(panel).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
   it("has nothing that is about several", async () => {
     await setup({ story: alone, messages: [{ ...OPENING, heardBy: [] }] });
     await box();

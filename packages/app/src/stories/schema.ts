@@ -151,6 +151,8 @@ export const StorySchema = object({
   scenario: LONG_TEXT,
   /** How the cast know each other, which is all a character is told about the others, so it holds no secret. */
   relations: optional(LONG_TEXT),
+  /** Whoever else turns up, with no mind of their own. The one speaking voices them, and everyone reads it. */
+  sideCharacters: optional(LONG_TEXT),
   /** Left out, it is {@link DEFAULT_TALK}. */
   talk: optional(oneOf(TALK_LEVELS)),
   /** In the order they were added, those that are over among them. */

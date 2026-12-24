@@ -247,6 +247,17 @@ describe("a story of several", () => {
     ]);
   });
 
+  it("saves the side characters, with one character or several", async () => {
+    const services = await pickBoth();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Baker" }));
+    await userEvent.type(screen.getByLabelText("Side characters"), " Tom, the barman. ");
+    await userEvent.click(screen.getByRole("button", { name: "Start story" }));
+
+    await screen.findByText("the story");
+    const [saved] = await services.storage.stories.list();
+    expect(saved).toMatchObject({ cast: [{ characterId: "c1" }], sideCharacters: "Tom, the barman." });
+  });
+
   it("keeps the scene the author wrote when another character comes first", async () => {
     await pickBoth();
     await userEvent.type(screen.getByLabelText("Scenario"), " Soon.");

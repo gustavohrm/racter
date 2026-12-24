@@ -123,6 +123,11 @@ export function writeInstructions(cast: StoryCast, summary: string | undefined):
   if (others.length && story.relations?.trim()) {
     parts.push(`# How they know each other\n${story.relations.trim()}`);
   }
+  if (story.sideCharacters?.trim()) {
+    parts.push(
+      `# Side characters\nNobody else plays these people. When the scene needs one of them, you voice them in ${character.name}'s message, beside what ${character.name} says and does. Everyone knows what is said of them here.\n${story.sideCharacters.trim()}`,
+    );
+  }
   if (summary?.trim()) {
     parts.push(`# The story so far\n${summary.trim()}`);
   }
@@ -500,7 +505,7 @@ export function writeTurn({
   persona: string;
   /** The characters who take part now. */
   names: readonly string[];
-  story: Pick<Story, "scenario" | "relations">;
+  story: Pick<Story, "scenario" | "relations" | "sideCharacters">;
   scene: MemoryEntryOf<"scene"> | undefined;
   lines: readonly TurnLine[];
   directions: readonly TurnDirection[];
@@ -514,6 +519,11 @@ export function writeTurn({
   }
   if (story.relations?.trim()) {
     instructions.push(`# How they know each other\n${story.relations.trim()}`);
+  }
+  if (story.sideCharacters?.trim()) {
+    instructions.push(
+      `# Side characters\nWhoever speaks voices them, so none of them can be picked. When the latest message turns to one of them, whoever is there with them answers.\n${story.sideCharacters.trim()}`,
+    );
   }
   const parts: string[] = [];
   if (scene) {

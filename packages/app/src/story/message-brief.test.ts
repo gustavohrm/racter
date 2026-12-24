@@ -9,7 +9,7 @@ const KEEPER = character({ description: "Keeps the lighthouse." });
 function brief(messages = [message({ author: "user", text: "Who sails it?", thoughts: undefined })], cast = [KEEPER]) {
   const sailor = persona({ description: "Sails the coast." });
   const { facts } = buildMessageBrief({
-    story: story({ scenario: "A storm is coming." }),
+    story: story({ scenario: "A storm is coming.", sideCharacters: "Tom, the barman." }),
     cast,
     persona: sailor,
     personOf: createPeople(sailor, new Map(cast.map((one) => [one.id, one]))),
@@ -21,7 +21,13 @@ function brief(messages = [message({ author: "user", text: "Who sails it?", thou
 it("has who is there, the scene and what was said, by name", () => {
   const text = brief();
 
-  for (const part of ["Sails the coast.", "Keeps the lighthouse.", "A storm is coming.", "Sailor: Who sails it?"]) {
+  for (const part of [
+    "Sails the coast.",
+    "Keeps the lighthouse.",
+    "A storm is coming.",
+    "Tom, the barman.",
+    "Sailor: Who sails it?",
+  ]) {
     expect(text).toContain(part);
   }
 });

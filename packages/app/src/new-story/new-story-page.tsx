@@ -2,7 +2,7 @@ import { useCallback, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
-import { buildRelationsBrief, DraftArea } from "../drafting";
+import { buildCastBrief, DraftArea } from "../drafting";
 import { toAppError } from "../errors";
 import { i18n, useT } from "../i18n";
 import { ModelButton } from "../models";
@@ -104,6 +104,7 @@ function NewStoryForm({
   const [castIds, setCastIds] = useState(first ? [first.id] : []);
   const [chosenOpenerId, setChosenOpenerId] = useState<string | undefined>(undefined);
   const [relations, setRelations] = useState("");
+  const [sideCharacters, setSideCharacters] = useState("");
   const [talk, setTalk] = useState<TalkLevel>(DEFAULT_TALK);
   const [personaId, setPersonaId] = useState(personas.find((persona) => persona.isDefault)?.id ?? "");
   const [newPersona, setNewPersona] = useState<NewPersona>({ name: "", description: "" });
@@ -136,6 +137,7 @@ function NewStoryForm({
       .filter((member) => member !== subject)
       .map(({ name, description }) => ({ label: "Another character", text: `${name}\n${description}` })),
     { label: "How they know each other", text: isShared ? relations : undefined },
+    { label: "Side characters", text: sideCharacters },
     { label: "The player's character", text: persona?.name.trim() && `${persona.name}\n${persona.description}` },
   ];
 
@@ -193,6 +195,7 @@ function NewStoryForm({
         title: title.trim(),
         scenario,
         ...(isShared ? { talk, ...(relations.trim() ? { relations: relations.trim() } : {}) } : {}),
+        ...(sideCharacters.trim() ? { sideCharacters: sideCharacters.trim() } : {}),
         modelId,
         createdAt: moment,
         updatedAt: moment,
@@ -294,10 +297,21 @@ function NewStoryForm({
                 rows={3}
                 max={LONG_TEXT_MAX}
                 modelId={modelId}
-                getBrief={() => buildRelationsBrief({ cast, persona, scenario })}
+                getBrief={() => buildCastBrief({ kind: "relations", cast, persona, scenario })}
                 onChange={setRelations}
               />
             ) : null}
+            <DraftArea
+              id="story-side"
+              label={t("cast.side.label")}
+              hint={t("cast.side.hint")}
+              value={sideCharacters}
+              rows={2}
+              max={LONG_TEXT_MAX}
+              modelId={modelId}
+              getBrief={() => buildCastBrief({ kind: "side", cast, persona, scenario })}
+              onChange={setSideCharacters}
+            />
           </div>
           <div className="setup-side sheet">
             <PersonaChoice

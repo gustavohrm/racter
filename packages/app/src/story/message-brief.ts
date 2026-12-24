@@ -41,6 +41,7 @@ export function buildMessageBrief({
       },
       ...cast.map(({ name, description }) => ({ label: `${name}, who they talk to`, text: description })),
       { label: "How the story began", text: story.scenario },
+      { label: "Side characters", text: story.sideCharacters },
       { label: "What was said last", text: log.join("\n\n") },
     ],
   };
