@@ -765,7 +765,7 @@ export const en = {
       heading: "Your data",
       home: {
         name: "It all lives in this browser",
-        note: "Characters, stories, personas, and the key are kept in this browser, and nowhere else. Racter has no server, so there is no copy to restore.",
+        note: "Characters, stories, personas, and the key are kept in this browser, and nowhere else. Racter has no server, so the only copy is one you export.",
       },
       loss: {
         name: "Clearing deletes it",
@@ -823,6 +823,38 @@ export const en = {
       back: "Go back",
     },
   },
+  // Literal, like the errors: it is about losing stories, or handing them to somebody.
+  backup: {
+    everything: {
+      name: "Export everything",
+      note: "One file with every story, character, and persona, your preferences, and what each model did. Your key is left out. The file is not encrypted: anyone who has it can read your stories.",
+      button: "Export",
+      working: "Exporting",
+      fileName: "everything",
+    },
+    story: {
+      button: "Export story",
+      title: "Export {name}?",
+      body: "The file holds the story, its messages, everything remembered in it, and its characters and persona. Your key is left out. The file is not encrypted: anyone who has it can read the story. To bring it into another browser, use Import in Settings.",
+    },
+    exported:
+      "The file is ready, and your browser is saving it.{leftOut, plural, =0 {} one { 1 item could not be read, and is not in it.} other { # items could not be read, and are not in it.}}",
+    import: {
+      name: "Import a file",
+      note: "Takes a file Racter exported, of one story or of everything, up to {max} MB. Nothing you have is changed or deleted. What differs from yours comes in beside it, as a copy.",
+      button: "Import",
+      working: "Importing",
+      done: "Imported {list}.",
+      stories: "{count, plural, one {1 story} other {# stories}}",
+      characters: "{count, plural, one {1 character} other {# characters}}",
+      personas: "{count, plural, one {1 persona} other {# personas}}",
+      copies:
+        "{count, plural, one {1 of them differs from the one you have, and came in beside it as a copy.} other {# of them differ from the ones you have, and came in beside them as copies.}}",
+      nothing: "Nothing to add: every story, character, and persona in the file is already here.",
+      partly:
+        "The import stopped before the end. {message} What came in before that is whole, and importing the file again brings in the rest.",
+    },
+  },
   // Literal, like the errors: what it reports is somebody's story.
   unreadable: {
     stories:
@@ -870,6 +902,15 @@ export const en = {
     storage: {
       newerFormat:
         "Racter was updated, such as in another tab, and this page is still the old one. Reload it to go on. Nothing was changed.",
+    },
+    backup: {
+      exportTooLarge:
+        "The file would be over {max} MB, which is more than Racter can import again, so it was not made. Export your stories one at a time instead, from the menu beside each.",
+      tooLarge: "The file is over {max} MB, which is more than Racter reads. Nothing was changed.",
+      unreadable:
+        "Racter cannot use this file. It is not one Racter exported, or it was damaged or edited since. Nothing was changed.",
+      newerFormat:
+        "A newer Racter made this file. Reload the page to update, then import it again. Nothing was changed.",
     },
     simulation: {
       storyMissing:

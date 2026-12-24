@@ -4,6 +4,8 @@ import { storeErrors } from "@codenhub/store";
 
 import { PROVIDER_ERROR_KINDS } from "../ai/types";
 import type { ProviderErrorKind } from "../ai/types";
+import { BACKUP_ERROR_CODES, BACKUP_MAX_BYTES } from "../backup";
+import type { BackupErrorCode } from "../backup";
 import { t } from "../i18n";
 import { SIMULATION_ERROR_CODES } from "../simulation/errors";
 import type { SimulationErrorCode } from "../simulation/errors";
@@ -42,6 +44,16 @@ const STORAGE_FAILURES: Record<StorageErrorCode, () => string> = {
   "storage.newer-format": () => t("errors.storage.newerFormat"),
 };
 
+const BACKUP_LIMIT = { max: BACKUP_MAX_BYTES / 1024 / 1024 };
+
+/** What is wrong with a file somebody exports or imports. The same file fails the same way again. */
+const BACKUP_FAILURES: Record<BackupErrorCode, () => string> = {
+  "backup.export-too-large": () => t("errors.backup.exportTooLarge", BACKUP_LIMIT),
+  "backup.too-large": () => t("errors.backup.tooLarge", BACKUP_LIMIT),
+  "backup.unreadable": () => t("errors.backup.unreadable"),
+  "backup.newer-format": () => t("errors.backup.newerFormat"),
+};
+
 /**
  * What a story operation found wrong with the story itself. None of these is fixed by asking again: the story,
  * the message, or the text is what it is until the user changes something.
@@ -56,7 +68,7 @@ const SIMULATION_FAILURES: Record<SimulationErrorCode, () => string> = {
 
 /**
  * Registers every failure code the interface can show, once, at startup, in `@codenhub/error`'s global
- * registry: the provider's, the store's, storage's, the embedder's, and the story engine's. An error whose code is not registered
+ * registry: the provider's, the store's, storage's, the backup's, the embedder's, and the story engine's. An error whose code is not registered
  * here reaches the screen as a generic message, never as its own text.
  *
  * @remarks The messages are read from the dictionary now, so `i18n.init()` must have finished. Calling it
@@ -79,6 +91,10 @@ export function registerErrors(): void {
 
   for (const code of STORAGE_ERROR_CODES) {
     codes.add(code, { message: STORAGE_FAILURES[code](), source: "storage", isRetryable: false });
+  }
+
+  for (const code of BACKUP_ERROR_CODES) {
+    codes.add(code, { message: BACKUP_FAILURES[code](), source: "backup", isRetryable: false });
   }
 
   for (const code of SIMULATION_ERROR_CODES) {
