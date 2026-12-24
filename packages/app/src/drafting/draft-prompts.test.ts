@@ -52,6 +52,7 @@ it("never asks for a kind of content or against one, as docs/specs/content.md sa
     "scenario",
     "opening",
     "relations",
+    "side",
     "example",
     "personality",
     "message",

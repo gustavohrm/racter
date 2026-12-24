@@ -31,6 +31,7 @@ The rules around it are Racter's, not the model's:
 
 - **The first answer comes from the character last spoken to**, unless the message turns to someone else or somebody would plainly cut in. The user can also press a character to have them answer, and Turn then settles only who heard.
 - **A round always has a first answer.** Turn can hand back to the user only after a character has spoken.
+- **[Side characters](stories.md#stories) are never picked.** When a message turns to one of them, a character who is there answers and voices them in the same message.
 - **A round has a limit** on messages in a row, set per story as how much the characters talk among themselves, with its default among the [starting values](#starting-values). At the limit the user is up, and Continue starts another round without writing anything. Without a limit, two characters who enjoy an argument would spend the user's credit until someone noticed.
 - **The user cuts in** by sending a message. The reply being written stops and keeps its text so far, as [Providers](providers.md#replies) describes, and a new round starts from what the user wrote. Stop ends the round as well as the reply.
 - **A character who cuts in does so at the start of their own message**, and is told that they are interrupting. The message before it is whole.
@@ -188,7 +189,7 @@ The story's details panel, closed by default, shows, for the character picked in
 
 A reply is several requests instead of one, so the steps are built for prompt caching, which providers bill at a fraction of the normal price when a request starts with the same text as a recent one:
 
-- Every step's request for a character starts with the same text, in this order: the character and personality, the persona, the scenario and how the cast know each other, the summary, and the messages they heard. Each character of a cast has such a start of their own. Turn's request is short, and has its own. A story only grows at its end, so each reply reuses nearly everything the last one sent, and the steps of one reply reuse each other's.
+- Every step's request for a character starts with the same text, in this order: the character and personality, the persona, the scenario, how the cast know each other, the side characters, the summary, and the messages they heard. Each character of a cast has such a start of their own. Turn's request is short, and has its own. A story only grows at its end, so each reply reuses nearly everything the last one sent, and the steps of one reply reuse each other's.
 - What changes goes last: the scene, recalled memories, open intentions and grudges, the emotional state, the appraisal, the directions, and the step's own instruction.
 - The summary, which changes the start, is rewritten rarely and in large blocks, as [Memory](#memory) describes.
 

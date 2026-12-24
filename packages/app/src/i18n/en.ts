@@ -297,6 +297,10 @@ export const en = {
       hint: "What anyone can see of each, and what they are to one another. Everyone in the story reads it, so keep their secrets out.",
       save: "Save",
     },
+    side: {
+      label: "Side characters",
+      hint: "People who turn up without being one of the characters, a line or so each. Whoever is speaking voices them, and everyone reads this, so it keeps no secrets. If one starts to matter, make them a character and take them off here.",
+    },
     aside: {
       set: "Set aside",
       setName: "Set {name} aside",

@@ -36,6 +36,12 @@ const KINDS = {
     "Where nothing says that two of them have met, let them be strangers.",
     "Write in the third person, one to three sentences for each character.",
   ],
+  side: [
+    "The text lists the side characters of a story: people the scene calls for who are neither the player's character nor one of the characters named below.",
+    "Give each a line: their name or what they are, how they look or talk, and what they want of anybody who comes by.",
+    "Every character of the story reads it, so leave out everything a description keeps from the others.",
+    "Write in the third person, two to four people, one line of 25 words at most for each.",
+  ],
   example: [
     "The text is an example of how the character talks.",
     "Write three or four short exchanges. Start each line with who speaks and a colon: You for the player, and the character's name.",
