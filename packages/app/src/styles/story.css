@@ -272,6 +272,18 @@ span.story-with {
     animation: rise 0.2s var(--ease-out);
   }
 }
+/* The message the details brought the reader to, marked until they move on. The mark goes around its words, because
+   one around the whole message runs through its actions, which hang below it. */
+.message[data-shown] {
+  outline: none;
+}
+.message[data-shown] .message-body {
+  outline: 2px solid var(--color-control-border);
+  outline-offset: 0.25rem;
+}
+.message-character[data-shown] .message-body {
+  border-radius: 0.25rem;
+}
 .message-editor {
   display: grid;
   gap: 0.625rem;
@@ -815,6 +827,37 @@ span.story-with {
   gap: 0.5rem;
   color: var(--color-quiet);
   font-size: 0.8125rem;
+}
+/* What was said before a grudge began, which leads back to it. */
+.memory-origin {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0.375rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  text-align: start;
+  cursor: pointer;
+}
+.memory-origin > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-decoration: underline;
+  text-decoration-color: var(--color-control-border);
+  text-underline-offset: 0.2em;
+}
+@media (hover: hover) {
+  .memory-origin:hover {
+    color: var(--color-text);
+  }
+}
+@media (pointer: coarse) {
+  .memory-origin {
+    min-height: 2.75rem;
+    align-items: center;
+  }
 }
 .mood-text {
   font-size: 1.1875rem;

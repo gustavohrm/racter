@@ -96,6 +96,8 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   const scroll = useRef<HTMLDivElement>(null);
   /** The message a finger tapped, whose actions show; a pointer gets them by hovering. */
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
+  /** The message the details brought the reader to, until they move on. */
+  const [shownId, setShownId] = useState<string | undefined>(undefined);
   // The messages the story opened with stay still; the ones written since arrive.
   const [openedWith] = useState(() => new Set(initialMessages.map((message) => message.id)));
   const [models] = useModels();
@@ -487,6 +489,10 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
                 canRegenerate={canRegenerate && message.id === last.id}
                 isBusy={isReplying}
                 isPicked={message.id === pickedId}
+                isShown={message.id === shownId}
+                onLeave={() => {
+                  setShownId(undefined);
+                }}
                 onPick={() => {
                   setPickedId((current) => (current === message.id ? undefined : message.id));
                 }}
@@ -663,6 +669,14 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
               onTabChange={setDetailsTab}
               onChanged={(done) => {
                 setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
+              }}
+              onShowMessage={(messageId) => {
+                // On a narrow screen the details cover the story, so they make way for it.
+                if (isNarrow) {
+                  detailsOpener.current = undefined;
+                  closeDetails();
+                }
+                setShownId(messageId);
               }}
               onStoryChange={change}
               isDirecting={isDirecting}

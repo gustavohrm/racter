@@ -158,7 +158,7 @@ Rejected: **six emotions as numbers from 0 to 100**, which the first draft of th
 
 Levels alone forgive everything. They drift back whatever pushed them, so a betrayal wears off after a few quiet replies as an awkward joke does, and a character who is meant to be stubborn is not. A grudge is what does not wear off by itself.
 
-- It holds who it is against, what they did, with the episodes behind it, how deep it goes (a slight, a hurt, or a betrayal), what would mend it, and whether it is open, softened, or forgiven.
+- It holds who it is against, what they did, with the episodes behind it, how deep it goes (a slight, a hurt, or a betrayal), what they could do or say in the story to mend it, and whether it is open, softened, or forgiven.
 - **It starts** when something crosses what the character values or fears, never for every rude line. Appraise proposes it, Check reads it against the personality, and Reflect stores it, as with any change of emotion. Behind it goes the episode of that exchange that affected the character the most. Told again in the same words, it is the same grudge, not a second one. Where a reply has no appraisal, as when a character only listened, or when an edit earlier in the story took back a grudge the appraisal moves, Reflect's own proposal stands in, by the same rules.
 - **While it is open,** trust and affection toward that person do not drift up and tension does not drift down, however many quiet replies go by, and none of those replies counts toward the drift, so the levels start to recover only once it softens. A change with a cause still moves them, and so does the drift the other way. Every open or softened grudge goes to each step with each reply, as open intentions do, so it is there without anything having to recall it.
 - **It moves for a reason:** an apology, an act that costs something, time together, an explanation that changes what happened. How much it takes is the personality's, in how they forgive. It moves one stage a reply at most, and Check sends back a forgiveness the story gives no cause for. A character may never forgive, and may say they have when they have not.
@@ -184,6 +184,8 @@ Rejected: **finding the directions that apply by search**, as Recall finds memor
 ## What the user sees
 
 The story's details panel, closed by default, shows, for the character picked in it, the scene, the mood and the relationships, the grudges, the intentions, the beliefs, the facts, the episodes, and the summary. The user can correct each of them, and delete each but the mood and the relationships, which a character always has: with no reply yet they show the character's temperament, and a correction there works before the first message. The next reply uses the correction. It also shows the last reply's appraisal, the character's inner state behind what they said, and what Recall found for it.
+
+A grudge shows as held, softened, or forgiven, with what could mend it and what it began after: the last thing that person said in front of the character, up to the message the character first held it at. A list of grudges without these left the user with no idea where one came from or what to do about it. Rejected: **a note in the story when a grudge starts**, which gives away what a character feels before they have shown it.
 
 ## Cost
 

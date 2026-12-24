@@ -59,12 +59,14 @@ export interface MemoryEntryRowProps {
   label: string;
   /** Saves the change, and says whether it was kept, so a refused one stays open. */
   onSave: (entry: MemoryEntry) => Promise<boolean>;
+  /** What was said just before a grudge began, and the way to it in the story. */
+  origin?: { text: string; onShow: () => void };
   /** Deletes the entry, or is left out for one that is not stored and so cannot be deleted. */
   onDelete?: () => Promise<void>;
 }
 
 /** One thing the character remembers, as the user can read it, change it, or delete it. */
-export function MemoryEntryRow({ entry, circle, label, onSave, onDelete }: MemoryEntryRowProps) {
+export function MemoryEntryRow({ entry, circle, label, origin, onSave, onDelete }: MemoryEntryRowProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
@@ -224,7 +226,7 @@ export function MemoryEntryRow({ entry, circle, label, onSave, onDelete }: Memor
         </form>
       ) : (
         <>
-          <EntryText entry={entry} circle={circle} />
+          <EntryText entry={entry} circle={circle} origin={origin} />
           <div className="memory-actions">
             <IconButton
               ref={editButton}
@@ -266,7 +268,7 @@ function nameOther(person: string, { others }: MemoryCircle): string {
 }
 
 /** What an entry says, read-only. */
-function EntryText({ entry, circle }: { entry: MemoryEntry; circle: MemoryCircle }) {
+function EntryText({ entry, circle, origin }: Pick<MemoryEntryRowProps, "entry" | "circle" | "origin">) {
   const t = useT();
   switch (entry.kind) {
     case "scene":
@@ -329,11 +331,19 @@ function EntryText({ entry, circle }: { entry: MemoryEntry; circle: MemoryCircle
       return (
         <div className="intention">
           <p>{entry.text}</p>
-          {entry.mends.trim() ? <p className="hint">{t("story.details.mends", { mends: entry.mends })}</p> : null}
           <p className="intention-meta">
             <State kind={STAGE_KINDS[entry.status]}>{t(`story.details.stages.${entry.status}`)}</State>
             {t(`story.details.depthsBy.${entry.depth}`, { name: nameOther(entry.person, circle) })}
           </p>
+          {entry.mends.trim() && entry.status !== "forgiven" ? (
+            <p className="hint">{t("story.details.mends", { mends: entry.mends })}</p>
+          ) : null}
+          {origin ? (
+            <button type="button" className="memory-origin" onClick={origin.onShow}>
+              <i className="ic-phosphor-arrow-bend-up-left" aria-hidden="true" />
+              <span>{t("story.details.beganAfter", { text: origin.text })}</span>
+            </button>
+          ) : null}
         </div>
       );
     case "summary":

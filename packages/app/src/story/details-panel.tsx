@@ -31,6 +31,8 @@ const NEUTRAL: Relationship = { trust: 0, affection: 0, tension: 0 };
 interface StoredEntry {
   entryId: string;
   entry: MemoryEntry;
+  /** The message it was first remembered after. */
+  firstAfterMessageId: string;
 }
 
 export interface DetailsPanelProps {
@@ -49,6 +51,8 @@ export interface DetailsPanelProps {
   onTabChange: (tab: DetailsTab) => void;
   /** Called with what the panel did, for the screen to announce. */
   onChanged: (done: "saved" | "deleted") => void;
+  /** Takes the reader to a message of the story. */
+  onShowMessage: (messageId: string) => void;
   /** Changes the cast or how the story is played, and says whether that was kept. */
   onStoryChange: (update: (story: Story) => StoryChange) => Promise<boolean>;
   /** Whether a new direction is being written in the Story tab. */
@@ -75,6 +79,7 @@ export function DetailsPanel({
   tab,
   onTabChange,
   onChanged,
+  onShowMessage,
   onStoryChange,
   isDirecting,
   onDirectingChange,
@@ -146,12 +151,24 @@ export function DetailsPanel({
       <ul className="memories is-list">
         {items.map((item) => {
           const label = labelOf(item.entry);
+          const origin =
+            item.entry.kind === "grudge"
+              ? findOrigin(messages, characterId, item.entry.person, item.firstAfterMessageId)
+              : undefined;
           return (
             <MemoryEntryRow
               key={item.entryId}
               entry={item.entry}
               circle={circle}
               label={label}
+              origin={
+                origin && {
+                  text: origin.text,
+                  onShow: () => {
+                    onShowMessage(origin.id);
+                  },
+                }
+              }
               onSave={(entry: MemoryEntry) => correct({ entryId: item.entryId, entry }, "saved")}
               onDelete={() => remove(item, label)}
             />
@@ -257,7 +274,18 @@ export function DetailsPanel({
                 <p className="quiet">{t("story.details.none")}</p>
               )}
             </DetailsSection>
-            <DetailsSection title={t("story.details.grudges")}>{rows(heldFirst)}</DetailsSection>
+            <DetailsSection title={t("story.details.grudges")}>
+              {memory && grudges.length === 0 ? (
+                <p className="quiet">{t("story.details.grudgesNone", { name: self.name })}</p>
+              ) : (
+                <>
+                  {grudges.every(isForgiven) ? null : (
+                    <p className="hint">{t("story.details.grudgesHint", { name: self.name })}</p>
+                  )}
+                  {rows(heldFirst)}
+                </>
+              )}
+            </DetailsSection>
             <DetailsSection title={t("story.details.scene")}>
               {memory?.scene ? (
                 <ul className="memories">
@@ -367,9 +395,13 @@ export function DetailsPanel({
                     value={
                       appraisal.grudges?.length ? (
                         <ul>
-                          {appraisal.grudges.map(({ id: grudgeId, person, status, text }) => (
+                          {appraisal.grudges.map(({ id: grudgeId, isNew, person, status, text }) => (
                             <li key={grudgeId}>
-                              {t("story.details.appraisal.grudge", { name: personOf(person).name, status, text })}
+                              {t("story.details.appraisal.grudge", {
+                                move: isNew ? "new" : status,
+                                name: personOf(person).name,
+                                text,
+                              })}
                             </li>
                           ))}
                         </ul>
@@ -435,6 +467,20 @@ export function DetailsPanel({
 
 function signed(value: number): string {
   return value > 0 ? `+${value}` : String(value);
+}
+
+/**
+ * What led to a grudge: the last thing its person said in front of the character by the message it was first
+ * held after, or else that message, as when the character learned of it from somebody else.
+ */
+function findOrigin(
+  messages: readonly Message[],
+  characterId: string,
+  person: string,
+  firstAfterMessageId: string,
+): Message | undefined {
+  const before = messages.slice(0, messages.findIndex(({ id }) => id === firstAfterMessageId) + 1);
+  return before.findLast(({ author, heardBy }) => author === person && heardBy.includes(characterId)) ?? before.at(-1);
 }
 
 /** How many messages the character heard, or said, after `messageId`, or in all when there is none. */
