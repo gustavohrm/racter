@@ -19,6 +19,7 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
   const location = useLocation();
   const navigate = useNavigate();
   const [connect] = useState(() => readConnectResult(location.state));
+  const [imports, setImports] = useState(0);
 
   // The result is told once; reloading the page must not tell it again.
   useEffect(() => {
@@ -56,11 +57,16 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
 
       <SheetGroup id="personas-heading" title={t("settings.personas.heading")}>
         <div className="sheet">
-          <DefaultPersona />
+          {/* An import can bring the first default persona, so it is read again after each. */}
+          <DefaultPersona key={imports} />
         </div>
       </SheetGroup>
 
-      <StorageNotice />
+      <StorageNotice
+        onImport={() => {
+          setImports((count) => count + 1);
+        }}
+      />
     </div>
   );
 }

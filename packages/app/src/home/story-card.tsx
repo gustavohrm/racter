@@ -21,6 +21,7 @@ export function StoryCard({
   name,
   isLatest,
   lastMessage,
+  onExport,
   onDelete,
 }: {
   story: Story;
@@ -30,6 +31,7 @@ export function StoryCard({
   name: string;
   isLatest: boolean;
   lastMessage: Message | undefined;
+  onExport: (label: string) => void;
   onDelete: (label: string) => void;
 }) {
   const t = useT();
@@ -64,6 +66,13 @@ export function StoryCard({
       <Menu
         label={t("home.actions", { name: label })}
         items={[
+          {
+            label: t("backup.story.button"),
+            icon: "ic-phosphor-download-simple",
+            onSelect: () => {
+              onExport(label);
+            },
+          },
           {
             label: t("home.delete.confirm"),
             icon: "ic-phosphor-trash",

@@ -1,16 +1,12 @@
 import { createStore, StoreError, type Store, type StoreDriver } from "@codenhub/store";
 
-import { MemoryVersionSchema, type MemoryVersion } from "../memory/schema";
+import { MemoryVersionSchema } from "../memory/schema";
 import { CharacterSchema, MessageSchema, ModelUseSchema, PersonaSchema, StorySchema } from "../stories/schema";
 import { StorageError } from "./errors";
-import { FormatSchema, SavedKeySchema } from "./schema";
+import { checkId, checkMessage, checkStory, checkVersion } from "./ids";
+import { FORMAT_VERSION, FormatSchema, SavedKeySchema } from "./schema";
 import type { Storage } from "./types";
 
-/**
- * The version of the format everything here is stored in. A change that would make an older record fail its
- * schema raises it, and comes with the step that upgrades one, as docs/architecture.md#storage describes.
- */
-const FORMAT_VERSION = 1;
 const FORMAT_PREFIX = "meta:";
 const FORMAT_KEY = "format";
 
@@ -26,29 +22,6 @@ interface NamedRecord {
 
 function compareNames(a: NamedRecord, b: NamedRecord): number {
   return compareText(a.name, b.name) || compareText(a.id, b.id);
-}
-
-function checkId(id: string): string {
-  if (id.includes(":")) {
-    throw new TypeError("A storage id cannot contain a colon.");
-  }
-  return id;
-}
-
-function checkVersion(version: MemoryVersion) {
-  checkId(version.id);
-  checkId(version.storyId);
-  checkId(version.afterMessageId);
-  checkId(version.entryId);
-  checkId(version.characterId ?? "");
-  const { entry } = version;
-  if (entry.kind === "summary") {
-    checkId(entry.throughMessageId);
-  } else if (entry.kind === "episode") {
-    entry.messageIds.forEach(checkId);
-  } else if (entry.kind === "belief") {
-    entry.episodeIds.forEach(checkId);
-  }
 }
 
 async function getRecord<T extends { id: string }>(store: Store<T>, id: string) {
@@ -254,9 +227,8 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
         return (await listRecords(stories)).sort((a, b) => b.updatedAt - a.updatedAt || compareText(a.id, b.id));
       },
       async put(story) {
-        story.cast.forEach(({ characterId }) => checkId(characterId));
-        checkId(story.personaId);
-        await stories.set(checkId(story.id), story);
+        checkStory(story);
+        await stories.set(story.id, story);
       },
       delete: deleteStory,
       listUnreadable: () => listUnreadable(stories),
@@ -266,9 +238,8 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
         return listContents(messages(storyId), storyId);
       },
       async put(message) {
-        checkId(message.author);
-        message.heardBy.forEach(checkId);
-        await messages(message.storyId).set(checkId(message.id), message);
+        checkMessage(message);
+        await messages(message.storyId).set(message.id, message);
       },
       async delete(storyId, messageId) {
         // Memory goes first: a failure in between leaves memory behind the messages, which the next reply's

@@ -11,7 +11,7 @@ It is not built yet. The [roadmap](docs/roadmap.md) says what comes first: stori
 ## How it works
 
 - **Bring your own key.** OpenRouter first, then OpenAI, Anthropic, and Google directly. The provider bills you; Racter never touches the money. A slow-burn romance is billed per word, so it is, technically, a subscription.
-- **Everything stays local.** Stories and keys live in your browser's storage. Clear your site data and they go with it. Export lands with the first release; until then, a story lives exactly as long as your browser lets it.
+- **Everything stays local.** Stories and keys live in your browser's storage. Clear your site data and they go with it, so export a story, or all of them, to a file now and then.
 - **Your provider, your rules.** Racter adds no filter of its own. Whatever your provider allows is what you get, and what you generate is your responsibility. Adults only.
 
 ## Repository

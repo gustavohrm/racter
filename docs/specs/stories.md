@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 scope: Characters, personas, stories and their casts, directions, the screens that create, play, list, and delete them, what the model is sent, what Racter stores and where, and how it is exported.
 ---
 
@@ -122,7 +122,7 @@ Rejected: **writing in the field itself**, which the first version of this spec 
 - **A story:** the conversation, with the details panel.
 - **Personas:** every persona, with how many stories it plays in, to create, edit, and delete, and to choose the default.
 - **Models:** the tested models first, then every other, with a page for each, as [Providers](providers.md#what-racter-knows-about-a-model) describes.
-- **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the account's credits at the provider, the light or dark theme as a picture of each, the default persona with a way to the others, and the notice about where everything is stored, which also says whether the browser agreed to keep it.
+- **Settings:** the provider key, as [Providers](providers.md#keys) describes, a link to the account's credits at the provider, the light or dark theme as a picture of each, the default persona with a way to the others, and the notice about where everything is stored, which also says whether the browser agreed to keep it, with [export and import](#export-and-import) in it.
 
 A record that cannot be read is left out of its list, and the screen that would list it says how many there are: Stories, Characters, Personas, and Models each for their own, and a story for its messages and memory. Stories offers to delete the ones it cannot read, after a confirmation, because a story owns everything under it and nothing depends on it. Rejected: the same offer for characters and personas, since a story may still use one, and deleting it would break that story for good.
 
@@ -164,9 +164,15 @@ A story exists in one browser, and the browser may drop it. A file is the copy t
 - **One story,** from its menu: the story, its messages and memory, and the cast and persona it uses, so it plays on in another browser as it was.
 - **Everything,** from Settings: every character, persona, and story, the preferences, and the record of what each model did.
 - **Never the key.** A file is made to be moved and shared, and a key in it would be spent by whoever finds it. Both exports say that the key is left out, and that the file is not encrypted: anyone who has it can read the stories in it.
+- **A record that cannot be read is left out,** and the export says how many were, so that one damaged message never stands between a player and a copy of the rest. Rejected: refusing to export until everything can be read, since the player can do nothing about it, and a damaged browser is when a copy is needed most.
+- **The file is plain JSON,** with the records as they are stored. Rejected: compressing it, which would save a few megabytes on a file nobody sends often, and could no longer be opened and read without Racter.
 - The vectors that search by meaning uses are left out, and computed again when the story opens, as [Simulation](simulation.md#recall) describes.
-- **Importing** takes either file, in Settings. The whole file is checked before anything is written, against a size limit and the same schemas as what is stored, and a file that fails says so and changes nothing. A file from an older version of Racter is upgraded first, as [Architecture](../architecture.md#storage) describes.
-- **An import never changes or deletes what is already there.** A record identical to one already stored is skipped, so importing the same file twice adds nothing. One that differs, such as an older copy of a story played further since, comes in beside it as a copy, and the player deletes the one they do not want. An imported story keeps the cast and persona it came with, copied or not.
+- **Importing** takes either file, in Settings. The whole file is checked before anything is written, against a size limit and the same schemas as what is stored, and a file that fails says so and changes nothing. A picture must be held in the file itself: one at a web address would tell whoever owns the address when the story is opened. A file from an older version of Racter is upgraded first, as [Architecture](../architecture.md#storage) describes.
+- **The size limit is 100 MB,** about 150 stories of 300 messages each, and an export that would pass it makes no file: it says so, and to export the stories one at a time. Rejected: writing it anyway, which leaves the player with a backup that Racter refuses on the day it is needed.
+- **An import never changes or deletes what is already there.** A record identical to one already stored is skipped, so importing the same file twice adds nothing. One that differs, such as an older copy of a story played further since, comes in beside it as a copy, and the player deletes the one they do not want. An imported story keeps the cast and persona it came with, copied or not. A story whose character was only edited since is the same story, and is skipped.
+- **What a model did is never copied.** It happened once, so an import adds only what is not there, by its id. A copy would count the same spending twice.
+- **The preferences and the default persona only fill in what is not chosen yet.** Rejected: taking them from the file, since the choice made in this browser is the later one.
+- When the browser runs out of room halfway, what came in stays, never a story in part, and importing the file again brings in the rest.
 - The notice about where everything is stored offers the export right there.
 
 Rejected: an import that replaces what it finds, which turns restoring an old backup into losing the month since. Rejected: a file encrypted with a password, for now, since a forgotten password loses the backup at the moment it is needed.

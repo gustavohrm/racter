@@ -4,12 +4,13 @@ import { useT } from "../i18n";
 import { isStorageKept } from "../services";
 import { Glyph, HUES } from "../ui/glyph";
 import { SheetGroup, SheetRow, State } from "../ui/sheet";
+import { BackupRows } from "./backup-rows";
 
 /**
  * Says in plain words where everything lives and what deletes it, as docs/specs/stories.md#what-is-stored requires,
- * and whether this browser agreed to keep it.
+ * and whether this browser agreed to keep it, with the export that makes a copy of it right there.
  */
-export function StorageNotice() {
+export function StorageNotice({ onImport }: { onImport: () => void }) {
   const t = useT();
   const isKept = useStorageKept();
 
@@ -38,6 +39,7 @@ export function StorageNotice() {
           }
           note={t("settings.storage.space.note")}
         />
+        <BackupRows onImport={onImport} />
       </div>
     </SheetGroup>
   );

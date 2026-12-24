@@ -79,3 +79,31 @@ test("a new user connects a key, makes a persona and a character, drafts a scene
     .poll(() => chats.filter(({ step }) => step === "speak").map(({ model }) => model))
     .toEqual([STUB_MODEL.id, OTHER_STUB_MODEL.id]);
 });
+
+test("what one browser exports, another one imports", async ({ page, browser }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /accept/ }).click();
+  await page.goto("/personas");
+  await page.getByRole("button", { name: "New persona" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Sailor");
+  await page.getByRole("button", { name: "Save persona" }).click();
+  await expect(page.getByRole("list", { name: "Your personas" })).toContainText("Sailor");
+
+  await page.goto("/settings");
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/^racter-everything-\d{4}-\d{2}-\d{2}\.json$/);
+
+  const elsewhere = await browser.newContext();
+  const other = await elsewhere.newPage();
+  await other.goto("/");
+  await other.getByRole("button", { name: /accept/ }).click();
+  await other.goto("/settings");
+  const choosing = other.waitForEvent("filechooser");
+  await other.getByRole("button", { name: "Import", exact: true }).click();
+  await (await choosing).setFiles(await file.path());
+  await expect(other.getByText("Imported 1 persona.")).toBeVisible();
+  await expect(other.getByRole("link", { name: /Sailor/ })).toBeVisible();
+  await elsewhere.close();
+});

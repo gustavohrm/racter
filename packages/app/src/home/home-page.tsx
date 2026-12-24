@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import { exportStory, nameFile } from "../backup";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { useServices } from "../services";
@@ -8,12 +9,13 @@ import { noteLibraryChange } from "../shell/use-library";
 import { createPeople } from "../stories/people";
 import type { Character, Message, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
-import { confirmDeletion } from "../ui/dialogs";
+import { confirmChange, confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
 import { PageHead } from "../ui/page-head";
+import { saveFile } from "../ui/save-file";
 import { UnreadableNotice } from "../unreadable/unreadable-notice";
 import { FirstSteps } from "./first-steps";
 import { StoryCard } from "./story-card";
@@ -29,7 +31,7 @@ interface HomeData {
 /** Home: the stories, most recently played first, the last one large and quoting where it stopped. */
 export function HomePage() {
   const t = useT();
-  const { storage } = useServices();
+  const { storage, now } = useServices();
   const load = useCallback(async (): Promise<HomeData> => {
     const [stories, characters, key] = await Promise.all([
       storage.stories.list(),
@@ -50,6 +52,28 @@ export function HomePage() {
   const [problem, setProblem] = useState<string | undefined>(undefined);
   /** Gone from the page at once, while the list is read again. */
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+
+  async function exportOne(storyId: string, label: string) {
+    setProblem(undefined);
+    const title = t("backup.story.title", { name: label });
+    const confirmed = await confirmChange({
+      title,
+      message: t("backup.story.body"),
+      confirmLabel: t("backup.story.button"),
+    });
+    if (!confirmed) {
+      return;
+    }
+    try {
+      const { file, leftOut } = await exportStory(storage, storyId);
+      saveFile(file, nameFile(label, now()));
+      if (leftOut > 0) {
+        await inform({ title, message: t("backup.exported", { leftOut }) });
+      }
+    } catch (error) {
+      setProblem(toAppError(error).message);
+    }
+  }
 
   async function remove(storyId: string, label: string) {
     setProblem(undefined);
@@ -108,6 +132,7 @@ export function HomePage() {
               name={nameCast(story, data.value.characters)}
               isLatest={index === 0}
               lastMessage={data.value.lastMessage?.storyId === story.id ? data.value.lastMessage : undefined}
+              onExport={(label) => void exportOne(story.id, label)}
               onDelete={(label) => void remove(story.id, label)}
             />
           ))}
