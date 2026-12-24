@@ -21,6 +21,7 @@ it("keeps one set of levels for each person", () => {
     person,
     levels: { trust: 1, affection: 0, tension: 0 },
     quietReplies: { trust: 0, affection: 0, tension: 2 },
+    pushes: { trust: 1, affection: 0, tension: 0 },
   });
   expect(EmotionsSchema({ mood: "Calm", relationships: [toward("user"), toward("D")] }).ok).toBe(true);
   expect(EmotionsSchema({ mood: "Calm", relationships: [toward("user"), toward("user")] }).ok).toBe(false);

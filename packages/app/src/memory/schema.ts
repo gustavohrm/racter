@@ -43,17 +43,22 @@ export const SummarySchema = object({
   throughMessageId: ID,
 });
 
+/** A number of replies for each relationship level. */
+const REPLY_COUNTS = object({
+  trust: number({ int: true, min: 0, max: 1_000_000 }),
+  affection: number({ int: true, min: 0, max: 1_000_000 }),
+  tension: number({ int: true, min: 0, max: 1_000_000 }),
+});
+
 /** What a character feels toward one person: the user's character, or another member of the cast. */
 export const FeelingsSchema = object({
   /** `USER`, or a character's id. */
   person: ID,
   levels: RelationshipSchema,
   /** For each level, how many replies in a row proposed no change to it, which drives drift to temperament. */
-  quietReplies: object({
-    trust: number({ int: true, min: 0, max: 1_000_000 }),
-    affection: number({ int: true, min: 0, max: 1_000_000 }),
-    tension: number({ int: true, min: 0, max: 1_000_000 }),
-  }),
+  quietReplies: REPLY_COUNTS,
+  /** For each level, how many replies have pushed it away from the middle since it last moved. */
+  pushes: REPLY_COUNTS,
 });
 export type Feelings = Infer<typeof FeelingsSchema>;
 

@@ -19,6 +19,9 @@ export const MAX_RELATIONSHIP_CHANGE = 1;
 /** After this many replies in a row with no change proposed for a level, it moves one step toward temperament. */
 export const DRIFT_AFTER_QUIET_REPLIES = 6;
 
+/** The same for a level at either end of its scale, so an extreme passes sooner than what leads to it. */
+export const DRIFT_FROM_END_AFTER_QUIET_REPLIES = 2;
+
 /** Beliefs are written and revised once every this many replies. */
 export const BELIEF_REVISION_INTERVAL = 5;
 
@@ -69,6 +72,7 @@ export interface SimulationValues {
   minRecentMessages: number;
   maxRelationshipChange: number;
   driftAfterQuietReplies: number;
+  driftFromEndAfterQuietReplies: number;
   beliefRevisionInterval: number;
   maxRecallQueries: number;
   recalledMemories: number;
@@ -89,6 +93,7 @@ export const STARTING_VALUES: Readonly<SimulationValues> = Object.freeze({
   minRecentMessages: MIN_RECENT_MESSAGES,
   maxRelationshipChange: MAX_RELATIONSHIP_CHANGE,
   driftAfterQuietReplies: DRIFT_AFTER_QUIET_REPLIES,
+  driftFromEndAfterQuietReplies: DRIFT_FROM_END_AFTER_QUIET_REPLIES,
   beliefRevisionInterval: BELIEF_REVISION_INTERVAL,
   maxRecallQueries: MAX_RECALL_QUERIES,
   recalledMemories: RECALLED_MEMORIES,

@@ -156,6 +156,7 @@ describe("a grudge", () => {
               person: USER,
               levels: { trust: -2, affection: 0, tension: 2 },
               quietReplies: { trust: 0, affection: 0, tension: 0 },
+              pushes: { trust: 0, affection: 0, tension: 0 },
             },
           ],
         },

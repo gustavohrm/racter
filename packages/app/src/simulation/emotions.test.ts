@@ -18,13 +18,14 @@ import {
 const BOUNDED: EmotionRules = {
   maxChange: STARTING_VALUES.maxRelationshipChange,
   driftAfterQuietReplies: STARTING_VALUES.driftAfterQuietReplies,
+  driftFromEndAfterQuietReplies: STARTING_VALUES.driftFromEndAfterQuietReplies,
   isBounded: true,
 };
 const REST = { trust: 0, affection: 0, tension: 0 };
 const NO_CHANGE = { trust: 0, affection: 0, tension: 0 };
 
 function feelings(person: string, levels: Relationship, quiet = 0) {
-  return { person, levels, quietReplies: { trust: quiet, affection: quiet, tension: quiet } };
+  return { person, levels, quietReplies: { trust: quiet, affection: quiet, tension: quiet }, pushes: REST };
 }
 
 function emotions(levels: Relationship, quiet = 0): Emotions {
@@ -63,6 +64,48 @@ describe("emotions", () => {
     expect(next.mood).toBe("Shaken");
   });
 
+  /** The trust after each of `changes`, one a reply, starting from `from`. */
+  function playTrust(from: number, changes: readonly number[], rest: Relationship = REST): number[] {
+    let state = emotions({ trust: from, affection: 0, tension: 0 });
+    return changes.map((trust) => {
+      state = applyEmotionProposal(state, { person: USER, change: { ...NO_CHANGE, trust }, mood: "" }, rest, BOUNDED);
+      return toward(state).levels.trust;
+    });
+  }
+
+  it.each([
+    { name: "up", changes: [1, 1, 1, 1, 1, 1], levels: [1, 1, 2, 2, 2, 3] },
+    { name: "down", changes: [-1, -1, -1, -1, -1, -1], levels: [-1, -1, -2, -2, -2, -3] },
+  ])("takes one more reply for each step $name away from the middle", ({ changes, levels }) => {
+    expect(playTrust(0, changes)).toEqual(levels);
+  });
+
+  it.each([
+    { from: 3, changes: [-1, -1, -1], levels: [2, 1, 0] },
+    { from: -3, changes: [1, 1, 1], levels: [-2, -1, 0] },
+  ])("takes one reply for each step back toward the middle from $from", ({ from, changes, levels }) => {
+    expect(playTrust(from, changes)).toEqual(levels);
+  });
+
+  it("keeps what pushed a level through a reply that does not, and loses it to one that pushes back", () => {
+    expect(playTrust(1, [1, 0, 1])).toEqual([1, 1, 2]);
+    expect(playTrust(2, [1, 1, -1, 1, 1])).toEqual([2, 2, 1, 1, 2]);
+  });
+
+  it("starts over what pushed a level once the level drifts", () => {
+    const quiet = Array.from({ length: STARTING_VALUES.driftAfterQuietReplies }, () => 0);
+    expect(playTrust(2, [1, 1, ...quiet, 1, 1]).slice(-3)).toEqual([1, 1, 2]);
+  });
+
+  it("keeps what pushed a level that rests where it is, however many quiet replies go by", () => {
+    const quiet = Array.from({ length: 2 * STARTING_VALUES.driftAfterQuietReplies }, () => 0);
+    expect(playTrust(1, [1, ...quiet, 1], { ...REST, trust: 1 }).slice(-2)).toEqual([1, 2]);
+  });
+
+  it("does not store up pushes past the end of the scale", () => {
+    expect(playTrust(3, [1, 1, 1, -1, 1, 1, 1])).toEqual([3, 3, 3, 2, 2, 2, 3]);
+  });
+
   it("keeps every level on the scale", () => {
     const next = applyEmotionProposal(
       emotions({ trust: 3, affection: -3, tension: 0 }),
@@ -91,18 +134,19 @@ describe("emotions", () => {
         person: "B",
         levels: { trust: -1, affection: 0, tension: 1 },
         quietReplies: { trust: 0, affection: 1, tension: 0 },
+        pushes: REST,
       },
     ]);
 
     const second = applyEmotionProposal(
       first,
-      { person: "B", change: { trust: -1, affection: 0, tension: 0 }, mood: "" },
+      { person: "B", change: { trust: 1, affection: 0, tension: 0 }, mood: "" },
       REST,
       BOUNDED,
     );
     expect(second.relationships.map(({ person, levels }) => [person, levels.trust])).toEqual([
       [USER, 0],
-      ["B", -2],
+      ["B", 0],
     ]);
   });
 
@@ -113,13 +157,21 @@ describe("emotions", () => {
   });
 
   it("drifts a quiet level one step toward temperament after six quiet replies, and not before", () => {
-    let state = emotions({ trust: 3, affection: 0, tension: 0 });
-    const history: number[] = [];
-    for (let reply = 0; reply < 12; reply++) {
-      state = applyEmotionProposal(state, { person: USER, change: NO_CHANGE, mood: "" }, REST, BOUNDED);
-      history.push(toward(state).levels.trust);
-    }
-    expect(history).toEqual([3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 1]);
+    const quiet = Array.from({ length: 12 }, () => 0);
+    expect(playTrust(2, quiet)).toEqual([2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0]);
+  });
+
+  it.each([
+    { from: 3, levels: [3, 2, 2, 2, 2, 2, 2, 1] },
+    { from: -3, levels: [-3, -2, -2, -2, -2, -2, -2, -1] },
+  ])("leaves the end at $from after two quiet replies", ({ from, levels }) => {
+    const quiet = levels.map(() => 0);
+    expect(playTrust(from, quiet)).toEqual(levels);
+  });
+
+  it("stays at an end that is the character's own temperament", () => {
+    const quiet = Array.from({ length: 12 }, () => 0);
+    expect(playTrust(3, quiet, { ...REST, trust: 3 })).toEqual(quiet.map(() => 3));
   });
 
   it("restarts the count of quiet replies when a level changes", () => {
@@ -144,6 +196,9 @@ describe("emotions", () => {
       rules,
     );
     expect(toward(changed).levels).toEqual({ trust: 3, affection: -3, tension: 0 });
+    const nearTheEnd = emotions({ trust: 2, affection: 0, tension: 0 });
+    const pushed = { person: USER, change: { trust: 1, affection: 0, tension: 0 }, mood: "" };
+    expect(toward(applyEmotionProposal(nearTheEnd, pushed, REST, rules)).levels.trust).toBe(3);
     let quiet = changed;
     for (let reply = 0; reply < 10; reply++) {
       quiet = applyEmotionProposal(quiet, { person: USER, change: NO_CHANGE, mood: "" }, REST, rules);

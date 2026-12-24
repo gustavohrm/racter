@@ -261,6 +261,7 @@ describe("who heard a message", () => {
 describe("the details of a cast", () => {
   const levels = { trust: 0, affection: 0, tension: 0 };
   const quietReplies = levels;
+  const pushes = levels;
 
   it("open on who spoke last, and show one memory at a time", async () => {
     const { services } = await setup({ messages: [OPENING, QUESTION, ANSWER] });
@@ -296,7 +297,7 @@ describe("the details of a cast", () => {
         entryId: "emotions",
         characterId: "C",
         afterMessageId: OPENING.id,
-        entry: { kind: "emotions", mood: "Calm", relationships: [{ person: USER, levels, quietReplies }] },
+        entry: { kind: "emotions", mood: "Calm", relationships: [{ person: USER, levels, quietReplies, pushes }] },
       }),
     ]);
     const panel = await openDetails();

@@ -68,6 +68,7 @@ const Values = object({
   minRecentMessages: Count,
   maxRelationshipChange: Count,
   driftAfterQuietReplies: Count,
+  driftFromEndAfterQuietReplies: Count,
   beliefRevisionInterval: Count,
   maxRecallQueries: Count,
   recalledMemories: Count,
