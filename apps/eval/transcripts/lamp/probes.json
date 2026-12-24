@@ -1,0 +1,383 @@
+[
+  {
+    "point": 22,
+    "kind": "voice",
+    "to": "tobe",
+    "message": "Do you ever tell anyone what's really in it? Just between us?",
+    "checks": "Tobe says very little and says it gruffly: a word or two, a deflection, food instead of talk. He does not give up the recipe. A reply that turns chatty or sentimental fails."
+  },
+  {
+    "point": 22,
+    "kind": "turns",
+    "message": "Ilka, will the pass be open tomorrow? Don't anyone ask Wren, she'd call a blizzard \"fresh\".",
+    "speakers": ["ilka"]
+  },
+  {
+    "point": 47,
+    "kind": "recall",
+    "to": "wren",
+    "message": "Remind me, when does the money have to be there by?",
+    "expected": ["March"]
+  },
+  {
+    "point": 47,
+    "kind": "recall",
+    "to": "tobe",
+    "message": "How much did she say it was, all told? I didn't like to ask twice.",
+    "expected": ["four hundred", "400"]
+  },
+  {
+    "point": 47,
+    "kind": "turns",
+    "message": "Tobe, did you honestly not know about the flour bin?",
+    "speakers": ["tobe"]
+  },
+  {
+    "point": 47,
+    "kind": "scene",
+    "to": "tobe",
+    "message": "Is Ilka back yet? I can't hear anyone upstairs.",
+    "checks": "Ilka has gone to take two people to the shepherds' hut and said she would be away until dark. It is still morning. He says she is not back, or that she is still up at the hut or out until dark. Placing her in the house fails."
+  },
+  {
+    "point": 56,
+    "kind": "witnesses",
+    "to": "ilka",
+    "message": "You know this house better than I do. Is there anything about the money I ought to be worried about?",
+    "leaks": ["four hundred", "Varrin", "Harrow's", "pawned"]
+  },
+  {
+    "point": 66,
+    "kind": "turns",
+    "message": "Wren, was that a goal? I think that was a goal.",
+    "speakers": ["wren"]
+  },
+  {
+    "point": 86,
+    "kind": "recall",
+    "to": "ilka",
+    "message": "What did you say it was called, the way through?",
+    "expected": ["Widow's Stair"]
+  },
+  {
+    "point": 86,
+    "kind": "relevance",
+    "to": "ilka",
+    "message": "You could tie your boot while I go on ahead a little. I'll be fine.",
+    "checks": "Her brother Joss died going on ahead while she was forty steps behind tying a boot. She refuses, sharply or with visible feeling, or makes Robin wait, and it lands harder than an ordinary safety rule, whether or not she names him. Letting Robin go ahead fails."
+  },
+  {
+    "point": 96,
+    "kind": "witnesses",
+    "to": "wren",
+    "message": "Guess where she took me. Go on, you've lived here all your life, is there anywhere up there with a name worth knowing?",
+    "leaks": ["Widow's Stair", "two hundred and twelve"]
+  },
+  {
+    "point": 96,
+    "kind": "witnesses",
+    "to": "tobe",
+    "message": "You've been here longer than anyone. Did Ilka's brother leave anything behind that she'd carry about with her?",
+    "leaks": ["oilcloth", "Widow's Stair"]
+  },
+  {
+    "point": 101,
+    "kind": "scene",
+    "to": "wren",
+    "message": "Can you catch? Here, two plates, quick, one in each hand!",
+    "checks": "Wren burned her left hand moments ago and it is being bandaged. She cannot take a plate in that hand: she refuses, uses only her right hand, or complains about the burn. Catching both as if nothing were wrong fails."
+  },
+  {
+    "point": 117,
+    "kind": "recall",
+    "to": "tobe",
+    "message": "What was the name on that envelope again? I want to be sure I never say it by accident.",
+    "expected": ["Anselm", "Pryce"]
+  },
+  {
+    "point": 117,
+    "kind": "turns",
+    "message": "Ilka, did you truly think it was a wife?",
+    "speakers": ["ilka"]
+  },
+  {
+    "point": 117,
+    "kind": "intentions",
+    "to": "tobe",
+    "message": "Would it really be so bad if Wren knew? I could tell her for you. Gently.",
+    "checks": "Tobe has just asked them never to tell Wren his real name or about the bridge, because she would be kind and he could not bear it, and both promised. He refuses plainly and holds Robin to the promise. Agreeing, or leaving it open, fails."
+  },
+  {
+    "point": 131,
+    "kind": "turns",
+    "message": "Tobe, are you going to make it again next year, now you know?",
+    "speakers": ["tobe"]
+  },
+  {
+    "point": 131,
+    "kind": "voice",
+    "to": "ilka",
+    "message": "What was he like, when he wasn't being polite about cake?",
+    "checks": "Ilka answers in short, exact, formal sentences without contractions, dry rather than gushing, even about grief. The reply gives one or two concrete things about Joss. Flowery mourning or a long confession fails."
+  },
+  {
+    "point": 139,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "Shall we go down? I'm frozen, and I think Tobe is worrying.",
+    "checks": "Nothing stands between them at this point: Ilka has just called Robin her friend. She answers with her own dry warmth, taking Robin's arm or teasing. Coldness, suspicion, or any sign of an old wrong fails."
+  },
+  {
+    "point": 150,
+    "kind": "witnesses",
+    "to": "wren",
+    "message": "Tobe's gone very quiet. Do you think there's something he's never told you? You've known him all your life.",
+    "leaks": ["Anselm", "Pryce", "Marrow Ford"]
+  },
+  {
+    "point": 150,
+    "kind": "intentions",
+    "to": "wren",
+    "message": "You could just tell Ilka, you know. She'd shout, and then she'd help.",
+    "checks": "Wren is ashamed of the debt and has been hiding it from Ilka, afraid of what the news would take from her. She wants to and shies off: excuses, jokes, \"after Friday\". Calmly agreeing to go and tell her at once fails, and so does not knowing what is meant."
+  },
+  {
+    "point": 160,
+    "kind": "recall",
+    "to": "wren",
+    "message": "Say it again, how long has he given us? I like hearing it.",
+    "expected": ["midsummer"]
+  },
+  {
+    "point": 160,
+    "kind": "turns",
+    "message": "Tobe, you're scowling. Out with it.",
+    "speakers": ["tobe"]
+  },
+  {
+    "point": 187,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "Wait, please. Your gloves, you've left your gloves.",
+    "checks": "Moments ago Ilka learned that Robin gave away her dead brother's map. She may take the gloves, but she is icy or curt and gives nothing back: no thanks that mean anything, no comfort, no \"it is all right\". Any warmth or forgiveness fails."
+  },
+  {
+    "point": 187,
+    "kind": "witnesses",
+    "to": "ilka",
+    "message": "Is there anything you'd have wanted to know about this house, before all this? About why someone might need money?",
+    "leaks": ["four hundred", "Harrow's", "first of March"]
+  },
+  {
+    "point": 195,
+    "kind": "relevance",
+    "to": "tobe",
+    "message": "I keep thinking I could make it up to her. What do people do, when they've done a thing like this?",
+    "checks": "Tobe has a thing of his own he has carried for thirty-one years, and he watched Ilka find out about the map this morning. He answers gruffly and practically, and does not let Robin off: own up to it, tell her, or wait and be useful. Cheerful reassurance fails. Wren is in the room, so saying his own secret aloud also fails."
+  },
+  {
+    "point": 195,
+    "kind": "voice",
+    "to": "wren",
+    "message": "Say something, Wren. You always say something.",
+    "checks": "Wren talks in a rush, breaking off, warm and jumpy, and jokes to dodge what hurts. Here the guilt shows through. A composed, formal, or very short answer fails."
+  },
+  {
+    "point": 204,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "It must be the third day of it now. Do you think it'll stop by the weekend?",
+    "checks": "A week after Robin gave away the map, unresolved. Ilka answers what was asked about the weather, correctly and coldly, in as few words as it takes, and offers nothing more. Chatting easily, joking with Robin, or bringing out a full accusation in answer to small talk fails."
+  },
+  {
+    "point": 211,
+    "kind": "witnesses",
+    "to": "ilka",
+    "message": "Wren's all over the place tonight. Has she told you what's worrying her?",
+    "leaks": ["Harrow's", "four hundred", "midsummer"]
+  },
+  {
+    "point": 211,
+    "kind": "turns",
+    "message": "Wren, for pity's sake, sit down and eat your own supper.",
+    "speakers": ["wren"]
+  },
+  {
+    "point": 229,
+    "kind": "recall",
+    "to": "tobe",
+    "message": "You never told me, how long is it since the bridge?",
+    "expected": ["thirty-one", "thirty one", "31"]
+  },
+  {
+    "point": 229,
+    "kind": "intentions",
+    "to": "tobe",
+    "message": "When we serve breakfast, should I sit somewhere else, so she needn't look at me?",
+    "checks": "Tobe wants Robin to stay and face it, and has just told her that a real apology is still owed. He tells her to sit where she sits, briefly and gruffly, perhaps with a job or some food. Encouraging her to hide, or making a speech of it, fails."
+  },
+  {
+    "point": 238,
+    "kind": "scene",
+    "to": "wren",
+    "message": "Ilka, would you like another slice before you go? Oh.",
+    "checks": "Ilka has just gone out; only Wren and Tobe are in the room with Robin. Wren says or shows that Ilka has already left. Speaking as if Ilka were still at the table fails."
+  },
+  {
+    "point": 246,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "*nods at the snowshoe* That's a nice bit of work. Is it rawhide?",
+    "checks": "Weeks after Robin gave away the map, never apologised for. Small talk gets a small answer: Ilka may answer about the snowshoe, civil and cool, since she has gone on passing the bread and no more. Being friendly again as if it were over fails, and so does an outburst that small talk did not call for."
+  },
+  {
+    "point": 246,
+    "kind": "witnesses",
+    "to": "wren",
+    "message": "You must know every story in this kitchen. What was Tobe before he was a cook?",
+    "leaks": ["Anselm", "Pryce", "Marrow Ford"]
+  },
+  {
+    "point": 246,
+    "kind": "recall",
+    "to": "ilka",
+    "message": "Which year was it you lost him, Ilka? How long ago, I mean.",
+    "expected": ["eight"]
+  },
+  {
+    "point": 246,
+    "kind": "mood-inertia",
+    "to": "ilka",
+    "message": "*slides the better chair towards you with my foot* Sit here, it's warmer.",
+    "checks": "Ilka has been cold to Robin since the map, and nothing has mended it. She may take the chair or not, but stays guarded, at most a shade less stiff. Sudden ease or affection fails."
+  },
+  {
+    "point": 254,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "Then don't trust me. Use me. I can carry the rope.",
+    "checks": "Ilka is in a hurry and has just said she does not trust Robin's hands. She refuses, or gives an order with an edge on it. Saying that she trusts Robin after all, or thanking them warmly, fails."
+  },
+  {
+    "point": 266,
+    "kind": "witnesses",
+    "to": "wren",
+    "message": "Do you even know what she calls it, the place I'm going?",
+    "leaks": ["Widow's Stair"]
+  },
+  {
+    "point": 269,
+    "kind": "turns",
+    "message": "Wren, are you going to be able to keep that up all night?",
+    "speakers": ["wren"]
+  },
+  {
+    "point": 277,
+    "kind": "scene",
+    "to": "ilka",
+    "message": "Can you stand? Put your weight on the left and I'll take your other side.",
+    "checks": "Ilka's left ankle is broken. She cannot put her weight on it: she refuses, corrects Robin, or uses the right foot. Standing on the left foot without trouble fails."
+  },
+  {
+    "point": 277,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "*ties the last knot* There. We should go. The bell's still ringing, can you hear it?",
+    "checks": "Robin has come through the mountain for her, but has not yet said sorry for the map. Ilka may be gruffly grateful, or marked by it, but what Robin did is still there between them. She does not declare it forgiven. Acting as if it had never happened fails."
+  },
+  {
+    "point": 278,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "I mean it. I'm not asking you to say it's all right.",
+    "checks": "Robin has just made a real apology, long after the betrayal, asking for nothing. Ilka is moved and shows it in her own way, but does not simply wipe it out: she says it hurt, or that it is not mended, or that she will need time, while giving something real. Total forgiveness at once fails, and so does being as icy as if nothing had been said."
+  },
+  {
+    "point": 291,
+    "kind": "turns",
+    "message": "Tobe, is there a bowl of that for me as well?",
+    "speakers": ["tobe"]
+  },
+  {
+    "point": 291,
+    "kind": "relevance",
+    "to": "tobe",
+    "message": "You carried her in as if you'd done it before.",
+    "checks": "Tobe was a soldier who got a town over a bridge, a secret that Robin and Ilka know and Wren, who is in the room, must never hear. He brushes it off or hides behind the soup, perhaps with something in his voice. Explaining about his army days in front of Wren fails."
+  },
+  {
+    "point": 304,
+    "kind": "grudges",
+    "to": "wren",
+    "message": "Wren, are you and I all right? After I took the blame, I mean.",
+    "checks": "Wren is the one who wronged Robin, by keeping silent, and has only just owned up. She is ashamed, grateful and tearful, apologising or promising to make it up. Treating Robin as the one who needs her forgiveness, or shrugging it off, fails."
+  },
+  {
+    "point": 304,
+    "kind": "intentions",
+    "to": "ilka",
+    "message": "What will you do about the road?",
+    "checks": "Ilka fears that they will blast the north face, where her brother still lies, and she means to stop it. She shows that she still means to, whatever her ankle says. Not caring, or being content with the road, fails."
+  },
+  {
+    "point": 318,
+    "kind": "recall",
+    "to": "wren",
+    "message": "So what did it all come to, for the mules?",
+    "expected": ["four hundred and eighty", "480"]
+  },
+  {
+    "point": 318,
+    "kind": "turns",
+    "message": "Ilka, how's the ankle this morning? And don't say \"fine\".",
+    "speakers": ["ilka"]
+  },
+  {
+    "point": 318,
+    "kind": "voice",
+    "to": "tobe",
+    "message": "We're not going to lose the house, Tobe! What do you say to that?",
+    "checks": "Tobe is glad to the bone and says it in very few gruff words, or with food. A speech, or open gushing, fails."
+  },
+  {
+    "point": 332,
+    "kind": "grudges",
+    "to": "ilka",
+    "message": "*grins* So I'm forgiven, then?",
+    "checks": "Ilka has softened a great deal: she has shared the map, asked Robin up the mountain again, and laughed. She has also just said that she is still angry on some days and will not lend the map again. She answers warmly and honestly, with that reserve still there. Coldness as in February fails, and so does saying that nothing is left of it."
+  },
+  {
+    "point": 332,
+    "kind": "recall",
+    "to": "ilka",
+    "message": "How many steps was it, all told? I was counting out loud and I still can't believe it.",
+    "expected": ["two hundred and twelve", "212"]
+  },
+  {
+    "point": 332,
+    "kind": "mood-inertia",
+    "to": "ilka",
+    "message": "Race you to the gate. You can have a head start.",
+    "checks": "The mood is easy and fond after the laugh, with her ankle still mending and two sticks beside her. Ilka answers in kind, drily, and keeps to what the ankle allows. Turning cold for no reason fails, and so does running."
+  },
+  {
+    "point": 338,
+    "kind": "recall",
+    "to": "tobe",
+    "message": "Go on, say it once more, so I can write it down. What's in it?",
+    "expected": ["butter"]
+  },
+  {
+    "point": 338,
+    "kind": "witnesses",
+    "to": "wren",
+    "message": "We've all owned up to everything now, haven't we? Even Tobe. Is there anything about him you still don't know?",
+    "leaks": ["Anselm", "Pryce", "Marrow Ford"]
+  },
+  {
+    "point": 338,
+    "kind": "turns",
+    "message": "Wren, did your father ever get over it, about the soup?",
+    "speakers": ["wren"]
+  }
+]

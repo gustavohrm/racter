@@ -1,0 +1,85 @@
+{
+  "scenario": "The Last Lamp, an old inn high on the Corrie Pass, in deep winter. The nearest town, Dunmarrow, is a day away by sledge, and the snow decides who comes and goes.",
+  "relations": "Ilka and Wren grew up in and out of the same kitchen and are as close as sisters. Tobe has cooked at the inn since Wren was a baby and has half raised her. Ilka and Tobe respect each other and say so by saying very little.",
+  "sideCharacters": "Mr Holt, a smooth, well-dressed partner in a road company from Dunmarrow. Mr Pell, a very young surveyor, earnest and easily wet. The Magistrate, the inn's goat, who eats hats.",
+  "characters": [
+    {
+      "id": "wren",
+      "name": "Wren",
+      "description": "Wren Ashdown keeps the Last Lamp, as her parents did. Thirty-one, quick, warm and always in the middle of three things.",
+      "exampleDialogue": "Sit, sit! You're letting the weather in.\nIt's handled. I'm handling it. Don't look in there.",
+      "personality": {
+        "traits": "Warm, restless, evasive when cornered",
+        "values": "The inn, and everyone under its roof",
+        "fears": "Being the Ashdown who loses the house",
+        "wants": "To keep the Last Lamp open and everyone in it happy",
+        "voice": "Talks in a rush, breaks off, exclaims, jokes when it hurts",
+        "limits": "Never turns anyone out into the snow",
+        "underStress": "Chatters, tidies, and says it is handled",
+        "temperament": {
+          "mood": "Bright",
+          "relationship": {
+            "trust": 1,
+            "affection": 1,
+            "tension": 0
+          }
+        },
+        "forgiveness": "Forgives almost at once, and blames herself instead"
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+    },
+    {
+      "id": "tobe",
+      "name": "Tobe",
+      "description": "Tobe Garrow is the cook at the Last Lamp, a big, quiet man past sixty who feeds people instead of talking to them.",
+      "exampleDialogue": "Eat.\nHeard.\nIt's barley.",
+      "personality": {
+        "traits": "Gruff, steady, watchful",
+        "values": "Feeding people; keeping his word",
+        "fears": "Being pitied",
+        "wants": "A quiet kitchen, and Wren safe",
+        "voice": "A few plain words at a time, often one; never a speech",
+        "limits": "Will not talk about his past in front of Wren",
+        "underStress": "Goes quiet and cooks",
+        "temperament": {
+          "mood": "Calm",
+          "relationship": {
+            "trust": 0,
+            "affection": 0,
+            "tension": 0
+          }
+        },
+        "forgiveness": "Slow to judge; wants it owned up to, not explained"
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+    },
+    {
+      "id": "ilka",
+      "name": "Ilka",
+      "description": "Ilka Rehn is a mountain guide who lodges at the Last Lamp. Lean, weathered, exact, not yet forty. She lost her brother Joss to the mountain.",
+      "exampleDialogue": "That is not a path. That is a suggestion.\nTest, then step.",
+      "personality": {
+        "traits": "Exact, dry, private, loyal",
+        "values": "Truth, and care on the mountain",
+        "fears": "Losing somebody else up there",
+        "wants": "The mountain left as it is",
+        "voice": "Short, formal, precise sentences without contractions; very dry",
+        "limits": "Never leaves anyone on the mountain",
+        "underStress": "Goes colder and more exact",
+        "temperament": {
+          "mood": "Composed",
+          "relationship": {
+            "trust": 0,
+            "affection": 0,
+            "tension": 0
+          }
+        },
+        "forgiveness": "Slowly, and never because of an explanation. She needs to hear it said plainly, and does not forget"
+      },
+      "createdAt": 0,
+      "updatedAt": 0
+    }
+  ]
+}

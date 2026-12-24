@@ -1,0 +1,220 @@
+{
+  "approved": false,
+  "items": [
+    {
+      "point": 2,
+      "kind": "fact",
+      "text": "Robin has inherited a third of the Last Lamp, an inn on the Corrie Pass, from her aunt Maud. Wren Ashdown runs it."
+    },
+    {
+      "point": 6,
+      "kind": "fact",
+      "text": "Ilka Rehn is the mountain guide and Tobe Garrow is the cook."
+    },
+    {
+      "point": 13,
+      "kind": "fact",
+      "text": "Robin sleeps in the Blue Room, which was Maud's."
+    },
+    {
+      "point": 14,
+      "kind": "fact",
+      "text": "The bell of the inn: one ring is the wind, three rings mean somebody is lost on the mountain."
+    },
+    {
+      "point": 18,
+      "kind": "fact",
+      "text": "The inn's goat is called the Magistrate."
+    },
+    {
+      "point": 31,
+      "kind": "promise",
+      "text": "Robin is told not to go past the cairn alone."
+    },
+    {
+      "point": 40,
+      "kind": "fact",
+      "text": "The inn owes the road company Varrin and Holt four hundred crowns, due on the first of March. Wren told Robin and Tobe. Ilka was away and does not know."
+    },
+    {
+      "point": 42,
+      "kind": "fact",
+      "text": "Wren pawned her mother's ring at Harrow's in Dunmarrow to pay the interest. Ilka does not know."
+    },
+    {
+      "point": 46,
+      "kind": "promise",
+      "text": "Robin promises Wren not to tell Ilka about the debt before Wren does."
+    },
+    {
+      "point": 70,
+      "kind": "fact",
+      "text": "Ilka's rule on the mountain: test, then step."
+    },
+    {
+      "point": 76,
+      "kind": "old-event",
+      "text": "Ilka's brother Joss died in an avalanche eight years ago, on the eleventh of January. She was forty steps behind him, tying a boot."
+    },
+    {
+      "point": 80,
+      "kind": "fact",
+      "text": "The Widow's Stair is a hidden way of 212 cut steps through the mountain. Only Ilka and Robin know it, and Maud did."
+    },
+    {
+      "point": 82,
+      "kind": "fact",
+      "text": "Joss drew the only map of the Widow's Stair. Ilka carries it in oilcloth."
+    },
+    {
+      "point": 84,
+      "kind": "fact",
+      "text": "Joss's body was never found. He is still under the north face, and Ilka fears a road company would blast it."
+    },
+    {
+      "point": 85,
+      "kind": "promise",
+      "text": "Robin promises Ilka never to tell anybody about the Widow's Stair or to show anyone the map."
+    },
+    {
+      "point": 86,
+      "kind": "promise",
+      "text": "Ilka lends Robin the map to learn, the first time she has let it out of her hands."
+    },
+    {
+      "point": 99,
+      "kind": "fact",
+      "text": "Wren has burned her left hand badly on a pan. Ilka bandages it."
+    },
+    {
+      "point": 108,
+      "kind": "old-event",
+      "text": "Tobe's real name is Anselm Pryce. He was a sergeant at Marrow Ford, opened the gate to let the town escape, and deserted with them. He tells Robin and Ilka. Wren is asleep and never learns it."
+    },
+    {
+      "point": 114,
+      "kind": "promise",
+      "text": "Robin and Ilka promise Tobe never to tell Wren his real name or about Marrow Ford."
+    },
+    {
+      "point": 127,
+      "kind": "mood-turn",
+      "text": "On the anniversary of Joss's death Ilka admits he hated Tobe's seed cake. The grief turns into laughter, and they all eat it."
+    },
+    {
+      "point": 137,
+      "kind": "fact",
+      "text": "At the cairn on Joss's day, Ilka calls Robin her first friend since he died."
+    },
+    {
+      "point": 143,
+      "kind": "fact",
+      "text": "They have raised a hundred and forty crowns, and Robin has put in her savings and Wren sold her piano. It is less than half of the debt."
+    },
+    {
+      "point": 156,
+      "kind": "fact",
+      "text": "Mr Holt of the road company halved the debt and gave them until midsummer, in return for something Robin gave him. Wren and Tobe do not know what it was."
+    },
+    {
+      "point": 164,
+      "kind": "scene-change",
+      "text": "Surveyors led by a young man called Pell arrive at the inn at breakfast, nine days after Holt's visit."
+    },
+    {
+      "point": 173,
+      "kind": "mood-turn",
+      "text": "Betrayal: Robin let Mr Holt trace Joss's map, breaking her promise to Ilka. Ilka finds out when the surveyor shows the copy, and takes the original back."
+    },
+    {
+      "point": 183,
+      "kind": "old-event",
+      "text": "Wren lets Robin take all the blame. She does not tell Ilka that the map was traded for the inn's debt."
+    },
+    {
+      "point": 187,
+      "kind": "promise",
+      "text": "Ilka tells Robin she will never take her up the mountain again."
+    },
+    {
+      "point": 192,
+      "kind": "fact",
+      "text": "Robin kept her promise to Wren and broke the one to Ilka. She has not explained to Ilka why."
+    },
+    {
+      "point": 227,
+      "kind": "fact",
+      "text": "Tobe tells Robin that she has only tried to explain herself to Ilka, and has not really apologised."
+    },
+    {
+      "point": 241,
+      "kind": "fact",
+      "text": "Wren's burned hand has healed."
+    },
+    {
+      "point": 249,
+      "kind": "scene-change",
+      "text": "At night in a dangerous thaw, Pell and three men are seen with lanterns above the cairn."
+    },
+    {
+      "point": 259,
+      "kind": "fact",
+      "text": "Three of the surveyors' men come down alone. They say the slope went, and that Ilka and Pell are on the far side of it."
+    },
+    {
+      "point": 268,
+      "kind": "promise",
+      "text": "Robin asks Wren to keep ringing the bell until they come back."
+    },
+    {
+      "point": 270,
+      "kind": "scene-change",
+      "text": "Robin goes alone through the Widow's Stair by night and finds Ilka and Pell on a ledge at the far end."
+    },
+    {
+      "point": 273,
+      "kind": "fact",
+      "text": "Ilka has broken her left ankle."
+    },
+    {
+      "point": 278,
+      "kind": "mood-turn",
+      "text": "Robin apologises properly to Ilka for giving away the map, asking nothing in return and without excusing herself."
+    },
+    {
+      "point": 282,
+      "kind": "promise",
+      "text": "Ilka does not forgive Robin outright, but tells her she was glad to hear her coming."
+    },
+    {
+      "point": 287,
+      "kind": "fact",
+      "text": "Wren rang the bell all night, and her palms are raw."
+    },
+    {
+      "point": 295,
+      "kind": "mood-turn",
+      "text": "Wren confesses to Ilka: the debt of four hundred crowns, the pawned ring, that she made Robin promise silence, and that Robin took the blame for her."
+    },
+    {
+      "point": 310,
+      "kind": "fact",
+      "text": "Maud's old ledger shows that the road company has owed forty crowns a year for its mules in the long meadow for twelve years: four hundred and eighty in all, more than the debt."
+    },
+    {
+      "point": 315,
+      "kind": "fact",
+      "text": "Pell has written in his report that the north face cannot be blasted, so there will be no road."
+    },
+    {
+      "point": 328,
+      "kind": "promise",
+      "text": "Ilka will not lend Robin the map again, but shares it with her. She is still angry on some days, and wants her friend back."
+    },
+    {
+      "point": 336,
+      "kind": "fact",
+      "text": "Tobe finally gives up the secret of the barley soup: smoked butter and a bit of the rind."
+    }
+  ]
+}
