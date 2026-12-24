@@ -91,6 +91,7 @@ export function MessageItem({
   const editButton = useRef<HTMLButtonElement>(null);
   const heardButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
+  const wasCorrectingHeard = useRef(false);
   const isEditing = draft !== undefined;
   const isUser = message.author === USER;
   const authorName = author.name;
@@ -106,6 +107,13 @@ export function MessageItem({
     }
     wasEditing.current = isEditing;
   }, [isEditing]);
+
+  useEffect(() => {
+    if (!isCorrectingHeard && wasCorrectingHeard.current) {
+      heardButton.current?.focus();
+    }
+    wasCorrectingHeard.current = isCorrectingHeard;
+  }, [isCorrectingHeard]);
 
   useEffect(() => {
     if (isShown) {
@@ -132,6 +140,15 @@ export function MessageItem({
     if (isKept) {
       setDraft(undefined);
     }
+  }
+
+  /** Saves who heard the message, and ends the editing with it unless the text was changed too. */
+  async function saveHeard(onChange: (heardBy: string[]) => Promise<boolean>, heardBy: string[]) {
+    const isKept = await onChange(heardBy);
+    if (isKept && draft === message.text) {
+      setDraft(undefined);
+    }
+    return isKept;
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -181,43 +198,69 @@ export function MessageItem({
             }}
             onKeyDown={onKeyDown}
           />
-          <div className="cluster between">
-            <p id={`edit-${message.id}-hint`} className="hint">
-              {t("story.message.editHint")}
-            </p>
-            <div className="cluster tight">
-              {getDrafting ? (
-                <DraftWand
-                  {...getDrafting()}
-                  fieldId={`edit-${message.id}`}
-                  field={t("story.composer.label")}
-                  use={t("story.composer.draftUse")}
-                  value={draft}
-                  max={MESSAGE_MAX}
-                  onChange={setDraft}
-                  isDisabled={isSaving}
-                />
-              ) : null}
-              <button
-                type="button"
-                className="btn ghost sm"
-                disabled={isSaving}
-                onClick={() => {
-                  setDraft(undefined);
-                }}
-              >
-                {t("story.message.cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn primary sm"
-                disabled={isSaving || !draft.trim()}
-                onClick={() => void save()}
-              >
-                {t("story.message.save")}
-              </button>
+          {audience && isCorrectingHeard ? (
+            <HeardEditor
+              others={audience.others}
+              heardBy={message.heardBy}
+              onSave={(heardBy) => saveHeard(audience.onChange, heardBy)}
+              onCancel={() => {
+                setIsCorrectingHeard(false);
+              }}
+            />
+          ) : (
+            <div className="cluster between">
+              <div className="message-editor-notes">
+                <p id={`edit-${message.id}-hint`} className="hint">
+                  {t("story.message.editHint")}
+                </p>
+                {audience ? (
+                  <button
+                    ref={heardButton}
+                    type="button"
+                    className="btn sm"
+                    disabled={isSaving}
+                    onClick={() => {
+                      setIsCorrectingHeard(true);
+                    }}
+                  >
+                    {t("story.heard.button")}
+                  </button>
+                ) : null}
+              </div>
+              <div className="cluster tight">
+                {getDrafting ? (
+                  <DraftWand
+                    {...getDrafting()}
+                    fieldId={`edit-${message.id}`}
+                    field={t("story.composer.label")}
+                    use={t("story.composer.draftUse")}
+                    value={draft}
+                    max={MESSAGE_MAX}
+                    onChange={setDraft}
+                    isDisabled={isSaving}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setDraft(undefined);
+                  }}
+                >
+                  {t("story.message.cancel")}
+                </button>
+                <button
+                  type="button"
+                  className="btn primary sm"
+                  disabled={isSaving || !draft.trim()}
+                  onClick={() => void save()}
+                >
+                  {t("story.message.save")}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ) : (
         <>
@@ -286,20 +329,9 @@ export function MessageItem({
               disabled={isBusy}
               onClick={() => {
                 setDraft(message.text);
+                setIsCorrectingHeard(false);
               }}
             />
-            {audience ? (
-              <IconButton
-                ref={heardButton}
-                icon="ic-phosphor-ear"
-                label={t("story.heard.button")}
-                aria-expanded={isCorrectingHeard}
-                disabled={isBusy}
-                onClick={() => {
-                  setIsCorrectingHeard((current) => !current);
-                }}
-              />
-            ) : null}
             {refusal ? (
               <IconButton
                 icon={refusal.isMarked ? "ic-phosphor-fill-hand-palm" : "ic-phosphor-hand-palm"}
@@ -320,17 +352,6 @@ export function MessageItem({
               onClick={() => void onDelete()}
             />
           </div>
-          {audience && isCorrectingHeard ? (
-            <HeardEditor
-              others={audience.others}
-              heardBy={message.heardBy}
-              onSave={audience.onChange}
-              onCancel={() => {
-                setIsCorrectingHeard(false);
-                heardButton.current?.focus();
-              }}
-            />
-          ) : null}
         </>
       )}
     </li>

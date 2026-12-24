@@ -287,6 +287,11 @@ span.story-with {
   gap: 0.625rem;
   width: 100%;
 }
+.message-editor-notes {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+}
 .message-editor .textarea {
   font-size: 1.0625rem;
   line-height: 1.65;

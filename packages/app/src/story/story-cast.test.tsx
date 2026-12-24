@@ -211,14 +211,33 @@ describe("who heard a message", () => {
     await services.engine.whenIdle(STORY_ID);
 
     const [, question] = within(log()).getAllByRole("listitem");
+    await userEvent.click(within(question!).getByRole("button", { name: /^Edit/ }));
     await userEvent.click(within(question!).getByRole("button", { name: "Who heard this" }));
     await userEvent.click(within(question!).getByRole("checkbox", { name: "Keeper" }));
     await userEvent.click(within(question!).getByRole("button", { name: "Save change" }));
 
     expect(await screen.findByText("Heard by Mara")).toBeVisible();
+    expect(within(question!).getByRole("button", { name: /^Edit/ })).toHaveFocus();
     expect(dialogs.confirm).toHaveBeenCalledOnce();
     expect(dialogs.confirm.mock.calls[0]![0]).toMatch(/^1 reply is/);
     expect((await services.storage.messages.list(STORY_ID))[1]!.heardBy).toEqual(["M"]);
+  });
+
+  it("is found while editing the message, and leaves its text as it was being written", async () => {
+    await setup({ messages: [OPENING, QUESTION, ANSWER] });
+
+    const [, question] = within(await screen.findByRole("log")).getAllByRole("listitem");
+    expect(within(question!).queryByRole("button", { name: "Who heard this" })).not.toBeInTheDocument();
+    await userEvent.click(within(question!).getByRole("button", { name: /^Edit/ }));
+    await userEvent.type(within(question!).getByRole("textbox"), " Tell me.");
+    await userEvent.click(within(question!).getByRole("button", { name: "Who heard this" }));
+    await userEvent.click(within(question!).getByRole("checkbox", { name: "Keeper" }));
+    await userEvent.click(within(question!).getByRole("button", { name: "Save change" }));
+
+    await waitFor(() => {
+      expect(within(question!).getByRole("button", { name: "Who heard this" })).toHaveFocus();
+    });
+    expect(within(question!).getByRole("textbox")).toHaveValue("Who sails it? Tell me.");
   });
 
   it("stays as it was when the player backs out", async () => {
@@ -226,6 +245,7 @@ describe("who heard a message", () => {
     const { services } = await setup({ messages: [OPENING, QUESTION, ANSWER] });
 
     const [, question] = within(await screen.findByRole("log")).getAllByRole("listitem");
+    await userEvent.click(within(question!).getByRole("button", { name: /^Edit/ }));
     await userEvent.click(within(question!).getByRole("button", { name: "Who heard this" }));
     await userEvent.click(within(question!).getByRole("checkbox", { name: "Keeper" }));
     await userEvent.click(within(question!).getByRole("button", { name: "Save change" }));
