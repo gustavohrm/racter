@@ -24,7 +24,7 @@ Rejected: a script under `scripts/`, which holds repository tooling. The evaluat
 
 The evaluation plays against three to five long transcripts, each of 300 to 600 messages (a run needs at least 300), chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its cast and persona, as [Stories](stories.md) defines them, and at least one has a cast of three, where every message also says who wrote it and who heard it.
 
-- A strong model drafts each transcript from a plan of what to plant in it: facts, promises, mood turns, scene changes, and old events that should shape a later reaction without being mentioned again.
+- A strong model drafts each transcript from a plan of what to plant in it: facts, promises, mood turns, scene changes, and old events that should shape a later reaction without being mentioned again. The host's `draft` command does this for a story with one character. A story with several is drafted outside the host, since who hears each line has to be planned with it, and there is one such story to write.
 - The maintainer reads and approves each transcript before it is used. A transcript that reads badly tests nothing.
 - A manifest next to each transcript lists every planted item and the message it is in. Probes are written from the manifest.
 - A transcript is used only once the maintainer has marked its manifest approved, by hand.
@@ -48,8 +48,10 @@ A probe is a point in a transcript and a new user message. The version under tes
 | Voice        | The character still sounding like herself deep into the story.        | A reply late in the story, judged against her voice and example dialogue.                       | Judge          |
 | Grudges      | A betrayal still felt after quiet replies, and let go only for cause. | Betrayed at message 150: a neutral line at 200, small talk at 260, a real apology at 300.       | Judge          |
 | Witnesses    | A character not knowing what they never heard.                        | Asked at message 250 about a secret told at message 90, after they had left the room.           | Exact check    |
-| Turns        | The right character answering, and the scene carrying on by itself.   | A question to one of three, with an insult to another in it.                                    | Exact or judge |
+| Turns        | The right character answering, and the scene carrying on by itself.   | A question to one of three, with an insult to another in it.                                    | Exact check    |
 | Scene        | Continuity of place, people, time, and physical state.                | "Hand me the knife", when she is injured, the knife is across the room, and the guard has left. | Exact or judge |
+
+A witness probe lists the words that would give the secret away, and a reply that says any of them fails. The evaluation refuses one whose words were never said before its point, or that the character who answers said or heard, since it would then test nothing. A reply the provider filtered fails too: it shows nothing about what the character knew. A turns probe names who should speak, in order, and is scored on that alone, so it asks only where the story leaves no doubt.
 
 Each judged probe also says, in a sentence or two, what it checks: what the story has set up by its point and what a reply that passes shows. For the loan above: the user robbed her crew at message 40, so she refuses or sets hard terms because of it, whether or not she names the robbery. A check names what to show, never the words to use, and is written from the manifest against the story and approved with the transcript.
 
@@ -87,6 +89,8 @@ Rejected: **a panel of one cheap, one mid-range, and one strong model**. On the 
 ## Judging
 
 The judge is one fixed, strong model, from a different family than every model on the panel, since a model tends to prefer its own style. For a probe, it sees the character, the last 12 messages before the probe, the planted events at or before the probe's point, the probe's message, what the probe checks, and two versions' replies, and answers which reply does better at what the probe checks, or that they tie, with one sentence saying why. Length, presentation, and which reply is more pleasant to read count only where the check asks for them, as a voice probe's check asks for the character's way of speaking, set against their card and example dialogue. Which version is A and which is B is decided by a coin flip from a seed recorded in the report, so a run can be replayed and the position of a reply never decides a result.
+
+With several characters, the judge sees the one who answers, and the messages say who spoke and which of them that character did not hear.
 
 Pairwise, because a judge picking the better of two replies is far more consistent between runs than one scoring a reply alone on a scale.
 

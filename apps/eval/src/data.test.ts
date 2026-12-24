@@ -35,9 +35,14 @@ it("accepts one to five approved long stories, retaining length checks", async (
 
 it("reads the cast, history, plant locations and exact answers", async () => {
   const transcript = await loadTranscript(await temporary(), "harbour");
-  expect(transcript.character).toEqual(files["character.json"]);
+  expect(transcript.cast).toEqual([files["character.json"]]);
   expect(transcript.persona).toEqual(files["persona.json"]);
-  expect(transcript.messages).toEqual(files["messages.json"]);
+  const { id } = files["character.json"];
+  expect(transcript.messages.map(({ text }) => text)).toEqual(files["messages.json"].map(({ text }) => text));
+  expect(transcript.messages.slice(0, 2)).toMatchObject([
+    { author: "user", heardBy: [id] },
+    { author: id, heardBy: [] },
+  ]);
   expect(transcript.manifest).toEqual(files["manifest.json"]);
   expect(transcript.probes).toEqual(files["probes.json"]);
   expect(transcript.hash).toMatch(/^[a-f0-9]{64}$/);
@@ -107,7 +112,16 @@ it("accepts the example plan and rejects plants past its end", () => {
   );
 });
 it("applies validated starting value overrides for selected versions", () => {
-  const values = { full: { minRecentMessages: 18, maxAppraisalRevisions: 0 } };
+  const values = {
+    full: {
+      minRecentMessages: 18,
+      maxAppraisalRevisions: 0,
+      maxNewGrudges: 1,
+      maxRoundMessages: 2,
+      turnMessages: 8,
+      maxQuietMessages: 20,
+    },
+  };
   expect(parseConfig({ ...config, values }).values).toEqual(values);
   expect(() => parseConfig({ ...config, values: { full: { notAValue: 12 } } })).toThrow(/config/);
   expect(() => parseConfig({ ...config, values: { "without-check": { minRecentMessages: 6 } } })).toThrow(/config/);

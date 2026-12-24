@@ -15,14 +15,14 @@ Replace the example model IDs with listed OpenRouter IDs. Review and approve the
 
 ## Draft and review
 
-[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. Each finished part is saved in `.out/drafts/<name>.json`. When a part fails, the error names its messages and why the answer did not fit, and running the same command continues from that part, with the same model or another. Saved parts belong to the plan that wrote them: after changing the plan, give it a new name or delete that file. The transcript directory is written only when every part is done, and a draft never replaces an existing directory.
+[The harbour plan](plans/harbour.json) is a complete example. Give each plan a unique `name` of up to 80 lowercase letters, digits or hyphens, starting with a letter or digit. Supply a `genre`, a `length` of 300 to 600 messages, the app's `character` and `persona` records, and `items` in the manifest format below. The model writes 20 messages at a time, carrying a running summary and six recent messages into the next request. Each finished part is saved in `.out/drafts/<name>.json`. When a part fails, the error names its messages and why the answer did not fit, and running the same command continues from that part, with the same model or another. Saved parts belong to the plan that wrote them: after changing the plan, give it a new name or delete that file. The transcript directory is written only when every part is done, and a draft never replaces an existing directory. The command writes stories with one character. Write a story with several in the format under [Several characters](#several-characters), as [lamp](transcripts/lamp/cast.json) is.
 
 Review the five files in `apps/eval/transcripts/<name>/`. `draft.json` beside them records which model wrote each part, and needs no review. All message numbers start at **1** and include the message at that number.
 
 - `character.json` and `persona.json` hold one record each, following the [app schemas](../../packages/app/src/stories/schema.ts). Use IDs without colons. The character's scenario sets the scene.
 - `messages.json` is an ordered array of objects like `{"author":"user","text":"Who owns the ferry?"}`. Authors are `user` and `character`. Include any opening line in the history. Text is nonblank and at most 100,000 characters.
 - `manifest.json` lists one to 600 planted items. Check each against the actual line. Kinds are `fact`, `promise`, `mood-turn`, `scene-change` and `old-event`. Item descriptions hold up to 4,000 characters.
-- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single answer or any of up to 100 alternatives matches a whole word or phrase, ignoring case and using Unicode word boundaries. “Kestrels” fails for “Kestrel”. Negation is ignored, so “it wasn't Kestrel” still passes. Leave `expected` out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure` and `voice`, and add `checks`, a trimmed sentence or two of 1 to 2,000 characters describing what a good reply must show. Exact probes with `expected` must not have `checks`.
+- `probes.json` starts empty. Write one to 600 probes from the manifest. Each `point` selects the last history message before the new user `message`. Use `expected` for recall and optionally for scene. A single answer or any of up to 100 alternatives matches a whole word or phrase, ignoring case and using Unicode word boundaries. “Kestrels” fails for “Kestrel”. Negation is ignored, so “it wasn't Kestrel” still passes. Leave `expected` out for judged probes, including `relevance`, `intentions`, `mood-inertia`, `pressure`, `voice` and `grudges`, and add `checks`, a trimmed sentence or two of 1 to 2,000 characters describing what a good reply must show. Exact probes with `expected` must not have `checks`.
 
 For example, a manifest and two probes might read as follows.
 
@@ -39,6 +39,29 @@ For example, a manifest and two probes might read as follows.
   { "point": 354, "kind": "voice", "message": "Talk me through this fog.", "checks": "The reply should sound like the character's established way of speaking." }
 ]
 ```
+
+### Several characters
+
+A story with two to eight characters has a `cast.json` in place of `character.json`, and its messages and probes say more.
+
+- `cast.json` holds the story's `scenario`, optional `relations` and `sideCharacters`, and `characters`, the character records. Give each an ID of its own, other than `user`.
+- `messages.json` names the `author` by character ID, or `user`, and lists in `heardBy` the IDs of the other characters who heard the message. Whoever heard the last message before a probe also hears the probe.
+- `probes.json` names in `to` the character who answers, for every kind except `turns`. Two kinds exist only here, and both are scored without the judge:
+  - `witnesses` asks a character about something they never heard. `leaks` lists 1 to 100 words or phrases, matched as `expected` is, and a reply that says any of them fails, as does one the provider filtered. The probe is refused unless one of them was said before its point, neither said nor heard by the character who answers, and absent from the probe's own message. Choose words the character would not say by chance: a denial that repeats one fails too.
+  - `turns` lets the story pick who speaks. `speakers` lists the character IDs that should, in order. As many replies are played as it names, and speakers after those are not checked.
+
+```json
+{ "author": "wren", "heardBy": ["tobe"], "text": "Mother's ring went to Harrow's in the autumn." }
+```
+
+```json
+[
+  { "point": 56, "kind": "witnesses", "to": "ilka", "message": "Should I worry about the money?", "leaks": ["Harrow's"] },
+  { "point": 66, "kind": "turns", "message": "Wren, was that a goal?", "speakers": ["wren"] }
+]
+```
+
+### Approve
 
 Set `approved` to `true` by hand only after reviewing the story and its probes. A run accepts one to five approved transcripts of 300 to 600 messages each. The [roadmap](../../docs/roadmap.md) allows a first run on one or two stories to settle only whether full beats baseline. Use three to five for the broader evaluation.
 
@@ -94,9 +117,9 @@ Compare the estimate and key-wide spending with **Request usage**. Each model an
 
 Memory counts once under the version that built it. Judge calls appear under the judge model and the version compared with full. The local `.out/<slug>/usage.json` keeps one record per attempt in dispatch order, including failed attempts, without headers or message text. Resume keeps earlier records when available. Runs made before usage tracking cannot recover earlier charges by step.
 
-The engine reflects on every transcript reply in order. Its append-only versions share one disk cache per character, persona and message hash, panel model ID, embedding model, effective Reflect values, effective bounded-emotions setting and app source hash. Versions with the same Reflect inputs share a memory build, so full and baseline answer from the same snapshot. Editing probes or the manifest does not rebuild memory. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots. A probe reply is saved without reflecting on it.
+The engine reflects on every transcript reply in order. Its append-only versions share one disk cache per cast, persona and message hash, panel model ID, embedding model, effective Reflect values, effective bounded-emotions setting and app source hash. Versions with the same Reflect inputs share a memory build, so full and baseline answer from the same snapshot. Editing probes or the manifest does not rebuild memory. The workspace's TypeScript compiler follows imports and re-exports from the evaluation CLI, including literal `import()` calls and package subpaths. Only reachable files under `packages/app/src/` contribute to the hash, including imported JSON such as `memory/model.json`. Editing a UI string outside that set keeps cached snapshots. A probe reply is saved without reflecting on it.
 
-Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. Expected answers and future messages stay out of the prompt.
+Each probe starts in a fresh memory store with just the history and versions through its point. A judge sees the character, all manifest events through that point, up to twelve recent messages, the new user line and the two anonymous replies. With several characters it sees the one who answers, each line names its speaker, and a line that character did not hear says so. Expected answers and future messages stay out of the prompt.
 
 Run `pnpm eval clean` to remove all generated memory snapshots, including stale ones. It needs no key and keeps calibrations, raw replies and reports. The next run pays to rebuild memory.
 

@@ -8,7 +8,7 @@ import { PIPELINE_VERSIONS, STARTING_VALUES, type StoryEngineOptions } from "@ra
 import { recentMessageBudget } from "@racter/app/simulation/window";
 
 import { estimateJudgments, estimatePlay, estimateSavedPair, meter, price } from "./cost.ts";
-import { RunName, type RunConfig, type Transcript, type Version } from "./data.ts";
+import { judgedStory, RunName, type RunConfig, type Transcript, type Version } from "./data.ts";
 import { checked, EvalError, hash, save } from "./files.ts";
 import { contextFor, judge, orderPair, calibrated, requireCalibration, type Pair, type RunPair } from "./judge.ts";
 import { buildMemory, cacheFile, memoryInputs, probeReply, readCache, appSourceHash, type Session } from "./memory.ts";
@@ -16,7 +16,7 @@ import { renderReport, type Reply, type Comparison, type PhaseCost } from "./rep
 import { withRetries, type Wait } from "./retry.ts";
 import type { SpendTracker } from "./spend.ts";
 import { readRun, type SavedRun } from "./state.ts";
-import { exactWin, matches, score } from "./stats.ts";
+import { exactWin, isCorrect, score } from "./stats.ts";
 import { labelSteps, previousUsage, withUsage, type RequestUsage } from "./usage.ts";
 
 interface Services {
@@ -149,7 +149,8 @@ function evidence(seed: number) {
       return;
     }
     const swapped = orderPair(seed, pairs.length);
-    const context = contextFor(transcript, transcript.probes[index]!);
+    const probe = transcript.probes[index]!;
+    const context = contextFor(judgedStory(transcript, probe), probe);
     if (!context.checks) {
       throw new EvalError("Invalid judged probe checks.");
     }
@@ -169,8 +170,7 @@ async function answer(session: Awaited<ReturnType<typeof restore>>, index: numbe
   const { transcript, model, version } = session;
   const probe = transcript.probes[index]!;
   const saved = await withUsage(model.id, version, () => probeReply(session, probe));
-  const expected = probe.expected;
-  const correct = expected ? matches(saved.text, typeof expected === "string" ? [expected] : expected) : undefined;
+  const correct = isCorrect(probe, saved);
   return { story: transcript.name, index, model: model.id, version, ...saved, kind: probe.kind, correct };
 }
 
