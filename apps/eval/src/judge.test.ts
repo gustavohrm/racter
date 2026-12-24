@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createScriptedProvider } from "@racter/app/ai/scripted";
 import { expect, it } from "vitest";
 
-import { loadTranscript } from "./data.ts";
+import { judgedStory, loadTranscript, type Probe } from "./data.ts";
 import { EvalError, readJson, hash, save } from "./files.ts";
 import { models, pair, temporary } from "./fixtures.ts";
 import {
@@ -19,18 +19,23 @@ import {
 } from "./judge.ts";
 it("shows the judge old events through the point and only recent dialogue", async () => {
   const transcript = await loadTranscript(await temporary(), "harbour");
-  transcript.messages = Array.from({ length: 451 }, (_, i) => ({ author: "user", text: "line " + (i + 1) }));
+  transcript.messages = Array.from({ length: 451 }, (_, i) => ({
+    author: "user",
+    heardBy: [],
+    text: "line " + (i + 1),
+  }));
   transcript.manifest.items = [
     { point: 40, kind: "old-event", text: "The crew was robbed." },
     { point: 450, kind: "promise", text: "I owe you." },
     { point: 451, kind: "fact", text: "Future revelation" },
   ];
-  const context = contextFor(transcript, {
+  const probe: Probe = {
     point: 450,
     kind: "relevance",
     message: "A loan?",
     checks: "The reply should set hard terms after the robbery.",
-  });
+  };
+  const context = contextFor(judgedStory(transcript, probe), probe);
   expect(context.earlierEvents).toEqual(["The crew was robbed.", "I owe you."]);
   expect(context.history.map((m) => m.text)).toEqual(Array.from({ length: 12 }, (_, i) => "line " + (439 + i)));
   const input = { ...context, A: "No.", B: "Sure." };

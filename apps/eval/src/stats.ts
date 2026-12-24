@@ -1,3 +1,5 @@
+import type { Probe } from "./data.ts";
+
 const Z_95 = 1.959963984540054;
 
 export function score(points: readonly number[]) {
@@ -19,6 +21,22 @@ export function accuracy(results: readonly boolean[]) {
 export function exactWin(first: boolean, second: boolean): number {
   return first === second ? 0.5 : Number(first);
 }
+
+/** Whether a reply passes a probe's exact check, or `undefined` for a probe only the judge can score. */
+export function isCorrect(
+  { expected, leaks, speakers }: Pick<Probe, "expected" | "leaks" | "speakers" | "checks">,
+  reply: { text: string; isFiltered: boolean; speakers?: string[] },
+): boolean | undefined {
+  if (expected) {
+    return matches(reply.text, typeof expected === "string" ? [expected] : expected);
+  }
+  if (leaks) {
+    // A reply its provider withheld shows nothing about what the character knew.
+    return !reply.isFiltered && !matches(reply.text, leaks);
+  }
+  return speakers && speakers.every((id, index) => reply.speakers?.[index] === id);
+}
+
 export function matches(text: string, answers: readonly string[]): boolean {
   const normalized = text.normalize();
   const word = String.raw`[\p{L}\p{M}\p{N}\p{Pc}]`;

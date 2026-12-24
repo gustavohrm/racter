@@ -14,6 +14,8 @@ export interface Reply extends Observation {
   isFiltered: boolean;
   isStopped: boolean;
   correct?: boolean;
+  /** Who spoke, in order, in a story with several characters. */
+  speakers?: string[];
   /** What Recall asked to search for, as the model wrote it; only a reply that ran Recall has it. */
   queries?: string[];
 }

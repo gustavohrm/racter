@@ -4,7 +4,7 @@ import { array, object, oneOf, optional, string, toJsonSchema, type Infer } from
 import type { ModelInfo, TextProvider } from "@racter/app/ai/types";
 import { CharacterSchema } from "@racter/app/stories/schema";
 
-import { Message, Model, Name, Kind, Seed, type Probe, type Transcript } from "./data.ts";
+import { Message, Model, Name, Kind, Seed, type JudgedStory as Transcript, type Probe } from "./data.ts";
 import { checked, EvalError, hash, missing, readJson, save } from "./files.ts";
 
 const PROMPT =
