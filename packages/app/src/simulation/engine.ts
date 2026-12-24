@@ -9,7 +9,17 @@ import { createUseMeter, type UseMeter } from "../models/use-meter";
 import { StorageError } from "../storage/errors";
 import type { Storage } from "../storage/types";
 import { isActive, listActive } from "../stories/cast";
-import { hasHeard, StorySchema, USER, type Character, type Message, type Story } from "../stories/schema";
+import { listDirectionsFor } from "../stories/directions";
+import {
+  DIRECTIONS_MAX,
+  hasHeard,
+  StorySchema,
+  USER,
+  type Character,
+  type Direction,
+  type Message,
+  type Story,
+} from "../stories/schema";
 import { ONCE_ROUND_MESSAGES, STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
 import { SimulationError } from "./errors";
 import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
@@ -103,7 +113,7 @@ export interface CharacterMemory extends CurrentMemory {
 }
 
 /** What can be changed about a story while it is played. */
-export type StoryChange = Partial<Pick<Story, "cast" | "relations" | "talk">>;
+export type StoryChange = Partial<Pick<Story, "cast" | "relations" | "talk" | "directions">>;
 
 /** Selects the version of the pipeline a run plays, for the evaluation; the default is the full pipeline. */
 export interface StoryEngineOptions {
@@ -743,19 +753,27 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     return { story, persona, characters };
   }
 
-  /** Marks the story played now, reading it again first, so a story deleted meanwhile is never written back. */
-  async function touchStory(storyId: string) {
+  /**
+   * Marks the story played now and drops the directions a reply used up, reading it again first, so a story deleted
+   * meanwhile is never written back.
+   */
+  async function touchStory(storyId: string, used: readonly Direction[]) {
     const story = await storage.stories.get(storyId);
     if (!story) {
       throw new SimulationError("simulation.story-missing");
     }
-    await storage.stories.put({ ...story, updatedAt: Math.max(story.updatedAt, now()) });
+    const usedIds = new Set(used.map(({ id }) => id));
+    await storage.stories.put({
+      ...story,
+      ...(story.directions ? { directions: story.directions.filter(({ id }) => !usedIds.has(id)) } : {}),
+      updatedAt: Math.max(story.updatedAt, now()),
+    });
   }
 
   /** Marks the story played once a message is saved; the message stays saved whether or not this works. */
-  async function touchAfterSave(storyId: string) {
+  async function touchAfterSave(storyId: string, used: readonly Direction[] = []) {
     try {
-      await touchStory(storyId);
+      await touchStory(storyId, used);
     } catch (error) {
       if (!isStoryFailure(error)) {
         throw error;
@@ -1030,10 +1048,14 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
    */
   async function* replyHeld(
     state: StoryState,
-    { people, speaker, heardBy, replacing, model, meter }: ReplyRequest,
+    { people: stored, speaker, heardBy, replacing, model, meter }: ReplyRequest,
     signal: AbortSignal | undefined,
   ): AsyncGenerator<ReplyEvent, Message | undefined> {
     const { storyId } = state;
+    // A reply written again plays by the directions the old one used up, which the story no longer holds.
+    const reused = replacing?.usedDirections ?? [];
+    const directions = [...(stored.story.directions ?? []), ...reused];
+    const people = { ...stored, story: { ...stored.story, directions } };
     const { characterId, isCuttingIn } = speaker;
     const before = replacing?.id;
     let isMemoryBehind = false;
@@ -1111,7 +1133,9 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       let { message } = step.value;
       if (message) {
         const useId = message.id;
-        message = { ...message, useId };
+        const once = listDirectionsFor(stored.story.directions, characterId).filter(({ isOnce }) => isOnce);
+        const usedDirections = [...reused, ...once].slice(-DIRECTIONS_MAX);
+        message = { ...message, useId, ...(usedDirections.length ? { usedDirections } : {}) };
         if (replacing) {
           // The old reply goes only now that there is text to take its place: its memory first, as an edit
           // does, then the new reply under its id in one write, so the story never shows both. A failure in
@@ -1121,7 +1145,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         }
         await storage.messages.put(message);
         await meter.record({ id: useId, kind: "reply", ...(message.isFiltered ? { refusal: "provider" } : {}) });
-        await touchAfterSave(storyId);
+        await touchAfterSave(storyId, once);
       }
       yield { type: "done", message, isMemoryBehind };
       return message;

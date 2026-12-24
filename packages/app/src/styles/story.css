@@ -709,10 +709,37 @@ span.story-with {
 .memories.is-list > .memory + .memory {
   border-block-start: 1px solid var(--color-hairline);
 }
-.memory form {
+:is(.memory, .directions) form {
   display: grid;
   gap: 0.75rem;
   padding-block: 0.25rem;
+}
+/* What steers the story: the directions in force, a form, and the ones that are over. */
+.directions {
+  display: grid;
+  gap: 0.75rem;
+  outline: none;
+}
+.direction-before {
+  margin-block-start: 0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.direction-earlier {
+  color: var(--color-quiet);
+}
+.direction-earlier > li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.direction-earlier .icon-btn {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.9375rem;
 }
 .memory-actions {
   position: absolute;
@@ -749,7 +776,7 @@ span.story-with {
     background: none;
     box-shadow: none;
   }
-  .memory-actions .icon-btn {
+  :is(.memory-actions, .direction-earlier) .icon-btn {
     width: 2.75rem;
     height: 2.75rem;
   }

@@ -2,8 +2,10 @@ import type { ModelInfo, TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import type { MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
-import { MessageSchema, USER, type Message, type Relationship, type Thoughts } from "../stories/schema";
+import { isInForce, listDirectionsFor } from "../stories/directions";
+import { MessageSchema, USER, type Direction, type Message, type Relationship, type Thoughts } from "../stories/schema";
 import {
+  DIRECTION_EARLIER_VERSIONS,
   MAX_APPRAISAL_TOOL_CALLS,
   MAX_ENTRIES_SHOWN,
   RECALLED_EARLIER_VALUES,
@@ -16,24 +18,25 @@ import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
 import { findPerson, nameOf, type StoryCast } from "./people";
 import {
   composePrompt,
+  directionRef,
   writeAppraiseTask,
   writeBaselineReference,
   writeCheckTask,
   writeRecallTask,
   writeSpeakTask,
+  type DirectionNote,
   type Moment,
   type PromptNotes,
   type RecalledNote,
 } from "./prompts";
 import { LATEST_MESSAGE_WEIGHT, rankMemories, type RankedMemory } from "./recall";
 import {
-  AppraisalSchema,
-  CastAppraisalSchema,
+  appraisalSchemaFor,
   CheckAnswerSchema,
   RecallAnswerSchema,
   StoredAppraisalSchema,
   type Appraisal,
-  type CastAppraisal,
+  type AppraisalAnswer,
 } from "./schemas";
 import { clip, createAppraisalTools } from "./tools";
 import { recentMessageBudget, selectRecentMessages } from "./window";
@@ -153,7 +156,7 @@ export function listChanges({ relationshipChange, others = [] }: Pick<Appraisal,
 }
 
 /** The changes toward the rest of the cast, by id; a name that is nobody else's in it is dropped. */
-export function findOthers(cast: StoryCast, others: CastAppraisal["others"]): RelationshipChange[] {
+export function findOthers(cast: StoryCast, others: NonNullable<AppraisalAnswer["others"]>): RelationshipChange[] {
   const found = new Map<string, RelationshipChange>();
   for (const { name, relationshipChange } of others) {
     const person = findPerson(cast, name);
@@ -236,6 +239,35 @@ async function embedQueries(
   }
 }
 
+/** How long ago something stopped being true, by the messages the character heard since. */
+function writeUntil(messagesSince: number): string {
+  return messagesSince === 0
+    ? "until the latest message"
+    : `until ${messagesSince} message${messagesSince === 1 ? "" : "s"} ago`;
+}
+
+/** What a character's directions said before, beside what they say now, for the appraisal alone. */
+function writeDirectionHistory(directions: readonly Direction[], messages: readonly Message[]): DirectionNote[] {
+  return directions.map(({ text, earlier = [] }) => ({
+    text,
+    earlier: earlier
+      .slice(-DIRECTION_EARLIER_VERSIONS)
+      .map(
+        (version) =>
+          `${writeUntil(messages.filter(({ createdAt }) => createdAt > version.until).length)}: ${version.text}`,
+      ),
+  }));
+}
+
+/** The directions an appraisal says it followed, each once, whatever else it answered with. */
+function findFollowed(inForce: readonly { text: string }[], refs: readonly string[]): string[] {
+  const texts = refs.flatMap((ref) => {
+    const index = inForce.findIndex((_, at) => directionRef(at) === ref.replaceAll(/[[\]\s]/g, "").toLowerCase());
+    return index < 0 ? [] : [inForce[index]!.text];
+  });
+  return [...new Set(texts)];
+}
+
 function writeRecalledNotes(
   ranked: readonly RankedMemory[],
   messages: readonly Message[],
@@ -247,9 +279,7 @@ function writeRecalledNotes(
   return ranked.map(({ item }) => {
     if ("earlier" in item) {
       const earlier = item.earlier.slice(-RECALLED_EARLIER_VALUES).map(({ text, untilMessageId }) => {
-        const after = messages.filter(({ id }) => id > untilMessageId).length;
-        const until = after === 0 ? "until the latest message" : `until ${after} message${after === 1 ? "" : "s"} ago`;
-        return `${until}: ${text}`;
+        return `${writeUntil(messages.filter(({ id }) => id > untilMessageId).length)}: ${text}`;
       });
       return { text: item.entry.text, sources: [], earlier };
     }
@@ -299,13 +329,19 @@ export async function* runPipeline(
   });
   const base = { cast, summary: summary?.text, recent };
   const moment = findMoment(input);
+  const directions = listDirectionsFor(cast.story.directions, cast.character.id);
+  const inForce = directions.filter(isInForce);
+  const hasDirections = inForce.length > 0;
   const notes: PromptNotes = {
     scene: memory.scene?.entry,
     intentions: openIntentions(memory),
     emotions: currentEmotions(memory, cast),
+    directions: inForce.map(({ text }) => ({ text })),
   };
 
   let appraisal: Appraisal | undefined;
+  /** The directions the appraisal followed. */
+  let followed: string[] = [];
   let recalled: RecalledNote[] = [];
   let speakNotes: PromptNotes;
   let speakTask: string;
@@ -359,21 +395,23 @@ export async function* runPipeline(
       const appraise = async (revision?: { appraisal: Appraisal; note: string }): Promise<Appraisal> => {
         const prompt = composePrompt({
           ...base,
-          notes: recallNotes,
-          task: writeAppraiseTask(cast, { moment, hasTools, revision }),
+          notes: { ...recallNotes, directions: writeDirectionHistory(directions, messages) },
+          task: writeAppraiseTask(cast, { moment, hasTools, hasDirections, revision }),
         });
-        const request = {
+        const {
+          others,
+          directions: refs = [],
+          ...decided
+        } = await deps.provider.generateObject({
           model,
           name: "appraisal",
+          schema: appraisalSchemaFor({ isOfSeveral: cast.others.length > 0, hasDirections }),
           ...prompt,
           ...(tools ? { tools, maxToolCalls: MAX_APPRAISAL_TOOL_CALLS } : {}),
           signal,
-        };
-        if (cast.others.length === 0) {
-          return deps.provider.generateObject({ ...request, schema: AppraisalSchema });
-        }
-        const answer = await deps.provider.generateObject({ ...request, schema: CastAppraisalSchema });
-        return { ...answer, others: findOthers(cast, answer.others) };
+        });
+        followed = findFollowed(inForce, refs);
+        return { ...decided, ...(others ? { others: findOthers(cast, others) } : {}) };
       };
       yield { type: "thinking", step: "appraise" };
       appraisal = await appraise();
@@ -385,7 +423,7 @@ export async function* runPipeline(
           const prompt = composePrompt({
             ...base,
             notes: { ...recallNotes, facts, appraisal },
-            task: writeCheckTask(cast),
+            task: writeCheckTask(cast, { hasDirections }),
           });
           // Each check reads the appraisal the previous one sent back, so they run in turn.
           // oxlint-disable-next-line no-await-in-loop
@@ -434,6 +472,7 @@ export async function* runPipeline(
       ? {
           appraisal: appraisal ? serializeAppraisal(appraisal) : "",
           recalled: recalled.map(({ text }) => clip(text, MAX_THOUGHT_RECALLED)),
+          ...(appraisal && hasDirections ? { directions: followed } : {}),
         }
       : undefined;
   const prompt = composePrompt({ ...base, notes: speakNotes, task: speakTask });

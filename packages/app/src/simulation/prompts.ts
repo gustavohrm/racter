@@ -12,7 +12,8 @@ import type { Appraisal } from "./schemas";
  * Each request starts with the same text, in the order docs/specs/simulation.md#cost gives: the character and
  * personality, the persona, the scenario, and the summary in the system message, then the recent messages,
  * the last of them marked as the cache breakpoint. What changes goes last, in one closing message: the scene,
- * what was recalled and the open intentions, the emotional state, the appraisal, and the step's instruction.
+ * what was recalled and the open intentions, the emotional state, the appraisal, the user's directions, and the
+ * step's instruction.
  *
  * A story of one character and a story of several are told apart by `cast.others`: with nobody else in it, every
  * prompt reads as a conversation between two, and with somebody, each message carries the name of who wrote it.
@@ -38,6 +39,13 @@ export interface RecalledNote {
   earlier?: readonly string[];
 }
 
+/** A direction as a prompt writes it: what it says, unless it is over, and what it said before when that matters. */
+export interface DirectionNote {
+  text?: string | undefined;
+  /** Oldest first, each as "until 3 messages ago: …". */
+  earlier?: readonly string[];
+}
+
 /** What changes from one request to the next, in the order it is sent. */
 export interface PromptNotes {
   scene?: MemoryEntryOf<"scene">;
@@ -48,6 +56,7 @@ export interface PromptNotes {
   appraisal?: Appraisal;
   /** Material only this step needs, such as the entries Reflect may revise, already written out. */
   reference?: string;
+  directions?: readonly DirectionNote[];
 }
 
 export interface PromptInput {
@@ -120,6 +129,37 @@ export function writeInstructions(cast: StoryCast, summary: string | undefined):
   return parts.join("\n\n");
 }
 
+/** What a model answers with to name a direction, by its place among those in force. */
+export function directionRef(index: number): string {
+  return `d${index + 1}`;
+}
+
+/** The directions of one character, whose text goes to the model as the user wrote it. */
+function writeDirections({ character: { name } }: StoryCast, directions: readonly DirectionNote[]): string {
+  const inForce = directions.filter(({ text }) => text !== undefined);
+  const ended = directions.filter(({ text }) => text === undefined).flatMap(({ earlier = [] }) => earlier);
+  const lines = [`From the user, on how to play this story. ${name} does not know of these, and never mentions them.`];
+  if (inForce.length) {
+    lines.push("Follow each one that applies now. Where one disagrees with anything else here, it holds.");
+  }
+  if (ended.length || inForce.some(({ earlier }) => earlier?.length)) {
+    lines.push(
+      `What is marked "before" or "ended" is no longer true: ${name} plays as somebody who has moved on from it, not as somebody it was never true of.`,
+    );
+  }
+  return section(
+    "Directions",
+    [
+      lines.join(" "),
+      ...inForce.flatMap(({ text, earlier = [] }, index) => [
+        `[${directionRef(index)}] ${text}`,
+        ...earlier.map((version) => `  before, ${version}`),
+      ]),
+      ...ended.map((version) => `- ended, ${version}`),
+    ].join("\n"),
+  );
+}
+
 /** The notes and the task, in the fixed order. */
 export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): string {
   const name = cast.character.name;
@@ -167,6 +207,9 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
   }
   if (notes.reference?.trim()) {
     parts.push(notes.reference.trim());
+  }
+  if (notes.directions?.length) {
+    parts.push(writeDirections(cast, notes.directions));
   }
   parts.push(section("Task", task));
   return parts.join("\n\n");
@@ -259,14 +302,26 @@ export function writeAppraiseTask(
   {
     moment,
     hasTools,
+    hasDirections,
     revision,
-  }: { moment: Moment; hasTools: boolean; revision?: { appraisal: Appraisal; note: string } },
+  }: {
+    moment: Moment;
+    hasTools: boolean;
+    /** Whether any direction is in force, which the answer then says it followed or not. */
+    hasDirections: boolean;
+    revision?: { appraisal: Appraisal; note: string } | undefined;
+  },
 ): string {
   const { character, persona } = cast;
   const isOfSeveral = cast.others.length > 0;
   const parts = [
     `Think as ${character.name}, privately: ${isOfSeveral ? "nobody else ever" : `${persona.name} never`} sees this. Given who ${character.name} is, the scene, how they feel, their intentions, and what they recall, decide ${writeDecision(cast, moment)} Answer with: "notices", what ${character.name} notices; "feeling", how they feel about it and why; "wants", what they want now; "action", what they decide to do and say, in brief, the decision and not the prose; "relationshipChange"${isOfSeveral ? `, toward ${persona.name}` : ""}: ${CHANGE_RULE} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what in the story causes that change, or an empty string; and "mood", their mood after this, in a sentence or two.`,
   ];
+  if (hasDirections) {
+    parts.push(
+      'Answer also with "directions", the references of the directions above that you followed here, such as "d1", or an empty list. A direction that asks for a change in how they feel causes it.',
+    );
+  }
   if (hasTools) {
     parts.push(
       "Before answering, you may look up earlier messages by words or by their place in the story, or episodes of a kind, with the tools.",
@@ -281,9 +336,9 @@ export function writeAppraiseTask(
 }
 
 /** Check's instruction: a critic's verdict on the appraisal. */
-export function writeCheckTask(cast: StoryCast): string {
+export function writeCheckTask(cast: StoryCast, { hasDirections }: { hasDirections: boolean }): string {
   const { character } = cast;
-  return `${OUTSIDE} Act as a critic of ${character.name}'s appraisal above. Does it contradict ${character.name}'s personality, the scene, the facts, or how they feel, such as a change of mood the story gives no cause for, a decision their limits rule out, or a fact they have wrong? Answer with "verdict", "ok" or "contradiction", and "note": for a contradiction, one or two sentences saying what is wrong; for "ok", an empty string.`;
+  return `${OUTSIDE} Act as a critic of ${character.name}'s appraisal above. Does it contradict ${character.name}'s personality, the scene, the facts, or how they feel, such as a change of mood the story gives no cause for, a decision their limits rule out, or a fact they have wrong?${hasDirections ? " Following a direction is never a contradiction, whatever else it goes against." : ""} Answer with "verdict", "ok" or "contradiction", and "note": for a contradiction, one or two sentences saying what is wrong; for "ok", an empty string.`;
 }
 
 function writeRequest({ character, persona }: StoryCast, moment: Moment): string {
@@ -426,6 +481,12 @@ export interface TurnLine {
   text: string;
 }
 
+/** A direction as Turn reads it: whose it is, by name, when it is not for everyone. */
+export interface TurnDirection {
+  text: string;
+  character?: string;
+}
+
 /** Turn's request: whoever directs the scene, who knows all of it, and none of anybody's thoughts. */
 export function writeTurn({
   persona,
@@ -433,6 +494,7 @@ export function writeTurn({
   story,
   scene,
   lines,
+  directions,
   question,
 }: {
   persona: string;
@@ -441,6 +503,7 @@ export function writeTurn({
   story: Pick<Story, "scenario" | "relations">;
   scene: MemoryEntryOf<"scene"> | undefined;
   lines: readonly TurnLine[];
+  directions: readonly TurnDirection[];
   question: TurnQuestion;
 }): Prompt {
   const instructions = [
@@ -467,6 +530,17 @@ export function writeTurn({
         .join("\n\n"),
     ),
   );
+  if (directions.length) {
+    parts.push(
+      section(
+        "Directions",
+        [
+          "From the user, on how to play this story. Follow each one that bears on who hears or who speaks.",
+          ...directions.map(({ text, character }) => `- ${character ? `(for ${character} alone) ` : ""}${text}`),
+        ].join("\n"),
+      ),
+    );
+  }
   parts.push(section("Task", writeTurnTask(persona, question)));
   return { instructions: instructions.join("\n\n"), messages: [{ role: "user", content: parts.join("\n\n") }] };
 }

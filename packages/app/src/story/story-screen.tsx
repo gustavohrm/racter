@@ -24,6 +24,7 @@ import { CastPicker } from "./cast-picker";
 import { Composer, type ComposerHandle } from "./composer";
 import { DetailsPanel } from "./details-panel";
 import type { DetailsTab } from "./details-panel";
+import { NEW_DIRECTION_ID } from "./directions";
 import { buildMessageBrief } from "./message-brief";
 import { MessageItem } from "./message-item";
 import type { MessageRefusal } from "./message-item";
@@ -78,6 +79,8 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   const { messages, reply, failure, failureCode, status } = session;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("now");
+  /** Whether a new direction is being written in the details. */
+  const [isDirecting, setIsDirecting] = useState(false);
   /** Whose memory the details show, from when they open. */
   const [insideId, setInsideId] = useState(story.cast[0]!.characterId);
   const [isModelOpen, setIsModelOpen] = useState(false);
@@ -86,7 +89,9 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const composer = useRef<ComposerHandle>(null);
   const detailsHeading = useRef<HTMLHeadingElement>(null);
-  const detailsToggle = useRef<HTMLButtonElement>(null);
+  const details = useRef<HTMLElement>(null);
+  /** The button that opened the details, which focus goes back to. */
+  const detailsOpener = useRef<HTMLButtonElement | undefined>(undefined);
   const background = useRef<AbortController | undefined>(undefined);
   const scroll = useRef<HTMLDivElement>(null);
   /** The message a finger tapped, whose actions show; a pointer gets them by hovering. */
@@ -101,6 +106,12 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   }, [uses]);
   const isNarrow = useMediaQuery("(max-width: 79.99rem)");
   const { follow, isAway, jump } = useFollowBottom([messages, reply], scroll);
+
+  // The engine drops a direction for one reply with the reply that used it, so what is shown drops it too.
+  const usedIds = messages.flatMap(({ usedDirections = [] }) => usedDirections.map(({ id }) => id));
+  if (story.directions?.some(({ id }) => usedIds.includes(id))) {
+    setStory({ ...story, directions: story.directions.filter(({ id }) => !usedIds.includes(id)) });
+  }
 
   const library = useMemo(() => new Map(characters.map((character) => [character.id, character])), [characters]);
   const personOf = useMemo(() => createPeople(persona, library), [persona, library]);
@@ -196,14 +207,20 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   // Focus moves into the panel when it opens, and back to the button that opened it when it closes.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (isDetailsOpen && !wasOpen.current) {
+    // A form that opened with it has focus already.
+    if (isDetailsOpen && !wasOpen.current && !details.current?.contains(document.activeElement)) {
       detailsHeading.current?.focus();
     }
     if (!isDetailsOpen && wasOpen.current) {
-      detailsToggle.current?.focus();
+      detailsOpener.current?.focus();
     }
     wasOpen.current = isDetailsOpen;
   }, [isDetailsOpen]);
+
+  const closeDetails = useCallback(() => {
+    setIsDetailsOpen(false);
+    setIsDirecting(false);
+  }, []);
 
   useEffect(() => {
     if (!isDetailsOpen) {
@@ -211,14 +228,24 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     }
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setIsDetailsOpen(false);
+        closeDetails();
       }
     }
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isDetailsOpen]);
+  }, [isDetailsOpen, closeDetails]);
+
+  /** Opens the details, or keeps them as they are when they show already. */
+  function openDetails(opener: HTMLButtonElement) {
+    detailsOpener.current = opener;
+    if (!isDetailsOpen) {
+      // They open on who spoke last, and then stay on them however the story goes on.
+      setInsideId(lastReply?.author ?? castIds[0]!);
+      setIsDetailsOpen(true);
+    }
+  }
 
   const withComposerFocus = useCallback(async (work: () => Promise<void>) => {
     const hadFocus = composer.current?.hasFocus() ?? false;
@@ -420,16 +447,18 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
             ) : null}
           </div>
           <IconButton
-            ref={detailsToggle}
             icon="ic-phosphor-sidebar-simple"
             className="story-toggle"
             label={t("story.details.toggle")}
             aria-expanded={isDetailsOpen}
             aria-controls="story-details"
-            onClick={() => {
-              // They open on who spoke last, and then stay on them however the story goes on.
-              setInsideId(lastReply?.author ?? castIds[0]!);
-              setIsDetailsOpen((current) => !current);
+            onClick={(event) => {
+              if (isDetailsOpen) {
+                detailsOpener.current = event.currentTarget;
+                closeDetails();
+              } else {
+                openDetails(event.currentTarget);
+              }
             }}
           />
         </header>
@@ -573,7 +602,25 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
             storyId={story.id}
             personaName={personaName}
             background={isWorking && !isReplying ? t("story.behind.working") : undefined}
-            aside={<ModelButton look="chip" {...model} isOpen={isModelOpen} onOpenChange={setIsModelOpen} />}
+            aside={
+              <>
+                <button
+                  type="button"
+                  className="composer-direct"
+                  aria-controls="story-details"
+                  onClick={(event) => {
+                    openDetails(event.currentTarget);
+                    setDetailsTab("story");
+                    setIsDirecting(true);
+                    document.querySelector<HTMLElement>(`#${NEW_DIRECTION_ID}`)?.focus();
+                  }}
+                >
+                  <i className="ic-phosphor-signpost" aria-hidden="true" />
+                  {t("directions.direct")}
+                </button>
+                <ModelButton look="chip" {...model} isOpen={isModelOpen} onOpenChange={setIsModelOpen} />
+              </>
+            }
             isReplying={isReplying}
             disabledNote={disabledNote}
             cast={
@@ -595,28 +642,13 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
 
       {isDetailsOpen ? (
         <>
-          <button
-            type="button"
-            className="scrim"
-            tabIndex={-1}
-            aria-hidden="true"
-            onClick={() => {
-              setIsDetailsOpen(false);
-            }}
-          />
-          <aside id="story-details" className="details" aria-labelledby="story-details-heading">
+          <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closeDetails} />
+          <aside ref={details} id="story-details" className="details" aria-labelledby="story-details-heading">
             <div className="details-head">
               <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1}>
                 {t("story.details.heading", { name: personOf(insideId).name })}
               </h2>
-              <IconButton
-                icon="ic-phosphor-x"
-                label={t("story.details.close")}
-                tip=""
-                onClick={() => {
-                  setIsDetailsOpen(false);
-                }}
-              />
+              <IconButton icon="ic-phosphor-x" label={t("story.details.close")} tip="" onClick={closeDetails} />
             </div>
             {isShared ? <CastPicker people={cast} value={insideId} onChange={setInsideId} /> : null}
             <DetailsPanel
@@ -633,6 +665,8 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
                 setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
               }}
               onStoryChange={change}
+              isDirecting={isDirecting}
+              onDirectingChange={setIsDirecting}
               model={
                 <>
                   <ModelButton look="field" {...model} />

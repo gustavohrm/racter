@@ -92,8 +92,8 @@ export function turn(overrides: Partial<TurnAnswer> = {}): TurnAnswer {
 
 const DEFAULT_ANSWERS: Record<StepName, () => unknown> = {
   recall: () => ({ queries: [] }),
-  // With `others`, which a story of several asks for and a story of one leaves out unread.
-  appraisal: () => ({ ...appraisal(), others: [] }),
+  // With `others` and `directions`, which only a story that has any asks for; another leaves them out unread.
+  appraisal: () => ({ ...appraisal(), others: [], directions: [] }),
   check: () => verdict(),
   reflection: () => ({ ...reflection(), others: [] }),
   beliefs: () => ({ beliefs: [] }),

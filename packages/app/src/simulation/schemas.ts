@@ -1,7 +1,17 @@
-import { array, boolean, number, object, oneOf, optional, string, type Infer } from "@codenhub/validation";
+import {
+  array,
+  boolean,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  type Infer,
+  type Validator,
+} from "@codenhub/validation";
 
 import { INTENTION_STATUSES } from "../memory/schema";
-import { CAST_MAX, ID } from "../stories/schema";
+import { CAST_MAX, DIRECTIONS_MAX, ID } from "../stories/schema";
 
 /*
  * The shapes the structured steps ask the model for, as docs/specs/simulation.md#structured-answers requires.
@@ -41,11 +51,32 @@ const AppraisalShape = {
   changeCause: TEXT,
   mood: TEXT,
 };
-export const AppraisalSchema = object(AppraisalShape);
+/** The references of the directions it followed. */
+const FOLLOWED = array(REF, { max: 2 * DIRECTIONS_MAX });
 
-/** Appraise in a story with several characters. */
-export const CastAppraisalSchema = object({ ...AppraisalShape, others: OTHERS });
-export type CastAppraisal = Infer<typeof CastAppraisalSchema>;
+const AppraisalSchema = object(AppraisalShape);
+const CastAppraisalSchema = object({ ...AppraisalShape, others: OTHERS });
+const DirectedAppraisalSchema = object({ ...AppraisalShape, directions: FOLLOWED });
+const DirectedCastAppraisalSchema = object({ ...AppraisalShape, others: OTHERS, directions: FOLLOWED });
+
+export type AppraisalAnswer = Infer<typeof AppraisalSchema> & {
+  others?: Infer<typeof OTHERS>;
+  directions?: Infer<typeof FOLLOWED>;
+};
+
+/** What Appraise is asked for: the changes toward others with several characters, and directions when there are any. */
+export function appraisalSchemaFor({
+  isOfSeveral,
+  hasDirections,
+}: {
+  isOfSeveral: boolean;
+  hasDirections: boolean;
+}): Validator<AppraisalAnswer> {
+  if (isOfSeveral) {
+    return hasDirections ? DirectedCastAppraisalSchema : CastAppraisalSchema;
+  }
+  return hasDirections ? DirectedAppraisalSchema : AppraisalSchema;
+}
 
 /** An appraisal as a reply's thoughts keep it, with the other characters by id. */
 export const StoredAppraisalSchema = object({

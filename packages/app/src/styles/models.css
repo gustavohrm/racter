@@ -63,14 +63,12 @@
 }
 
 /* As a word beside something else, such as the box a message is written in. */
-.model-chip {
+:is(.model-chip, .composer-direct) {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  max-width: 55%;
   min-height: 1.75rem;
-  margin-inline-start: auto;
   padding: 0 0.5rem;
   border-radius: 0.5rem;
   font-weight: 500;
@@ -78,6 +76,12 @@
   transition:
     background-color 0.12s,
     color 0.12s;
+}
+.model-chip {
+  max-width: 55%;
+}
+.composer-direct {
+  margin-inline-start: auto;
 }
 .model-chip > .maker:not(.plate) {
   background: none;
@@ -112,7 +116,7 @@
   animation: pulse 1.4s ease-in-out infinite;
 }
 @media (hover: hover) {
-  .model-chip:hover {
+  :is(.model-chip, .composer-direct):hover {
     background: var(--color-hover);
     color: var(--color-text);
   }
@@ -121,7 +125,7 @@
   }
 }
 @media (pointer: coarse) {
-  .model-chip {
+  :is(.model-chip, .composer-direct) {
     min-height: 2.75rem;
   }
 }
