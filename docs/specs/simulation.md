@@ -55,7 +55,7 @@ A character knows what they saw and heard, and nothing else. Each message record
 
 Rejected: **one shared memory with a note on who may know what**, which leaves the keeping of every secret to the model that is reading it.
 
-Rejected: **one scene for the whole story, since those present share it**, which is how it first worked. Those present are not always everyone, and whoever writes the scene writes what they know into it. In the [run with three characters](../../apps/eval/reports/2026-12-24-lamp-af82b400.md), a secret one character told the user alone reached the scene, on two of the four models the other two characters then stored it as something they knew, and on a third one of them said it aloud ([#89](https://github.com/gustavohrm/racter/issues/89)).
+Rejected: **one scene for the whole story, since those present share it**, which is how it first worked. Those present are not always everyone, and whoever writes the scene writes what they know into it. In the [run with three characters](../../apps/eval/reports/2026-12-24-lamp-af82b400.md), a secret one character told the user alone reached the scene, on two of the four models the other two characters then stored it as something they knew, and on a third one of them said it aloud ([#89](https://github.com/gustavohrm/racter/issues/89)). With a scene each, the same story was played again to message 150 on the same four models, with three secrets in it. None reached the memory of a character it was kept from, and in 80 replies to a leading question nobody gave one away.
 
 ## A reply
 
