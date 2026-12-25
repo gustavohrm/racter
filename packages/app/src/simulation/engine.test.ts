@@ -102,6 +102,17 @@ describe("a reply", () => {
     expect(done.type === "done" && done.message?.thoughts?.recalled).toEqual(["The bell is named Saint Agnes."]);
   });
 
+  it("has Recall search first for what the latest message is about, then for the past that bears on it", async () => {
+    const playground = await createPlayground();
+
+    await play(playground, "So how much did he want?");
+
+    const task = lastContent(requestsNamed(playground, "recall")[0]!);
+    expect(task).toContain("The first is for what the latest message asks or brings up");
+    expect(task).toContain("The others are for what has happened to");
+    expect(task).toContain("never for what somebody thinks now or will do next");
+  });
+
   it("fails when a step before Speak fails, keeping the user's message for a retry", async () => {
     const playground = await createPlayground();
     playground.provider.answer("appraisal", FAILED_ANSWER);

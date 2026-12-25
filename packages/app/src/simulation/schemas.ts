@@ -63,7 +63,7 @@ const GrudgeMoveSchema = object({
 });
 export type GrudgeMove = Infer<typeof GrudgeMoveSchema>;
 
-/** Recall: what the character would think of in this moment, as short queries. */
+/** Recall: what to search the character's memory for in this moment, as short queries. */
 export const RecallAnswerSchema = object({
   queries: array(string({ min: 1, max: 300 }), { max: 8 }),
 });

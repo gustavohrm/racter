@@ -165,6 +165,16 @@ describe("a round", () => {
     );
   });
 
+  it("has Recall search for the place and the people when nobody has written yet", async () => {
+    const playground = await createCast();
+
+    await collect(playground.engine.carryOn(STORY_ID, undefined, "M"));
+
+    const task = textOf(requestsNamed(playground, "recall")[0]!);
+    expect(task).toContain("The first is for the place they are in and the people there");
+    expect(task).not.toContain("latest message");
+  });
+
   it("goes on in a story of one", async () => {
     const playground = await createPlayground();
     await playground.seed(["Evening.", "Evening to you."]);

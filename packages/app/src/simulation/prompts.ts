@@ -329,10 +329,17 @@ function writeOthersRule(cast: StoryCast): string {
   return `"others", the same change toward each of ${joinNames(cast.others.map(({ name }) => name))}, for those this moment changes something with: "name" and "relationshipChange" for each, or an empty list; `;
 }
 
-/** Recall's instruction: what the character would think of now, as short queries. */
+/** What Recall's first search is for: when there is a message, what it asks, which its own words may only point at. */
+function writeFirstSearch(moment: Moment): string {
+  return moment.kind === "open"
+    ? "the place they are in and the people there"
+    : `what the latest message asks or brings up, with everything it only points at, such as "it", "he", or "that night", named in full, as in "what the ferryman at Harrow charged Ana for the crossing" for "So how much did he want?"`;
+}
+
+/** Recall's instruction: what to search the character's memory for, as short queries. */
 export function writeRecallTask(cast: StoryCast, moment: Moment, maxQueries: number): string {
   const { character } = cast;
-  return `${OUTSIDE} Before ${writeMoment(cast, moment)}, write up to ${maxQueries} short questions ${character.name}'s memory would ask in this moment, such as "has this person lied to me about money?". Ask about what matters to ${character.name} here, even when the latest message does not mention it. Answer with "queries", a list of them.`;
+  return `${OUTSIDE} Before ${writeMoment(cast, moment)}, write up to ${maxQueries} short searches of ${character.name}'s memory. The first is for ${writeFirstSearch(moment)}. The others are for what has happened to ${character.name}, or what ${character.name} knows, that bears on this moment even when nobody has mentioned it, as in "the night my brother locked me out in the snow". Memory holds what happened and what is true, so search for that, never for what somebody thinks now or will do next. Answer with "queries", a list of them.`;
 }
 
 /** What Appraise decides, as in "decide how they take Ana's latest message." */
