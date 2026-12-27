@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-19
+last_updated: 2026-12-27
 scope: Test categories, where each lives, and coverage expectations.
 ---
 
@@ -61,7 +61,7 @@ Behavior that no automated test reaches is listed here with how it is verified i
 - **Real provider APIs.** No test calls a provider, and neither does `pnpm verify` or CI: the network costs money and needs a key, and a provider's answer changes under the test. Adapters are tested against stubbed responses through the provider contract suite, and checked by hand against each provider with a real key before the release that adds or changes one.
 - **How well characters play.** Whether a character remembers, stays in character, and changes mood believably is judged by the [evaluation](simulation.md#evaluation), which runs by hand with a key, since it calls real models and costs money.
 - **Real IndexedDB, outside the gate.** The storage contract's suite runs against the store's memory driver in `pnpm test`, and against its IndexedDB driver in the browser suite, which `pnpm verify` does not run. CI runs it as a job of its own, as [CI](../ci.md) records, so a change that breaks only one engine is caught before merge and not before the local gate.
-- **The deployed headers.** `headers.test.ts` checks the `_headers` file, not what Cloudflare serves. After a deploy, the response headers of `racter.coden.dev` are checked by hand.
+- **The deployed headers.** `headers.test.ts` checks the `_headers` file, not what Cloudflare serves. After a deploy, the response headers of `racter.app` are checked by hand.
 
 ## Conformance suites
 

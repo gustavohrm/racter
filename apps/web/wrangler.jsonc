@@ -4,7 +4,7 @@
   // goes from the browser to the provider, never through here (docs/architecture.md, "Hosting").
   "name": "racter",
   "compatibility_date": "2026-11-01",
-  "routes": [{ "pattern": "racter.coden.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "racter.app", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     // The app routes in the browser, so an unknown path gets index.html rather than a 404.

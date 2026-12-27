@@ -235,7 +235,7 @@ Releasing is a maintainer action, and it is separate from merging. Merging chang
 
 Bump the version and record what users need to know in an ordinary pull request first; the release itself names a commit already on `main`.
 
-A release is a deployment of `apps/web` to `racter.coden.dev`, from a commit on `main`:
+A release is a deployment of `apps/web` to `racter.app`, from a commit on `main`:
 
 ```sh
 pnpm --filter @racter/web deploy

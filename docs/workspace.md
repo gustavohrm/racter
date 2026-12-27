@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-19
+last_updated: 2026-12-27
 scope: The root script names and what each guarantees, the shared tool configurations, the pinned toolchain, install rules, and how dependency versions are declared.
 ---
 
@@ -52,7 +52,7 @@ The TypeScript and Vitest configurations depend on how the project runs its chec
 | File                           | Configures                                                                                                                                                      |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web/vite.config.ts`      | The web build: React and Tailwind plugins, `src/` as the root, and `dist/` as the output.                                                                       |
-| `apps/web/wrangler.jsonc`      | The Cloudflare Worker that serves the build: assets only, single-page fallback, and the `racter.coden.dev` custom domain.                                       |
+| `apps/web/wrangler.jsonc`      | The Cloudflare Worker that serves the build: assets only, single-page fallback, and the `racter.app` custom domain.                                             |
 | `apps/web/src/public/_headers` | The security headers on every response, including the content security policy. `apps/web/src/headers.test.ts` checks that it allows no inline or remote script. |
 
 ### Two formatters
