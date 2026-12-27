@@ -1,6 +1,6 @@
 # @racter/web
 
-The browser host: a Vite build of [`@racter/app`](../../packages/app), served from an assets-only Cloudflare Worker at `racter.coden.dev`. No server code runs; Cloudflare hands out files and the browser does the rest.
+The browser host: a Vite build of [`@racter/app`](../../packages/app), served from an assets-only Cloudflare Worker at `racter.app`. No server code runs; Cloudflare hands out files and the browser does the rest.
 
 ## Scripts
 
