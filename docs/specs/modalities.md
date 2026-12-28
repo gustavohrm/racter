@@ -35,6 +35,8 @@ The first scene is the entry point. Links use stable scene identities, so renami
 
 **Start story** creates a Timeline. **Resume** continues one. **Start again** makes another from the beginning with fresh memory. Show previous runs by name, last scene and last activity under the Story. A selected option advances that run. It never silently creates another run.
 
+A Timeline keeps the Story outline revision it started with. Editing a Story affects new Timelines. An existing Timeline remains playable against its saved outline, even when the author changes or deletes a later scene. The Story page says which revision a run uses and offers **Start again with the latest outline** as a deliberate action. This costs storage for the outline snapshot, but it keeps an old ending and an exported run recoverable.
+
 ## Scenes
 
 | Add scene     | What the author supplies                                                                                              | What the reader sees and does                                                                                                                                                                                           |
@@ -65,6 +67,8 @@ A link to a parent is for navigation. Removing the parent must leave the branch 
 - **Save as scenario** starts a fresh setup draft. **Improve scenario** proposes edits to a selected setup. Show what will carry over, particularly anything that everybody in a new cast will see. Never copy a private conversation, explicit memory or hidden Note into a public premise automatically.
 - **Add to story** lets the player select an exchange, choose a new or existing Story and place it as a Passage. Show the text and audience for review. The exchange remains in its Timeline. A saved Passage becomes part of the plan. **Duplicate story** copies the plan without its played histories.
 - Start any of these by hand. [Drafting](stories.md#drafting) can suggest an outline, passage, options, time skip or revised setup. Show selected source material before asking the model. Review the result, edit it and save explicitly. An AI reply alone never rewrites the plan.
+
+Reading a Passage, choosing an option, advancing a Time skip, and reaching an End never call a model and never require a provider key. Starting an Open chat, drafting text, or updating automatic memory does require the selected provider and warns that the provider may bill the request. A person can therefore read a finished Story before connecting a key.
 
 ## Presentation
 
