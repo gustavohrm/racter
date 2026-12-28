@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-23
+last_updated: 2026-12-28
 scope: Index of the project documentation.
 ---
 
@@ -37,12 +37,13 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 
 ## Specifications
 
-| Document                            | Contains                                                                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tests](specs/tests.md)             | Test categories, where each lives, and coverage.                                                                                      |
-| [Stack tests](specs/stack-tests.md) | The stack's runners, file names, configuration, scripts, and commands.                                                                |
-| [Stories](specs/stories.md)         | Characters, personas, stories with a cast, and directions: creating, playing, exporting, and deleting them, and what is stored where. |
-| [Providers](specs/providers.md)     | Supported providers, keys, models, streamed replies, and what each failure tells the user.                                            |
-| [Content](specs/content.md)         | The age gate, the disclaimer, and where responsibility for content lies.                                                              |
-| [Simulation](specs/simulation.md)   | Who speaks and who hears it, the reply pipeline, memory, personality, emotions, and grudges.                                          |
-| [Evaluation](specs/evaluation.md)   | How versions of the reply pipeline are compared: stories, probes, the judge, and reports.                                             |
+| Document                            | Contains                                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [Tests](specs/tests.md)             | Test categories, where each lives, and coverage.                                                                                    |
+| [Stack tests](specs/stack-tests.md) | The stack's runners, file names, configuration, scripts, and commands.                                                              |
+| [Stories](specs/stories.md)         | Characters, personas, Scenarios, Timelines, authored Stories, casts, Notes, drafting, exporting, and storage.                       |
+| [Modalities](specs/modalities.md)   | The Chat and Story workflows, reusable Scenarios, branching Timelines, authored scenes, Events, Notes, and explicit memory control. |
+| [Providers](specs/providers.md)     | Supported providers, keys, models, streamed replies, and what each failure tells the user.                                          |
+| [Content](specs/content.md)         | The age gate, the disclaimer, and where responsibility for content lies.                                                            |
+| [Simulation](specs/simulation.md)   | Who speaks and who hears it, the reply pipeline, memory, personality, emotions, and grudges.                                        |
+| [Evaluation](specs/evaluation.md)   | How versions of the reply pipeline are compared: stories, probes, the judge, and reports.                                           |
