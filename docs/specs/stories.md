@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 scope: Characters, personas, scenarios, timelines, authored stories, casts, notes, the screens that create and play them, what the model is sent, what Racter stores and where, and how they are exported.
 ---
 
@@ -50,7 +50,7 @@ Check references from Scenarios and Story outlines before offering to delete a c
 
 ## Timelines
 
-A Timeline owns the played history and each character’s state. The [event history](#events-and-explicit-memory) gives the order of play even when a time skip jumps years. Each kept event advances `updatedAt`, so the last Timeline played appears first. Opening a Timeline to reread it leaves that order alone.
+A Timeline owns the played history and each character’s state. The [event history](#events-and-pinned-memories) gives the order of play even when a time skip jumps years. Each kept event advances `updatedAt`, so the last Timeline played appears first. Opening a Timeline to reread it leaves that order alone.
 
 ## Stories
 
@@ -86,7 +86,7 @@ Rejected: **characters marked as main or side in each Timeline.** A cast charact
 - Any message can be edited or deleted, who heard it corrected, and the latest reply regenerated, which replaces it, by the same character or by another. Deleting always asks first, since it cannot be undone. The characters' memory is then rebuilt from that message on, as [Simulation](simulation.md#memory) describes, so they remember the Timeline as it now reads. Rebuilding runs a reflection for each reply after the change, which costs requests on a change far back in a long Timeline, so a change with replies after it first says how many replies will be reflected again, and a delete with none after it says only that the message goes. Who heard a message is corrected while editing it, and a message that somebody in the Timeline missed says who heard it. Rejected: **a button for it under every message**, an ear nobody could read, for a correction that is rarely needed.
 - The Timeline's details panel, closed by default, has four tabs, because one list of everything put the scene and the mood, which change with each reply, a long scroll away from the facts. With two or more characters, it shows one at a time, picked at its top, and opens on the one who spoke last:
   - **Now:** the mood, the relationship with each person, the grudges, the scene, and the open intentions. A grudge says what it began after, and pressing that shows the message in the Timeline. While one is held or softened, the panel says what it does and that time alone does not end it.
-  - **Memory:** the facts, the beliefs, the episodes, newest first, and the summary, with a search by words once there are more than a dozen.
+  - **Memory:** facts, beliefs, episodes and the summary. Show [pinned memories](#events-and-pinned-memories) first, then the rest newest first, with a search by words once there are more than a dozen.
   - **Thoughts:** the character's last appraisal, what was recalled for it, and the Notes it followed.
   - **Timeline:** the Notes, the cast, how they know each other, how much they talk among themselves, the side characters, the model the Timeline plays on, the scenario, and the persona.
 - Each automatic entry of the character's memory and state, as [Simulation](simulation.md#what-the-user-sees) describes, has its correction and, where it can be removed, its delete. The panel says that an entry is used from the next reply on, and that a correction does not change a reply already written.
@@ -105,11 +105,15 @@ A Note is the user-facing name for a direction about how a Timeline or Story sho
 
 Rejected: **an editable system prompt.** Racter sends several prompts for each reply, and most of them ask for an answer in a fixed shape that memory is built from, so an edit that reads well can stop a character from remembering, with nothing on screen that says why. Notes reach the same steps and cannot break them. Rejected: **a separate setting for reply style**, which would be a Note with fewer words to choose from. Rejected: **always keeping what a Note said before**, which would leave every typo and dropped idea in the prompt.
 
-## Events and explicit memory
+## Events and pinned memories
 
 Every kept message is one Event. A Passage, a chosen option and a Time skip each contribute an Event when reached. An Event records its audience, which is empty for an aside known only to the reader. A shared cast description is never the place for such an aside. A character can learn of it later through a new disclosure. The [simulation](simulation.md#who-knows-what) limits what reaches each character.
 
-**Remember this** opens on a kept Event or in Memory for a selected character. Show the proposed text and who can remember it before Save. For an Event the picker offers only witnesses, including the speaker. To tell someone else, record a disclosure or correct the audience first. From Memory the player can enter a fact directly and pick who knows it. Each selected character gets an independent entry. Memory lists these together above automatic results, with Edit and Remove. [Explicit memories](simulation.md#explicit-memories) defines how they reach replies. If the source Event is edited or deleted, show the affected explicit memories first and let the user keep, edit, or remove each one. Never silently drop a memory the user asked Racter to keep.
+In **Memory**, choose **Remember this** on a fact or episode to pin it for the selected character. Mark the entry **Pinned** and show it first in its existing list, with Edit, Unpin and Remove. Show each entry once. Keeping the pin on the entry lets the player correct a detail in the same place they found it. A separate list of instructions would duplicate [Notes](#directions) and obscure who knows the fact.
+
+- **From an Event**, Remember this opens the proposed memory and its witnesses, including the speaker. Choose who should remember it and review the text before saving. Pin the corresponding episode for each selected witness, creating it if needed. To tell someone else, record a disclosure or correct the audience first.
+- **From Memory**, the player can also enter a fact directly and choose who knows it. Each character has an independent pin. Editing a pinned entry keeps it pinned. **Unpin** leaves the entry in Memory and restores ordinary recall and updates. **Remove** deletes the memory. Neither changes the Event.
+- Before changing or deleting a source Event, show each affected pin and its character. Let the player keep, edit or remove each one. Kept or edited memories stand on their own if the source disappears. Cancelling leaves the Event and pins untouched.
 
 Editing or deleting history affects only that Timeline. The [rebuild rules](simulation.md#memory) apply from the affected Event. To choose another route without losing the one already played, branch at the choice.
 
@@ -161,7 +165,7 @@ Everything stays in the browser that created it. Racter has no server and no acc
 | Timelines   | IndexedDB      | Story or Scenario reference, setup snapshot, parent branch, cast and persona, active scene, Timeline Notes, and when it was created and last played.                                      |
 | Events      | IndexedDB      | Timeline, order, author or scene, audience, text, choice or time change, time recorded and next position. A message carries its speaker, listeners and consumed Notes on this same Event. |
 | Model use   | IndexedDB      | Model, cost, refusal and time for each reply, draft or memory update. A reply or memory update names its Timeline by id. Drafts remain unattributed.                                      |
-| Memory      | IndexedDB      | Each character's memory and state in each Timeline, with explicit user-authored entries and embeddings, as [Simulation](simulation.md#memory) describes.                                  |
+| Memory      | IndexedDB      | Each character's memory and state in each Timeline, including pin status, source Events and embeddings, as [Simulation](simulation.md#memory) describes.                                  |
 | API key     | IndexedDB      | The provider's key and when it was added.                                                                                                                                                 |
 | Preferences | `localStorage` | The model for the next new Timeline and the favorite models, as [Architecture](../architecture.md#storage) records.                                                                       |
 
@@ -214,7 +218,7 @@ The [storage contract](../architecture.md#contracts) covers every implementation
 - Deleting a Timeline deletes the Timeline first and its Events and memory after, so a failure in between leaves records no Timeline points to, never a Timeline with parts missing, as [Architecture](../architecture.md#storage) records. The suite cannot provoke that failure, so it does not test it.
 - Deleting a person referenced by an outline or saved Scenario is refused. Deleting a character who shares a Timeline with others is refused. Any other delete removes its dependent Timelines first, each as above, and the character last, so a failure in between leaves a character with fewer Timelines, never a Timeline whose character is gone. Deleting again finishes the job.
 - Deleting a persona that a Timeline uses is refused.
-- Rebuilding after an Event change invalidates derived memory from that point, preserves other Events and respects [explicit memories](simulation.md#explicit-memories).
+- Rebuilding after an Event change invalidates derived memory from that point, preserves other Events and respects [pinned memories](simulation.md#pinned-memories).
 - Every list leaves out what cannot be read, and the ids left out are listed on their own. Reading never changes or deletes them, and an unreadable Timeline can still be deleted.
 - When a newer Racter wrote what is stored, every operation is refused and nothing changes, as [Architecture](../architecture.md#storage) describes. The suite can write neither a broken record nor a newer version through the contract, so the store's own tests cover this rule and the one before it.
 - Deleting a Timeline, Story, Scenario, or character leaves the record of what its models did.

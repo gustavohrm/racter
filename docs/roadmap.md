@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, accounts and paid use, what may come after, and what was ruled out.
 ---
 
@@ -38,7 +38,7 @@ English only. Every interface string still goes through `@codenhub/i18n`, as [Ar
 
 ## Next focus
 
-The [text design for Chat and Story](specs/modalities.md) is approved and awaiting implementation. Players can reuse a Scenario, branch a conversation from any message, and choose what a character must remember. Authors can link passages, choices, time skips, open conversations, and endings. A reader can improvise and still return to the plot. A generated narrator remains separate from narration an author writes or approves.
+The [text design for Chat and Story](specs/modalities.md) is approved and awaiting implementation. Players can reuse a Scenario, branch a conversation from any message, and pin a fact or episode in a character’s memory. Authors can link passages, choices, time skips, open conversations, and endings. A reader can improvise and still return to the plot. A generated narrator remains separate from narration an author writes or approves.
 
 ## Next: before the first stable release
 

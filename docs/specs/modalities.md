@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 scope: Starting a Chat or Story, writing and following scenes, branching a Timeline, reusing material and presenting the next action.
 ---
 
@@ -64,7 +64,7 @@ A link to a parent is for navigation. Removing the parent must leave the branch 
 
 ## Reusing what worked
 
-- **Save as scenario** starts a fresh setup draft. **Improve scenario** proposes edits to a selected setup. Show what will carry over, particularly anything that everybody in a new cast will see. Never copy a private conversation, explicit memory or hidden Note into a public premise automatically.
+- **Save as scenario** starts a fresh setup draft. **Improve scenario** proposes edits to a selected setup. Show what will carry over, particularly anything that everybody in a new cast will see. Never copy a private conversation, pinned memory or hidden Note into a public premise automatically.
 - **Add to story** lets the player select an exchange, choose a new or existing Story and place it as a Passage. Show the text and audience for review. The exchange remains in its Timeline. A saved Passage becomes part of the plan. **Duplicate story** copies the plan without its played histories.
 - Start any of these by hand. [Drafting](stories.md#drafting) can suggest an outline, passage, options, time skip or revised setup. Show selected source material before asking the model. Review the result, edit it and save explicitly. An AI reply alone never rewrites the plan.
 
@@ -90,6 +90,7 @@ The user journeys below are observable in the interface. [Tests](tests.md) descr
 2. Start both ways from one Scenario. Improve its opening, discard the suggestion and then save an edit. Only a fresh start gets the new opening. Adding an exchange to a Story requires review and leaves its source conversation untouched.
 3. Build the station example using the outline. Check both choices, the free-text route, return from Chat and a shared ending. Reload at the choice, during the conversation and at the ending. Reach each point once and never generate a reply on reload.
 4. Branch before the answer and take the other route. Branch again from a private message and chat with Mara alone. Another character who returns later must have neither Mara’s private messages nor a memory, summary or tool result derived from them. Rename and delete the original. Both branches must still open.
-5. Give Mara a fact with Remember this, an ongoing Note and a one-reply Note. Make Recall miss and Reflect disagree. The fact must still reach her next request. Fail, retry and regenerate the reply. Check when the one-reply Note is consumed, that the other character received neither entry and that a fork before the edit has neither.
-6. Upgrade an older library and import its backup twice. Compare messages, Notes, memory, audiences, spending and existing links. Interrupt a branch write, run out of storage during import and race two tabs choosing different outcomes. No partial Timeline or duplicate charge may appear.
-7. With only a keyboard and then on a phone, create a choice with long labels, fix a broken destination, read the scene, branch and return. Check focus, readable wrapping, visible actions, preserved drafts and recovery after a failed save.
+5. Pin a fact for Mara with **Remember this** in Memory. Add an ongoing Note and a one-reply Note for her. Make Recall miss and Reflect disagree. The fact must still reach her next reply exactly once per applicable step. Fail, retry and regenerate the reply. Check when the one-reply Note is consumed and that another character receives none of Mara’s private guidance or facts.
+6. Use Remember this on a private Event for Mara. Only witnesses can be selected. Edit the pinned episode and confirm it still appears once. Branch before and after the pin. Unpin in the later branch and verify the episode remains available to ordinary recall. The original stays pinned and the earlier branch has no pin. Delete the original source Event and check the options to keep, edit or remove the memory.
+7. Upgrade an older library and import its backup twice. Compare messages, Notes, memory, pin state, audiences, spending and existing links. Interrupt a branch write, run out of storage during import and race two tabs choosing different outcomes. No partial Timeline or duplicate charge may appear.
+8. With only a keyboard and then on a phone, create a choice with long labels, fix a broken destination, read the scene, branch and return. Check focus, readable wrapping, visible actions, preserved drafts and recovery after a failed save.
