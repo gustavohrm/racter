@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-23
+last_updated: 2026-12-30
 scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, accounts and paid use, and the desktop host.
 ---
 
@@ -12,7 +12,7 @@ Racter runs entirely on the user's device. The browser talks straight to the mod
 
 A pnpm workspace with one shared package and its hosts:
 
-- `packages/app` (`@racter/app`): the product. React interface, domain types, the contracts the app reaches the outside world through, and everything that decides what Racter does.
+- `packages/app` (`@racter/app`): the product. React interface, domain types, the contracts the app reaches the outside world through, and everything that decides what Racter does. Its user-facing Scenario, Timeline, Story, and Chat model is [Modalities](specs/modalities.md).
 - `apps/web` (`@racter/web`): the browser host. A Vite build of the app, served by Cloudflare at `racter.app`, with `racter.chat` redirecting to it.
 - `apps/eval` (`@racter/eval`): a Node host that runs the app's reply pipeline against scripted stories to measure it, as [Evaluation](specs/evaluation.md) describes. It ships nothing to users.
 
@@ -69,30 +69,40 @@ Using a ChatGPT or Claude plan instead of an API key is planned for the desktop 
 
 ## Storage
 
-Everything Racter keeps goes through `@codenhub/store`: characters, personas, stories, messages, memory, the record of what each model did, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
+Everything Racter keeps goes through `@codenhub/store`: characters, personas, Scenarios, Stories, Timelines, events, memory, the record of what each model did, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
 
-| Key                   | Holds                                                                                                             | Owner                                        |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                  | `acceptance`, one record.                    |
-| `racter:preferences:` | The model the next new story starts with (`nextModelId`) and the models marked as favorites (`favoriteModelIds`). | [Providers](specs/providers.md#models).      |
-| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                    | [Shared presentation](#shared-presentation). |
+| Key                   | Holds                                                                                                                        | Owner                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                             | `acceptance`, one record.                    |
+| `racter:preferences:` | The default model for AI requests in a new Timeline (`nextModelId`) and the models marked as favorites (`favoriteModelIds`). | [Providers](specs/providers.md#models).      |
+| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                               | [Shared presentation](#shared-presentation). |
 
 A preference that is missing, unreadable, or fails its schema reads as not chosen, never as an error: the interface falls back to its default.
 
-Why IndexedDB for stories: a long roleplay is megabytes of text and embeddings, and pictures besides. `localStorage` holds a few megabytes per origin, blocks the page on every read and write, and stores strings only.
+Why IndexedDB for Scenarios, Stories, and Timelines: a long roleplay is megabytes of text and embeddings, and pictures besides. `localStorage` holds a few megabytes per origin, blocks the page on every read and write, and stores strings only.
 
 The store is key-value, with no indexes and no transactions across keys, so the layout does without both:
 
-- Characters, personas, stories, the uses of a model, and the key are stored one record per id. A use is written once per reply, draft, or memory update rather than added to a running total, so two tabs never overwrite each other's count. A story's messages and its memory versions are stored under prefixes of their own per story, one record each, with a key that sorts in the order they were written. Listing them lists the keys under the prefix and reads them together, which stands in for an index.
-- Deleting a story deletes the story's own record first and its messages and memory after. A failure in between leaves records that no story points to, which the interface never shows and a later cleanup finds by their prefix, never a story with parts missing. That stands in for the transaction. Deleting a character, which is refused while it shares a story with others, deletes its stories first, each the same way, and the character last, so a failure in between leaves a character with fewer stories, never a story whose character is gone.
-- Writes to the same key from two tabs overwrite each other, and the last one wins. With one record per message and per memory entry, that reaches only records that are rewritten whole, such as a story's own record. Memory is stored as versions that are added, never rewritten, as [Simulation](specs/simulation.md#memory) records.
-- Changes to one story take turns across tabs, under browser locks named for the story (the Web Locks API). Whatever changes what is already there holds the story alone: an edit, a delete, a correction of memory or of who heard a message, a re-embedding, and a change of the cast, the model, or how the story is played. Replies and reflections only add to a story, so they share it, under two narrower locks: one reply is written at a time, each one in a round on its own, and one piece of work at a time runs for each character. A regeneration shares it too, since only the last message changes and no other character has reflected on it yet. So a character's reply waits for their own reflection and for nobody else's. The locks are always taken in the same order, the story's, then the reply's, then the character's, so no two pieces of work wait for each other. Without the locks, a tab that read the story before another tab changed it writes from what it read, which restores a deleted story, a deleted fact, or memory of a message the user edited away. A send made while another tab holds a lock it needs waits and shows as thinking. Within one tab the changes queue in the order they were made, and the browser's lock is taken after that, so a tab never waits on itself. A browser without the API falls back to the queue within the tab. Rejected: one tab per story, with a takeover screen in the others, which adds a screen state and a takeover flow to prevent what the locks already prevent. Rejected: one lock for everything, which a story with one character had and which would hold every reply of a round until everybody's memory of the last one was written.
+- Characters, personas, Scenarios, Stories, Timelines, immutable Story and Scenario snapshots, Events, the uses of a model, and the key are stored one record per id. A use is written once per reply, draft, or memory update rather than added to a running total, so two tabs never overwrite each other's count. A Timeline's Events and its memory versions are stored under prefixes of their own per Timeline, one record each, with a key that sorts in the order they were written. Listing them lists the keys under the prefix and reads them together, which stands in for an index.
+- Deleting a Timeline deletes the Timeline's own record first and its Events and memory after. A failure in between leaves records that no Timeline points to, which the interface never shows and a later cleanup finds by their prefix, never a Timeline with parts missing. That stands in for the transaction. Deleting a character, which is refused while it shares a Timeline with others, deletes its dependent Timelines first, each the same way, and the character last, so a failure in between leaves a character with fewer Timelines, never a Timeline whose character is gone.
+- Writes to the same key from two tabs overwrite each other, and the last one wins. With one record per Event and per memory entry, that reaches only records that are rewritten whole, such as a Timeline's own record. Memory is stored as versions that are added, never rewritten, as [Simulation](specs/simulation.md#memory) records.
+- Changes to one Timeline take turns across tabs, under browser locks named for the Timeline (the Web Locks API). Whatever changes what is already there holds the Timeline alone: a branch, a scene transition, an edit, a delete, a correction of memory or of who witnessed an event, a re-embedding, and a change of the cast, the model, or how the Timeline is played. Replies and reflections only add to a Timeline, so they share it, under two narrower locks: one reply is written at a time, each one in a round on its own, and one piece of work at a time runs for each character. A regeneration shares it too, since only the last message changes and no other character has reflected on it yet. So a character's reply waits for their own reflection and for nobody else's. The locks are always taken in the same order, the Timeline's, then the reply's, then the character's, so no two pieces of work wait for each other. Without the locks, a tab that read the Timeline before another tab changed it writes from what it read, which restores a deleted Timeline, a deleted fact, or memory of a message the user edited away. A send made while another tab holds a lock it needs waits and shows as thinking. Within one tab the changes queue in the order they were made, and the browser's lock is taken after that, so a tab never waits on itself. A browser without the API falls back to the queue within the tab. Rejected: one tab per Timeline, with a takeover screen in the others, which adds a screen state and a takeover flow to prevent what the locks already prevent. Rejected: one lock for everything, which a Timeline with one character had and which would hold every reply of a round until everybody's memory of the last one was written.
+
+Keep the effective position of changes to cast, setup, Notes, per-character state, memory pins and scene visits. A branch reads state as of its selected Event, including which Notes had been consumed, without consulting changes made later. Every reached scene, including an empty Open chat and an End, has a monotonic position. A Choice Event stores its audience and selected outcome. Store enough context with each branch to resume after its parent is deleted. Do not copy model-use records.
+
+A scene transition commits its Event, scene visit and next position together. Check the expected position under the Timeline lock before applying an action, so two taps or tabs cannot choose twice. Publish a new Timeline only after its complete history and memory are readable. The same rule covers branches and imports. Unpublished records are invisible and safe to retry. Check the source revision before publishing a fork. A failed write must leave the original playable.
 
 Every value read is checked against a schema written with `@codenhub/validation`, which the store accepts as a Standard Schema, because what an older version of Racter wrote, or someone edited by hand, can be wrong. An [imported file](specs/stories.md#export-and-import) is checked with the same schemas.
 
-What is stored carries the version of its format, and so does an exported file. A change that would make an older record fail its schema comes with the step that upgrades one, run when Racter opens or the file is imported, and data from a newer version than the app knows is left alone, with a message to reload. A record that still fails its schema is reported, never left out in silence: a story missing from the list looks deleted to the person who wrote it. The first deployment is version 1, so nothing older is upgraded.
+What is stored carries the version of its format, and so does an exported file. A change that would make an older record fail its schema comes with the step that upgrades one, run when Racter opens or the file is imported, and data from a newer version than the app knows is left alone, with a message to reload. A record that still fails its schema is reported, never left out in silence: a story missing from the list looks deleted to the person who wrote it. The first deployment uses version 1. [Upgrading conversations](specs/stories.md#upgrading-conversations) describes how existing data and files move to Timelines.
 
-The version is one record beside the others, written before the first of them, and storage without one counts as version 1. It is read before every operation, not once when Racter opens: an updated Racter can open in another tab at any moment, and the old page must not write old records among upgraded ones.
+The version is one record beside the others, written before the first of them, and storage without one counts as version 1. Read it before every operation so a tab that sees a newer format refuses to start more work. This check alone cannot stop a save that already passed it.
+
+For the [conversation upgrade](specs/stories.md#upgrading-conversations), a player must find every successful save exactly once in the upgraded library. An old tab can pass its version check, pause, and finish a write after another tab has copied the conversation. Older tabs do not take a new upgrade lock.
+
+1. Serialize upgraders and mark conversion in progress before copying. The marker must make older clients refuse new operations. New clients wait for completion or resume interrupted work by source id. Keep the originals separate from staged records.
+2. Before taking the final snapshot, let writes already admitted by the old client finish or ensure they fail visibly before committing. For example, take the existing conversation locks exclusively to drain replies. Cover writes outside those locks too, including imports and edits to people. If exclusive access cannot be established, keep the upgrade pending and ask the player to close other Racter tabs and retry. A timeout or two matching reads cannot prove that a suspended writer is gone.
+3. While writes are excluded, compare staged records with the final source, including additions, edits and deletions. Reconcile differences and verify the complete mapping, references and spending before publishing. Resume after an interruption with the same checks. On failure, leave the original records intact and offer retry. Never replay a model request to migrate a record.
 
 Why `@codenhub/store` rather than a wrapper of our own: this reverses the earlier choice of an in-house IndexedDB wrapper, which rejected `@codenhub/store` because it was backed by `localStorage` only. Since 0.2 it has an IndexedDB driver, and the layout above covers what it lacks. The package is marked experimental; a defect found in it is worked around here and fixed upstream, as [Contributing](../CONTRIBUTING.md#a-defect-found-mid-task) describes. Rejected: the in-house wrapper, which buys an atomic delete with code nothing else runs. Rejected: Dexie, a capable library whose size and API surface buy nothing those needs use.
 
@@ -102,7 +112,7 @@ The browser can clear any of it: clearing site data, a private window, or storag
 
 ## Embeddings
 
-[Simulation](specs/simulation.md#recall) searches a story's memory by meaning, with embeddings computed in the browser by a small embedding model, so a search costs nothing, needs no second key, and sends no story text anywhere. Only `packages/app/src/memory/` touches the model; everything else asks it for vectors through a contract, like the provider's.
+[Simulation](specs/simulation.md#recall) searches a Timeline's memory by meaning, with embeddings computed in the browser by a small embedding model, so a search costs nothing, needs no second key, and sends no story text anywhere. Only `packages/app/src/memory/` touches the model; everything else asks it for vectors through a contract, like the provider's.
 
 The model's files are served from Racter's own origin, as part of the build, and the browser keeps them after the first download. That keeps the content security policy's `connect-src` to the providers, and keeps a third-party model host out of what the page trusts. Running the model needs WebAssembly, which the policy allows with `'wasm-unsafe-eval'` in `script-src`: it permits compiling WebAssembly, not JavaScript's `eval`. Every served file stays within Cloudflare's limit of 25 MiB.
 
@@ -121,7 +131,7 @@ The embeddings contract's suite tests these rules for every implementation:
 - Embedding a list of texts returns one vector per text, in the same order, each with the model's dimension and a length of 1, so comparing two vectors is a dot product.
 - The same text gives the same vector, within rounding.
 - An empty list returns an empty list without loading the model.
-- The implementation names its model, and a vector stored with a story records that name.
+- The implementation names its model, and a vector stored with a Timeline records that name.
 - Aborting the request's signal rejects it, and a failure to load the model rejects every request with an error that says the model could not be loaded, never a vector of zeros.
 
 The model is trained on English. A story in another language still finds names and exact words through the search by words [Recall](specs/simulation.md#recall) runs beside it, but its search by meaning is weaker, which the [evaluation](specs/simulation.md#open-questions) is to measure. The contract keeps the model replaceable: a vector records which model computed it, and a change of model computes a story's vectors again the next time it opens.
@@ -136,35 +146,38 @@ Why: an error nobody registered shows a generic message instead of its own text,
 
 What is registered, with whether the same call is safe to repeat:
 
-| Code                                                                                              | Means                                                                                              | Retryable                       |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `provider.<kind>`, for each kind in [Failures](specs/providers.md#failures), `unknown` among them | A provider request failed.                                                                         | Yes, except `provider.aborted`. |
-| `store.read_failed`, `store.write_failed`                                                         | The browser's storage could not be read or written.                                                | Yes.                            |
-| `store.quota_exceeded`, `store.invalid_value`                                                     | Storage is full, or a value does not fit its schema.                                               | No.                             |
-| `storage.newer-format`                                                                            | A newer Racter wrote what is stored, such as one updated in another tab. Reloading loads it.       | No.                             |
-| `embedder.failed`                                                                                 | The embedding model could not be loaded or run.                                                    | Yes.                            |
-| `simulation.story-missing`                                                                        | The story, a character in it, or its persona no longer exists, such as one deleted in another tab. | No.                             |
-| `simulation.not-found`                                                                            | The message or memory entry named does not exist.                                                  | No.                             |
-| `simulation.nothing-to-retry`                                                                     | The latest message is not the user's and no round was cut short, so there is nothing to try again. | No.                             |
-| `simulation.nothing-to-regenerate`                                                                | The latest message is not a reply, so there is nothing to write again.                             | No.                             |
-| `simulation.invalid-input`                                                                        | The message or correction does not fit what storage accepts.                                       | No.                             |
+| Code                                                                                              | Means                                                                                                 | Retryable                       |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `provider.<kind>`, for each kind in [Failures](specs/providers.md#failures), `unknown` among them | A provider request failed.                                                                            | Yes, except `provider.aborted`. |
+| `store.read_failed`, `store.write_failed`                                                         | The browser's storage could not be read or written.                                                   | Yes.                            |
+| `store.quota_exceeded`, `store.invalid_value`                                                     | Storage is full, or a value does not fit its schema.                                                  | No.                             |
+| `storage.newer-format`                                                                            | A newer Racter wrote what is stored, such as one updated in another tab. Reloading loads it.          | No.                             |
+| `embedder.failed`                                                                                 | The embedding model could not be loaded or run.                                                       | Yes.                            |
+| `simulation.story-missing`                                                                        | The Timeline, a character in it, or its persona no longer exists, such as one deleted in another tab. | No.                             |
+| `simulation.not-found`                                                                            | The message or memory entry named does not exist.                                                     | No.                             |
+| `simulation.nothing-to-retry`                                                                     | The latest message is not the user's and no round was cut short, so there is nothing to try again.    | No.                             |
+| `simulation.nothing-to-regenerate`                                                                | The latest message is not a reply, so there is nothing to write again.                                | No.                             |
+| `simulation.invalid-input`                                                                        | The message or correction does not fit what storage accepts.                                          | No.                             |
 
 Retryable means that repeating the call is safe, not that it will work: a repeated call can fail the same way, as `provider.unknown` can. A simulation error carries a fixed message and the name of the field at fault, never the user's text.
 
 ## Routing
 
-The app routes in the browser with React Router, in its declarative mode, from the first feature with a second screen. Each screen and each story has its own path, so reloading the page or going back lands where the user was.
+The app routes in the browser with React Router in declarative mode. Each screen, Story, Scenario, and Timeline has its own path, so reloading the page or going back lands where the user was.
 
-| Path                                                                                          | Screen                                                     |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `/`                                                                                           | Home, the list of stories.                                 |
-| `/stories/new`, `/stories/:storyId`                                                           | Starting a story, and playing one.                         |
-| `/characters`, `/characters/new`, `/characters/:characterId`, `/characters/:characterId/edit` | The characters, creating one, one's page, and editing one. |
-| `/personas`                                                                                   | The personas.                                              |
-| `/models`, `/models/<model id>`                                                               | The models, and one's page. A model id contains a slash.   |
-| `/settings`                                                                                   | Settings.                                                  |
-| `/connect/openrouter`                                                                         | Where OpenRouter's sign-in sends the user back to.         |
-| Any other path                                                                                | A page that says it was not found.                         |
+| Path                                                                                          | Screen                                                                                           |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `/`                                                                                           | Home, the lists of Chats, Stories, and Scenarios.                                                |
+| `/chats/new`                                                                                  | Starting a Chat.                                                                                 |
+| `/stories/new`, `/stories/:storyId`                                                           | Creating a Story and opening its outline. Existing conversation links resolve to their Timeline. |
+| `/timelines/:timelineId`                                                                      | Playing a Timeline, whether it belongs to a Story or not.                                        |
+| `/scenarios`, `/scenarios/new`, `/scenarios/:scenarioId`                                      | Listing, creating, and editing reusable Scenarios.                                               |
+| `/characters`, `/characters/new`, `/characters/:characterId`, `/characters/:characterId/edit` | The characters, creating one, one's page, and editing one.                                       |
+| `/personas`                                                                                   | The personas.                                                                                    |
+| `/models`, `/models/<model id>`                                                               | The models, and one's page. A model id contains a slash.                                         |
+| `/settings`                                                                                   | Settings.                                                                                        |
+| `/connect/openrouter`                                                                         | Where OpenRouter's sign-in sends the user back to.                                               |
+| Any other path                                                                                | A page that says it was not found.                                                               |
 
 Before any of them, the app shows the [age gate](specs/content.md#age-gate) until it is accepted. A screen that throws shows the error boundary's message, not a blank page.
 
