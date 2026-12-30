@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, accounts and paid use, and the desktop host.
 ---
 
@@ -96,9 +96,13 @@ Every value read is checked against a schema written with `@codenhub/validation`
 
 What is stored carries the version of its format, and so does an exported file. A change that would make an older record fail its schema comes with the step that upgrades one, run when Racter opens or the file is imported, and data from a newer version than the app knows is left alone, with a message to reload. A record that still fails its schema is reported, never left out in silence: a story missing from the list looks deleted to the person who wrote it. The first deployment uses version 1. [Upgrading conversations](specs/stories.md#upgrading-conversations) describes how existing data and files move to Timelines.
 
-The version is one record beside the others, written before the first of them, and storage without one counts as version 1. It is read before every operation, not once when Racter opens: an updated Racter can open in another tab at any moment, and the old page must not write old records among upgraded ones.
+The version is one record beside the others, written before the first of them, and storage without one counts as version 1. Read it before every operation so a tab that sees a newer format refuses to start more work. This check alone cannot stop a save that already passed it.
 
-For the [conversation upgrade](specs/stories.md#upgrading-conversations), hold an exclusive upgrade lock, preserve the old records, fence older clients with the format marker before exposing new data and make interrupted work resumable by source id. A reader must distinguish conversion in progress from a complete library. Check all references and publish only complete runs. On a storage failure, report it and offer retry without erasing the source. Never replay a model request to migrate a record.
+For the [conversation upgrade](specs/stories.md#upgrading-conversations), a player must find every successful save exactly once in the upgraded library. An old tab can pass its version check, pause, and finish a write after another tab has copied the conversation. Older tabs do not take a new upgrade lock.
+
+1. Serialize upgraders and mark conversion in progress before copying. The marker must make older clients refuse new operations. New clients wait for completion or resume interrupted work by source id. Keep the originals separate from staged records.
+2. Before taking the final snapshot, let writes already admitted by the old client finish or ensure they fail visibly before committing. For example, take the existing conversation locks exclusively to drain replies. Cover writes outside those locks too, including imports and edits to people. If exclusive access cannot be established, keep the upgrade pending and ask the player to close other Racter tabs and retry. A timeout or two matching reads cannot prove that a suspended writer is gone.
+3. While writes are excluded, compare staged records with the final source, including additions, edits and deletions. Reconcile differences and verify the complete mapping, references and spending before publishing. Resume after an interruption with the same checks. On failure, leave the original records intact and offer retry. Never replay a model request to migrate a record.
 
 Why `@codenhub/store` rather than a wrapper of our own: this reverses the earlier choice of an in-house IndexedDB wrapper, which rejected `@codenhub/store` because it was backed by `localStorage` only. Since 0.2 it has an IndexedDB driver, and the layout above covers what it lacks. The package is marked experimental; a defect found in it is worked around here and fixed upstream, as [Contributing](../CONTRIBUTING.md#a-defect-found-mid-task) describes. Rejected: the in-house wrapper, which buys an atomic delete with code nothing else runs. Rejected: Dexie, a capable library whose size and API surface buy nothing those needs use.
 

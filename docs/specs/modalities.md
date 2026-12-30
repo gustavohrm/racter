@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 scope: Starting a Chat or Story, writing and following scenes, branching a Timeline, reusing material and presenting the next action.
 ---
 
@@ -94,3 +94,4 @@ The user journeys below are observable in the interface. [Tests](tests.md) descr
 6. Use Remember this on a private Event for Mara. Only witnesses can be selected. Edit the pinned episode and confirm it still appears once. Branch before and after the pin. Unpin in the later branch and verify the episode remains available to ordinary recall. The original stays pinned and the earlier branch has no pin. Delete the original source Event and check the options to keep, edit or remove the memory.
 7. Upgrade an older library and import its backup twice. Compare messages, Notes, memory, pin state, audiences, spending and existing links. Interrupt a branch write, run out of storage during import and race two tabs choosing different outcomes. No partial Timeline or duplicate charge may appear.
 8. With only a keyboard and then on a phone, create a choice with long labels, fix a broken destination, read the scene, branch and return. Check focus, readable wrapping, visible actions, preserved drafts and recovery after a failed save.
+9. Pause an old tab’s save after its format check and start the upgrade in another tab. Release the save after the first copy, or while the upgrade waits for it. Repeat with a write outside the conversation lock and interrupt conversion before publication. After retry, every successful write must appear exactly once, a rejected save must report failure, and no tab may see a partial library. A new write from the old version must fail.
