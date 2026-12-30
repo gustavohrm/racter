@@ -71,11 +71,11 @@ Using a ChatGPT or Claude plan instead of an API key is planned for the desktop 
 
 Everything Racter keeps goes through `@codenhub/store`: characters, personas, Scenarios, Stories, Timelines, events, memory, the record of what each model did, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
 
-| Key                   | Holds                                                                                                                | Owner                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                     | `acceptance`, one record.                    |
-| `racter:preferences:` | The model the next new Timeline starts with (`nextModelId`) and the models marked as favorites (`favoriteModelIds`). | [Providers](specs/providers.md#models).      |
-| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                       | [Shared presentation](#shared-presentation). |
+| Key                   | Holds                                                                                                                        | Owner                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                             | `acceptance`, one record.                    |
+| `racter:preferences:` | The default model for AI requests in a new Timeline (`nextModelId`) and the models marked as favorites (`favoriteModelIds`). | [Providers](specs/providers.md#models).      |
+| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                               | [Shared presentation](#shared-presentation). |
 
 A preference that is missing, unreadable, or fails its schema reads as not chosen, never as an error: the interface falls back to its default.
 

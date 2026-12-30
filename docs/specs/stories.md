@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 scope: Characters, personas, scenarios, timelines, authored stories, casts, notes, the screens that create and play them, what the model is sent, what Racter stores and where, and how they are exported.
 ---
 
@@ -26,7 +26,7 @@ A character holds:
 | Example dialogue | No       | A few sample exchanges that show how they talk.                                                                                                                                                              |
 
 - A character can start from an idea: a sentence from the author, from which the model writes the name, the description, the scenario, the opening message, and the example dialogue, and then the personality. What the author has already filled in stays as it is, and the personality is drafted once the author accepts the rest. [Drafting](#drafting) has the rest. A new persona can start from an idea in the same way.
-- The personality is drafted by the model from the description when the character is saved, and shown for the author to correct. Writing a character stays writing a description; the structure is there for the model, and the author has the last word on it. Drafting it needs a connected key, so creating a character does too, as playing does; without one, the editor points to Settings. It runs on the model a new Timeline would start with, as [Providers](providers.md#models) describes; with none chosen yet, the editor asks for one first, and that choice is then the model the next new Timeline starts with. Rejected: a model of Racter's choosing, which would bill the user for a model they never picked.
+- The personality is drafted by the model from the description when the character is saved, and shown for the author to correct. Writing a character stays writing a description; the structure is there for the model, and the author has the last word on it. Creating a character for AI play needs a connected key to draft the personality. Without one, the character editor points to Settings. Writing a name or dialogue in a Passage needs no character record. It uses the [preferred model](providers.md#models). With none chosen yet, the editor asks for one first and keeps that choice as the default. Rejected: a model of Racter's choosing, which would bill the user for a model they never picked.
 - Editing a character reaches every Timeline that uses it, from the next reply. What happened inside a Timeline is that Timeline's memory, so an edit fixes who the character is without rewriting anyone's history.
 - When [no saved setup or outline depends on the character](#scenarios), deleting a character removes every Timeline where it is the whole cast, after one confirmation that names the character and says how many Timelines go with it. It cannot be undone. If the character shares any Timeline with others, refuse the entire deletion and list the affected runs. Setting everyone else aside for a private Chat still counts as a shared cast.
 
@@ -34,9 +34,9 @@ Rejected: **a copy of the character in each Timeline**, which the first version 
 
 ## Personas
 
-A persona holds a name, a description, an optional picture, and an optional color, as a character does. You can keep several, and one is the default for new Timelines. The first persona saved is the default, since a Timeline needs one and nobody has chosen yet; any other can be made the default when it is saved. Personas are managed on their own screen.
+A persona holds a name, a description, an optional picture, and an optional color, as a character does. You can keep several, and one is the default for new Timelines. The first persona saved is the default for Chat. Any other can be made the default when it is saved. Personas are managed on their own screen.
 
-- A Timeline's persona is chosen when it starts and does not change. Who you are is part of what happened; to change details, edit the persona.
+- Choose a persona at Chat setup. A Story Timeline can start without one and ask when the reader first requests a Chat reply. Once selected for a run, the persona does not change. Who you are is part of what happened; to change details, edit the persona.
 - Editing a persona reaches every Timeline that uses it, from the next reply.
 - A persona that a Timeline uses cannot be deleted. The confirmation lists those Timelines. Losing a persona must never delete a Timeline.
 
@@ -54,7 +54,7 @@ A Timeline owns the played history and each character’s state. The [event hist
 
 ## Stories
 
-A Story uses the same [cast](#casts-and-side-characters) and setup as Chat. Its [outline](modalities.md#writing-a-story) owns planned material. The [current scene](modalities.md#scenes) determines what the player can do. A Story never owns a character’s feelings about the player.
+A Story can use the same [cast](#casts-and-side-characters) and setup as Chat. Both are optional for authored prose. Require a speaker for an Open chat reply. Its [outline](modalities.md#writing-a-story) owns planned material. The [current scene](modalities.md#scenes) determines what the player can do. A Story never owns a character’s feelings about the player.
 
 ## Casts and side characters
 
@@ -127,7 +127,7 @@ Knowing what a scene or a person should be is one skill, and describing it well 
 - **Closing it:** Discard forgets the versions. Closing it any other way keeps them, and the draft being written, until the author leaves the page or changes the text they were written from, because the author paid for them and a press beside the dialog is easily an accident. The button then says Back to draft.
 - **Use** fills the field. The player still presses Send and the author still presses Save. Requesting the draft sends the brief to the provider and can cost money.
 - **The player's message** is drafted from what the player can see: the descriptions of the persona and the cast, the scenario, the side characters, and the last 30 messages, each cut to its last 2,000 characters. It follows the way the player's earlier messages are written. What the characters remember, feel, and think is left out, because a draft that used it would give it away. A message already sent is drafted from what came before it, never from what followed, and saving it rewrites memory as any edit does.
-- **Which model:** in a Timeline, the one the Timeline plays on; anywhere else, the one the next new Timeline starts with. With none chosen yet, the dialog asks for one, as the personality does. Rejected: a model for drafts alone, a second choice to explain before the first draft.
+- **Which model:** use the Timeline’s model when set, otherwise the [model preference](providers.md#models). With none chosen yet, the dialog asks for one, as the personality does. Rejected: a model for drafts alone, a second choice to explain before the first draft.
 - A draft is one request, billed by the provider like a reply. The interface says so before the first request.
 - The prompts ask for no kind of content and against none, as [Content](content.md#your-provider-your-rules) says of every prompt.
 
@@ -167,7 +167,7 @@ Everything stays in the browser that created it. Racter has no server and no acc
 | Model use   | IndexedDB      | Model, cost, refusal and time for each reply, draft or memory update. A reply or memory update names its Timeline by id. Drafts remain unattributed.                                      |
 | Memory      | IndexedDB      | Each character's memory and state in each Timeline, including pin status, source Events and embeddings, as [Simulation](simulation.md#memory) describes.                                  |
 | API key     | IndexedDB      | The provider's key and when it was added.                                                                                                                                                 |
-| Preferences | `localStorage` | The model for the next new Timeline and the favorite models, as [Architecture](../architecture.md#storage) records.                                                                       |
+| Preferences | `localStorage` | The preferred model for AI requests and the favorite models, as [Architecture](../architecture.md#storage) records.                                                                       |
 
 A picture is scaled down in the browser before it is stored, because a phone photo is several megabytes and nobody needs that many pixels in a list.
 
@@ -175,7 +175,7 @@ Model use is what [the Models page](providers.md#what-racter-knows-about-a-model
 
 The only data that leaves the browser is a request to the user's provider, sent with the key. What the provider keeps, logs, or trains on is between the user and the provider, under the provider's terms.
 
-The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so in plain words in two places: always in Settings, with where the data lives and that there is no server to restore it from, and in one line under Start on the first new story. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
+The browser can delete all of it without asking Racter: clearing site data, a private window closing, or storage pressure on a phone. The interface says so in plain words in two places: always in Settings, with where the data lives and that there is no server to restore it from, and in one line at the first Chat or Story start. Racter asks the browser to keep its storage persistent (`navigator.storage.persist()`), which makes eviction less likely and is not a promise.
 
 ## Export and import
 

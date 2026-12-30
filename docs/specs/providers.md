@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-28
+last_updated: 2026-12-30
 scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -32,7 +32,7 @@ There are two ways in:
 
 - **Connect OpenRouter**, the main one. It goes to openrouter.ai, where the user signs in and approves, and comes back with a key, which is saved. It is OpenRouter's browser sign-in flow (OAuth with PKCE): no secret is kept in the page, and the user never has to find, copy, or paste a key. The way there is a link, not a form, so the content security policy's `form-action` stays `'self'`.
   - Before leaving, Racter makes a random verifier with `crypto.getRandomValues` and keeps it in `sessionStorage`, which only this tab can read and which the browser drops when the tab closes. The link carries only the verifier's SHA-256 digest (`S256`).
-  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and goes to Settings, which says whether the key was saved.
+  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and reports whether the key was saved in Settings. When setup started in a Story, offer a return to the saved Timeline position. Resolve it from the local Timeline id and keep Story data out of the sign-in URL.
   - A return without a code, or with a code but no verifier in this tab, such as a link opened in another tab, saves nothing and says to connect again.
   - Connecting replaces a saved key only once the new one has been received.
 - **Paste a key**, for users who already have one. Before it is saved, Racter checks it with OpenRouter (`TextProvider.checkKey`), which costs nothing:
@@ -57,7 +57,7 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
   - The exact prices, for reading and for writing, and the context window stand at the foot of the list, for the model that is pointed at or focused, and for the one in use otherwise.
   - Racter never guesses what a reply costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Where it has measured one, it says so in replies for a dollar, as [What Racter knows about a model](#what-racter-knows-about-a-model) describes; every other model shows its level alone.
   - Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare. Rejected: the two prices on every row under the words In and Out, tried on 2026-12-22, which only told something to people who know how a model is billed.
-- Each Timeline has its own model. A new Timeline starts with the one the last Timeline was created or switched to, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A preference that is missing or does not fit reads as no choice, so the first Timeline asks the user to pick one.
+- A Timeline can have its own model. Standalone Chat selects one during setup. [Authored Stories](modalities.md#reusing-what-worked) can start and finish without one. A mandatory model picker would make even a reader of fixed prose contact a provider. Defer selection until an AI action needs it. Use the last model chosen for a Timeline as the default, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A missing or invalid preference means the user must choose when a model is needed. Reading alone never changes this preference.
 - The user can switch a Timeline's model at any time, from the model's name under the message box or from the Timeline details:
   - Pressing a model switches it at once. The arrow keys only move through the list, because a key press must not move a Timeline to a model that bills differently. Every row says how its price compares, and choosing the old model again undoes the switch. Until 2026-12-22 a choice was confirmed with "Use this model": that button guarded against the arrow keys, which now change nothing.
   - The next reply, and each reflection after it, comes from the new model, and the Timeline so far goes along unchanged. Nothing already written is changed, and the Timeline's place in the list of recently played Timelines does not move.
