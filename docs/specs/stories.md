@@ -50,11 +50,11 @@ Check references from Scenarios and Story outlines before offering to delete a c
 
 ## Timelines
 
-A Timeline owns the played history and each character’s state. The [event history](#events-and-pinned-memories) gives the order of play even when a time skip jumps years. Each kept event advances `updatedAt`, so the last Timeline played appears first. Opening a Timeline to reread it leaves that order alone.
+A Timeline owns the played history, the authored outline snapshot it started from when applicable, and each character’s state. It remains playable if its Story, Scenario or source Timeline is later deleted. The [event history](#events-and-pinned-memories) gives the order of play even when a time skip jumps years. Each kept event advances `updatedAt`, so the last Timeline played appears first. Opening a Timeline to reread it leaves that order alone.
 
 ## Stories
 
-A Story can use the same [cast](#casts-and-side-characters) and setup as Chat. Both are optional for authored prose. Require a speaker for an Open chat reply. Its [outline](modalities.md#writing-a-story) owns planned material. The [current scene](modalities.md#scenes) determines what the player can do. A Story never owns a character’s feelings about the player.
+A Story can use the same [cast](#casts-and-side-characters) and setup as Chat. Both are optional for authored prose. Require a speaker for an Open chat reply. Its [outline](modalities.md#writing-a-story) owns planned material. The [current scene](modalities.md#scenes) determines what the player can do. A Story never owns a character’s feelings about the player. Starting a Story Timeline stores immutable outline and Scenario snapshots with that run. Editing or deleting the reusable Story changes future starts only.
 
 ## Casts and side characters
 
@@ -107,7 +107,7 @@ Rejected: **an editable system prompt.** Racter sends several prompts for each r
 
 ## Events and pinned memories
 
-Every kept message is one Event. A Passage, a chosen option and a Time skip each contribute an Event when reached. An Event records its audience, which is empty for an aside known only to the reader. A shared cast description is never the place for such an aside. A character can learn of it later through a new disclosure. The [simulation](simulation.md#who-knows-what) limits what reaches each character.
+Every kept message is one Event. A Passage, a chosen option and a Time skip each contribute an Event when reached. A Choice outcome carries the audience selected by the author. An Event records its audience, which is empty for an aside known only to the reader. A shared cast description is never the place for such an aside. A character can learn of it later through a new disclosure. The [simulation](simulation.md#who-knows-what) limits what reaches each character.
 
 In **Memory**, choose **Remember this** on a fact or episode to pin it for the selected character. Mark the entry **Pinned** and show it first in its existing list, with Edit, Unpin and Remove. Show each entry once. Keeping the pin on the entry lets the player correct a detail in the same place they found it. A separate list of instructions would duplicate [Notes](#directions) and obscure who knows the fact.
 
@@ -181,8 +181,8 @@ The browser can delete all of it without asking Racter: clearing site data, a pr
 
 A Scenario, Story, or Timeline exists in one browser, and the browser may drop it. A file is the copy that does not depend on either.
 
-- **One Timeline,** from its menu: the Timeline, its Events and memory, the Scenario snapshot, and the cast and persona it uses, so it plays on in another browser as it was.
-- **One Story,** from its menu: the Story plan and a selected set of its Timelines, with the Scenarios and people they use.
+- **One Timeline,** from its menu: the Timeline, its Events and memory, its immutable outline and Scenario snapshots when present, and the cast and persona it uses. The file is self-contained enough to resume after the original Story or Scenario is deleted.
+- **One Story,** from its menu: the Story plan and a selected set of its Timelines, with the snapshots and people they use.
 - **Everything,** from Settings: every Scenario, Story, Timeline, character, and persona, the preferences, and the record of what each model did.
 - **Never the key.** A file is made to be moved and shared, and a key in it would be spent by whoever finds it. All exports say that the key is left out, and that the file is not encrypted: anyone who has it can read the histories in it.
 - **A record that cannot be read is left out,** and the export says how many were, so that one damaged message never stands between a player and a copy of the rest. Rejected: refusing to export until everything can be read, since the player can do nothing about it, and a damaged browser is when a copy is needed most.
@@ -221,5 +221,5 @@ The [storage contract](../architecture.md#contracts) covers every implementation
 - Rebuilding after an Event change invalidates derived memory from that point, preserves other Events and respects [pinned memories](simulation.md#pinned-memories).
 - Every list leaves out what cannot be read, and the ids left out are listed on their own. Reading never changes or deletes them, and an unreadable Timeline can still be deleted.
 - When a newer Racter wrote what is stored, every operation is refused and nothing changes, as [Architecture](../architecture.md#storage) describes. The suite can write neither a broken record nor a newer version through the contract, so the store's own tests cover this rule and the one before it.
-- Deleting a Timeline, Story, Scenario, or character leaves the record of what its models did.
+- Deleting a Timeline, Story, Scenario, or character leaves the record of what its models did. Deleting a Story or Scenario never deletes existing Timelines or their snapshots. The library may offer a separate, explicit action to delete selected histories after warning that this cannot be undone.
 - Getting or deleting what does not exist is not an error.

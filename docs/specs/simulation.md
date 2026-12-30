@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 scope: How a character stays the same someone through a Timeline: who speaks and who hears it, the reply pipeline, memory, personality, emotions, grudges, the structured answers the steps ask for, what the user sees of them, how their cost is kept down, and the values they start from.
 ---
 
@@ -55,7 +55,7 @@ A character knows what they witnessed or were explicitly told. Each message reco
 
 An authored scene in the outline and the scene stored in a character’s memory serve different purposes. The outline determines what happens next. Memory records where the character believes they are and what they know. A scene transition updates the time and place for those present before their next reply, even if an older reflection describes somewhere else. A character can know the current date without knowing what someone else did in the intervening months.
 
-Filter Events by audience before constructing a character’s context, summary, searches, tool results and reflections. A restricted Passage never enters another character’s scene. An unchosen branch never enters anyone’s context. Turn can select a speaker or listeners for live speech only among the active cast. It cannot change a recorded audience, choose a route or advance the clock. A free-form reply that describes a time jump has no authority to commit a Time skip.
+Filter Events by audience before constructing a character’s context, summary, searches, tool results and reflections. Authored Choice outcomes use the audience stored on their Event, just like Passages and messages. A restricted Passage never enters another character’s scene. An unchosen branch never enters anyone’s context. Turn can select a speaker or listeners for live speech only among the active cast. It cannot change a recorded audience, choose a route or advance the clock. A free-form reply that describes a time jump has no authority to commit a Time skip.
 
 Rejected: **one shared memory with a note on who may know what**, which leaves the keeping of every secret to the model that is reading it.
 
