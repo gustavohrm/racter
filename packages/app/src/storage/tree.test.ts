@@ -127,10 +127,13 @@ describe("a story with branches", () => {
 
   it("counts as used what a branch shares, and every version of its replies", () => {
     const spare = said("065", { branchId: "05", parentId: "02", versionOf: "06" });
-    const used = (kept: Branch[]) => [...createTree({ messages: [...messages, spare], branches: kept }).used()].sort();
-    expect(used([C])).toEqual(["01", "02", "06", "065", "09"]);
-    expect(used([FIRST])).toEqual(["01", "02", "03", "04"]);
-    expect(used([B])).toEqual(["01", "02", "06", "065", "07"]);
+    const unused = (kept: Branch[]) =>
+      createTree({ messages: [...messages, spare], branches: kept })
+        .unused()
+        .sort();
+    expect(unused([C])).toEqual(["03", "04", "07"]);
+    expect(unused([FIRST])).toEqual(["06", "065", "07", "09"]);
+    expect(unused([B])).toEqual(["03", "04", "09"]);
   });
 });
 

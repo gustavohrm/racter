@@ -21,7 +21,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
-  const isPlaying = /^\/stories\/(?!new$)[^/]+$/.test(pathname);
+  const isPlaying = /^\/stories\/(?!new$)[^/]+(\/branches\/[^/]+)?$/.test(pathname);
   // Read once for both, so the palette has the stories before the first letter is typed in it.
   const library = useLibrary();
   useScrollMemory(main);

@@ -268,7 +268,15 @@ function nameOther(person: string, { others }: MemoryCircle): string {
 }
 
 /** What an entry says, read-only. */
-function EntryText({ entry, circle, origin }: Pick<MemoryEntryRowProps, "entry" | "circle" | "origin">) {
+export function EntryText({
+  entry,
+  circle,
+  origin,
+  isNamed = circle.others.length > 1,
+}: Pick<MemoryEntryRowProps, "entry" | "circle" | "origin"> & {
+  /** Whether feelings say whom they are toward, which goes without saying in a story with nobody else. */
+  isNamed?: boolean;
+}) {
   const t = useT();
   switch (entry.kind) {
     case "scene":
@@ -300,14 +308,10 @@ function EntryText({ entry, circle, origin }: Pick<MemoryEntryRowProps, "entry" 
           <p className="mood-text">{entry.mood}</p>
           {circle.others.map(({ id, name }) => (
             <Fragment key={id}>
-              {circle.others.length > 1 ? (
-                <h4 className="meters-title">{t("story.details.toward", { name })}</h4>
-              ) : null}
+              {isNamed ? <h4 className="meters-title">{t("story.details.toward", { name })}</h4> : null}
               <ul
                 className="meters"
-                aria-label={
-                  circle.others.length > 1 ? t("story.details.toward", { name }) : t("story.details.relationship")
-                }
+                aria-label={isNamed ? t("story.details.toward", { name }) : t("story.details.relationship")}
               >
                 {RELATIONSHIP_LEVELS.map((level) => (
                   <RelationshipMeter key={level} level={level} value={levelsToward(entry, id, circle)[level]} />

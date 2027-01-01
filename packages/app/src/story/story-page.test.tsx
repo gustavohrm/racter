@@ -86,6 +86,7 @@ function renderStory(services: ReturnType<typeof createTestServices>) {
   return renderScreen(
     <Routes>
       <Route path="/stories/:storyId" element={<StoryPage />} />
+      <Route path="/stories/:storyId/branches/:branchId" element={<StoryPage />} />
     </Routes>,
     { route: `/stories/${STORY_ID}`, services },
   );

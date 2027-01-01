@@ -9,6 +9,7 @@ import {
   MessageSchema,
   ModelUseSchema,
   PersonaSchema,
+  replyOf,
   settingsOf,
   StorySchema,
   type Branch,
@@ -366,18 +367,34 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     return true;
   }
 
+  async function rename({ storyId, branchId }: BranchRef, name: string): Promise<void> {
+    await branches(storyId).update(checkId(branchId), (branch) => branch && { ...branch, name });
+  }
+
   async function split(ref: BranchRef, start: BranchStart): Promise<Branch | undefined> {
     const { storyId, branchId } = ref;
-    const [from, { tree, branches: kept }] = await Promise.all([getBranchStory(ref), readTree(storyId)]);
+    const [from, { tree, messages: listed, branches: kept }] = await Promise.all([
+      getBranchStory(ref),
+      readTree(storyId),
+    ]);
     if (!from) {
       return undefined;
     }
     const line = tree.path(branchId).messages;
-    const at = line.findIndex(({ id }) => id === start.splitId);
-    if (at < 0) {
+    const split = listed.find(({ id }) => id === start.splitId);
+    if (start.splitId !== undefined && !(split && line.some((message) => replyOf(message) === replyOf(split)))) {
       return undefined;
     }
-    const next = line[at + 1]?.id;
+    const next = line[line.findIndex(({ id }) => id === split?.id) + 1]?.id;
+    const reached = new Set(tree.path(branchId, split?.id).messages.map(replyOf));
+    const isReached = (id: string, { id: splitId }: Message) => {
+      if (line.some((message) => message.id === splitId)) {
+        return next === undefined || id < next;
+      }
+      // A version the branch does not show is reached through what led to the one it does.
+      const from = listed.find((message) => message.id === kept.find((branch) => branch.id === id)?.splitId);
+      return from ? reached.has(replyOf(from)) : id < splitId;
+    };
     const source = kept.find(({ id }) => id === branchId);
     const starts = source && branchId !== FIRST_BRANCH_ID ? [...source.through, branchId] : [];
     const branch: Branch = {
@@ -387,7 +404,7 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       latestId: start.splitId,
       splitId: start.splitId,
       // Those the path reaches before the split, whose corrections are part of what the new branch remembers.
-      through: starts.filter((id) => next === undefined || id < next),
+      through: split ? starts.filter((id) => isReached(id, split)) : [],
       ...settingsOf(start.settings),
       createdAt: start.createdAt,
       playedAt: start.createdAt,
@@ -399,6 +416,17 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     }
     await branches(storyId).set(branch.id, branch);
     return branch;
+  }
+
+  async function listOwn({ storyId, branchId }: BranchRef): Promise<string[]> {
+    const [{ messages: listed, unreadable, branches: kept }, { unreadable: unknown }] = await Promise.all([
+      readTree(storyId),
+      readContents(branches(storyId), storyId),
+    ]);
+    const others = kept.filter(({ id }) => id !== branchId);
+    return others.length === kept.length || others.length === 0
+      ? []
+      : createTree({ messages: listed, unreadable, branches: others }).unused(unknown);
   }
 
   async function deleteBranch({ storyId, branchId }: BranchRef): Promise<boolean> {
@@ -427,8 +455,7 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       );
     }
     await store.delete(branchId);
-    const used = createTree({ messages: listed, unreadable, branches: others }).used(unknown);
-    const unused = new Set(listed.map(({ id }) => id).filter((id) => !used.has(id)));
+    const unused = new Set(createTree({ messages: listed, unreadable, branches: others }).unused(unknown));
     await deleteKeys(
       memory(storyId),
       versions.filter(({ afterMessageId }) => unused.has(afterMessageId)).map(({ id }) => id),
@@ -510,6 +537,11 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       putStory: putBranchStory,
       split,
       show,
+      rename,
+      async listThrough(storyId, messageId) {
+        return (await readTree(storyId)).tree.branchesThrough(messageId);
+      },
+      listOwn,
       async put(branch) {
         checkBranch(branch);
         await branches(branch.storyId).set(branch.id, branch);

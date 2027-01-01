@@ -127,6 +127,11 @@ export const CastMemberSchema = object({
   characterId: CHARACTER_ID,
   /** Set on a character who takes no part for now, and whose memory is kept. */
   isSetAside: optional(boolean()),
+  /**
+   * The latest message when they joined, or `null` when they were there before the first. Left out on who joined
+   * before this was recorded.
+   */
+  joinedAfterId: optional(nullable(ID)),
 });
 export type CastMember = Infer<typeof CastMemberSchema>;
 

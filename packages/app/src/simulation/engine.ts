@@ -15,6 +15,7 @@ import {
   DIRECTIONS_MAX,
   FIRST_BRANCH_ID,
   hasHeard,
+  lastBranch,
   replyOf,
   StorySchema,
   USER,
@@ -27,6 +28,7 @@ import {
   type Relationship,
   type Story,
 } from "../stories/schema";
+import { listUnsure, settingsAtSplit, type SplitLines } from "./branching";
 import { ONCE_ROUND_MESSAGES, STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
 import { createInitialEmotions, feelingsToward } from "./emotions";
 import { SimulationError } from "./errors";
@@ -96,6 +98,14 @@ export type ReplyEvent =
 export interface AnotherVersion {
   messageId?: string;
   answerFrom?: string;
+}
+
+/** Where a new branch starts. */
+export interface BranchPoint {
+  /** The message it splits off at, or another version of a reply the branch shows. */
+  messageId: string;
+  /** What that message says instead, in the new branch alone, which then splits off at the message before it. */
+  text?: string;
 }
 
 /** What the user says: a text, and, when they picked one, who answers it. */
@@ -238,6 +248,34 @@ export interface StoryEngine {
    * @returns False, with nothing deleted, when a branch shows it.
    */
   deleteVersion(ref: BranchRef, messageId: string, signal?: AbortSignal): Promise<boolean>;
+  /**
+   * The characters in the cast of whom nothing stored says whether they were there at that point, who are in a story
+   * from before it was recorded. Whoever makes the branch says.
+   *
+   * @throws {@link SimulationError} `simulation.not-found` when the branch does not hold that message.
+   */
+  listUnsure(ref: BranchRef, point: BranchPoint, signal?: AbortSignal): Promise<string[]>;
+  /**
+   * Starts a branch at a message, with the cast that was there, `present` among them when {@link listUnsure} names
+   * them, and has the story open on it. Nothing is sent, unless a character's message says something else, which is
+   * then reflected on in the background; after one of the user's, {@link retry} has the characters answer.
+   *
+   * @throws {@link SimulationError} `simulation.not-found` when the branch does not hold that message, and
+   * `simulation.invalid-input` for a text storage would not keep.
+   */
+  startBranch(
+    ref: BranchRef,
+    point: BranchPoint,
+    options?: { present?: readonly string[]; signal?: AbortSignal },
+  ): Promise<BranchRef>;
+  /** Has the story open on this branch from now on. When the story was last played does not change. */
+  openBranch(ref: BranchRef, signal?: AbortSignal): Promise<void>;
+  /**
+   * Deletes a branch with the messages and the memory no other uses.
+   *
+   * @returns False, with nothing deleted, when it is the story's only one, or is gone.
+   */
+  deleteBranch(ref: BranchRef, signal?: AbortSignal): Promise<boolean>;
   /**
    * How many steps a reply moved each level of what its speaker feels about the user, from what is stored.
    *
@@ -760,6 +798,28 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
       return await work();
     } finally {
       release();
+    }
+  }
+
+  /**
+   * Runs `work`, which changes only which messages a branch reads, between replies. It need not wait for a
+   * reflection that is running, since that stays true of the line it reads.
+   */
+  async function betweenReplies<T>(
+    state: StoryState,
+    signal: AbortSignal | undefined,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const releases: Release[] = [];
+    try {
+      releases.push(await holdStory(state, "shared", signal));
+      releases.push(await hold(state, ":reply", { mode: "exclusive", signal }));
+      releases.push(await hold(state, ":append", { mode: "exclusive", signal }));
+      return await work();
+    } finally {
+      for (const release of releases.reverse()) {
+        release();
+      }
     }
   }
 
@@ -1617,6 +1677,41 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     });
   }
 
+  /** What a branch started at that point has in common with this one. */
+  async function readSplit(
+    ref: BranchRef,
+    { messageId, text }: BranchPoint,
+  ): Promise<{ story: Story; message: Message; lines: SplitLines }> {
+    const [story, line, all] = await Promise.all([
+      storage.branches.getStory(ref),
+      storage.messages.list(ref),
+      storage.messages.listAll(ref.storyId),
+    ]);
+    if (!story) {
+      throw new SimulationError("simulation.story-missing");
+    }
+    const message = all.find(({ id }) => id === messageId);
+    const at = line.findIndex((other) => message !== undefined && replyOf(other) === replyOf(message));
+    if (!message || at < 0) {
+      throw new SimulationError("simulation.not-found");
+    }
+    if (text !== undefined) {
+      return { story, message, lines: { from: line, shared: line.slice(0, at), author: message.author } };
+    }
+    return { story, message, lines: { from: line, shared: await storage.messages.list({ ...ref, upTo: messageId }) } };
+  }
+
+  /** An id for a new branch, after everything this one holds, as each of its places has to sort. */
+  async function nextPlace(ref: BranchRef): Promise<string> {
+    const [branches, messages, versions] = await Promise.all([
+      storage.branches.list(ref.storyId),
+      storage.messages.listAll(ref.storyId),
+      storage.memory.list(ref),
+    ]);
+    const made = [...branches.filter(({ id }) => id !== FIRST_BRANCH_ID), ...messages, ...versions];
+    return ids(made.reduce((latest, { id }) => (id > latest ? id : latest), ""));
+  }
+
   return {
     send(ref, said, signal) {
       const { text, answerFrom } = typeof said === "string" ? { text: said } : said;
@@ -1677,13 +1772,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     },
 
     async showVersion(ref, messageId, signal) {
-      await inStory(ref, async (state) => {
-        const releases: Release[] = [];
-        try {
-          // Shared, since a reflection running stays true of the version it reads, which moving away keeps.
-          releases.push(await holdStory(state, "shared", signal));
-          releases.push(await hold(state, ":reply", { mode: "exclusive", signal }));
-          releases.push(await hold(state, ":append", { mode: "exclusive", signal }));
+      await inStory(ref, (state) =>
+        betweenReplies(state, signal, async () => {
           const [line, all] = await Promise.all([storage.messages.list(ref), storage.messages.listAll(ref.storyId)]);
           const version = all.find(({ id }) => id === messageId);
           const isReply = version !== undefined && version.author !== USER;
@@ -1695,18 +1785,91 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             throw new SimulationError("simulation.not-found");
           }
           scheduleCatchUp(state);
-        } finally {
-          for (const release of releases.reverse()) {
-            release();
-          }
-        }
-      });
+        }),
+      );
     },
 
     deleteVersion(ref, messageId, signal) {
       return rewriteStory(ref, signal, async () => {
         signal?.throwIfAborted();
         return storage.messages.deleteVersion(ref.storyId, messageId);
+      });
+    },
+
+    async listUnsure(ref, point, signal) {
+      signal?.throwIfAborted();
+      const { story, lines } = await readSplit(ref, point);
+      return listUnsure(story.cast, lines);
+    },
+
+    async startBranch(ref, point, { present = [], signal } = {}) {
+      const { text } = point;
+      if (text !== undefined) {
+        checkText(text);
+      }
+      return inStory(ref, (state) =>
+        betweenReplies(state, signal, async () => {
+          const { story, message, lines } = await readSplit(ref, point);
+          const settings = settingsAtSplit(story, lines, present);
+          const splitId = lines.shared.at(-1)?.id;
+          const branchId = await nextPlace(ref);
+          signal?.throwIfAborted();
+          const made = await storage.branches.split(ref, {
+            id: branchId,
+            name: "",
+            ...(splitId === undefined ? {} : { splitId }),
+            settings,
+            createdAt: now(),
+          });
+          if (!made) {
+            throw new SimulationError("simulation.not-found");
+          }
+          const started: BranchRef = { storyId: ref.storyId, branchId };
+          if (text !== undefined) {
+            const { storyId, author, heardBy } = message;
+            await storage.messages.put({
+              id: ids(branchId),
+              storyId,
+              parentId: splitId ?? null,
+              branchId,
+              author,
+              heardBy: heardBy.filter((characterId) =>
+                settings.cast.some((member) => member.characterId === characterId),
+              ),
+              text,
+              createdAt: now(),
+            });
+          }
+          await storage.branches.putStory(started, settings);
+          if (text !== undefined ? message.author !== USER : state.queued + state.catchingUp > 0) {
+            // What is being reflected on is part of this branch too, whose status has to say when it is done.
+            await inStory(started, async (own) => scheduleCatchUp(own));
+          }
+          return started;
+        }),
+      );
+    },
+
+    async openBranch(ref, signal) {
+      await inStory(ref, (state) =>
+        betweenReplies(state, signal, async () => {
+          const story = await storage.branches.getStory(ref);
+          signal?.throwIfAborted();
+          if (story && lastBranch(story).branchId !== ref.branchId) {
+            await storage.branches.putStory(ref, story);
+          }
+        }),
+      );
+    },
+
+    async deleteBranch(ref, signal) {
+      signal?.throwIfAborted();
+      return inStory(ref, async (state) => {
+        cancelReflections(state);
+        return holding(state, signal, async () => {
+          signal?.throwIfAborted();
+          return storage.branches.delete(ref);
+        });
       });
     },
 
@@ -1963,7 +2126,15 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           if (!story) {
             throw new SimulationError("simulation.story-missing");
           }
-          const checked = StorySchema({ ...story, ...change(story) });
+          const latestId = (await storage.messages.list(ref)).at(-1)?.id ?? null;
+          const changed = { ...story, ...change(story) };
+          const here = new Set(story.cast.map(({ characterId }) => characterId));
+          const checked = StorySchema({
+            ...changed,
+            cast: changed.cast.map((member) =>
+              here.has(member.characterId) ? member : { ...member, joinedAfterId: latestId },
+            ),
+          });
           if (!checked.ok) {
             throw new SimulationError("simulation.invalid-input", {
               field: formatPath(checked.error.issues[0]?.path ?? []),

@@ -378,6 +378,26 @@ export function describeStorageContract(name: string, createHarness: () => Promi
         expect(await storage.branches.list("A")).toStrictEqual([]);
       });
 
+      it("splits one off before the first message, which shares nothing that was said", async () => {
+        expect(await storage.branches.split(FIRST, start({ splitId: undefined }))).toMatchObject({ through: [] });
+        expect(await storage.messages.list(BRANCH)).toStrictEqual([]);
+        expect(await storage.memory.list(BRANCH)).toStrictEqual([]);
+        await storage.messages.put({ ...own, parentId: null });
+        expect(await storage.messages.list(BRANCH)).toStrictEqual([{ ...own, parentId: null }]);
+        expect(await storage.messages.list(FIRST)).toStrictEqual([first, shared, later]);
+      });
+
+      it("says which branches a message is in, and which messages go with each", async () => {
+        expect(await storage.branches.listThrough("A", "02")).toStrictEqual(["first"]);
+        expect(await storage.branches.listOwn(FIRST)).toStrictEqual([]);
+        await branchOff();
+        expect(await storage.branches.listThrough("A", "02")).toStrictEqual(["03", "first"]);
+        expect(await storage.branches.listThrough("A", "05")).toStrictEqual(["03"]);
+        expect(await storage.branches.listOwn(FIRST)).toStrictEqual(["04"]);
+        expect(await storage.branches.listOwn(BRANCH)).toStrictEqual(["05"]);
+        expect(await storage.branches.listOwn({ storyId: "A", branchId: "09" })).toStrictEqual([]);
+      });
+
       it("remembers which branches one runs through, and only those before its split", async () => {
         await branchOff();
         await storage.branches.split(BRANCH, start({ id: "07", splitId: "05" }));
@@ -456,6 +476,15 @@ export function describeStorageContract(name: string, createHarness: () => Promi
         expect(await storage.memory.listAll("A")).toStrictEqual([atSplit, both, other]);
         await storage.memory.discardFrom("A", "02");
         expect(await storage.memory.listAll("A")).toStrictEqual([both]);
+      });
+
+      it("renames a branch and nothing else, and only one that is kept", async () => {
+        await branchOff();
+        const [before, other] = await storage.branches.list("A");
+        await storage.branches.rename(FIRST, "The first evening");
+        expect(await storage.branches.list("A")).toStrictEqual([{ ...before, name: "The first evening" }, other]);
+        await storage.branches.rename({ storyId: "A", branchId: "09" }, "Nowhere");
+        expect(await storage.branches.list("A")).toHaveLength(2);
       });
 
       it("deletes a branch with only what no other uses", async () => {
@@ -557,6 +586,37 @@ export function describeStorageContract(name: string, createHarness: () => Promi
           await storage.branches.show(FIRST, "06");
           expect(await storage.messages.deleteVersion("A", "04")).toBe(false);
           expect(await left()).toBe("01,02,04,05,06");
+        });
+
+        it("splits one off at a version that is not on show, with the memory that version left", async () => {
+          const made = await storage.branches.split(FIRST, start({ id: "07", splitId: "04" }));
+          expect(made).toMatchObject({ splitId: "04", latestId: "04", through: [] });
+          expect(await line()).toBe("01,02,06");
+          expect(await line({ storyId: "A", branchId: "07" })).toBe("01,02,04");
+          const remembered = await storage.memory.list({ storyId: "A", branchId: "07" });
+          expect(remembered.map(({ id }) => id)).toStrictEqual(["V1", "V4"]);
+        });
+
+        it("keeps what was corrected on the way to a version that is not on show, and nothing after", async () => {
+          const at = (branchId: string) => ({ storyId: "A", branchId });
+          const correct = (id: string, afterMessageId: string) =>
+            storage.memory.add([version({ id, afterMessageId, source: "user" })]);
+          await storage.branches.split(FIRST, start({ id: "07", splitId: "02" }));
+          await correct("071", "07");
+          await storage.messages.put(message({ id: "08", parentId: "02", branchId: "07" }));
+          await storage.messages.put(message({ id: "09", parentId: "02", branchId: "07", versionOf: "08" }));
+          await storage.branches.split(at("07"), start({ id: "10", splitId: "09" }));
+          await correct("101", "10");
+          await storage.messages.put(message({ id: "11", parentId: "09", branchId: "10" }));
+          const made = await storage.branches.split(at("10"), start({ id: "12", splitId: "08" }));
+          expect(made?.through).toStrictEqual(["07", "10"]);
+          const remembered = async (id: string) => (await storage.memory.list(at(id))).map((one) => one.id);
+          expect(await remembered("12")).toContain("071");
+          // This version of 02 leads to neither reply the later branch split off at.
+          await storage.messages.put(message({ id: "13", parentId: "01", versionOf: "02" }));
+          expect((await storage.branches.split(at("10"), start({ id: "14", splitId: "13" })))?.through).toStrictEqual([
+            "07",
+          ]);
         });
 
         it("deletes a reply with its other versions, but not one another branch shows", async () => {

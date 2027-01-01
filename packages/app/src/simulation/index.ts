@@ -1,6 +1,7 @@
 export {
   createStoryEngine,
   PIPELINE_VERSIONS,
+  type BranchPoint,
   type CharacterMemory,
   type MemoryCorrection,
   type MessageChange,

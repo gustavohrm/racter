@@ -38,6 +38,10 @@ export interface MessageItemProps {
   /** Changes the text, and says whether it was kept, so a change the user backed out of leaves the editor open. */
   onEdit: (text: string) => Promise<boolean>;
   onDelete: () => Promise<void>;
+  /** Starts a branch that goes on from this message. */
+  onBranch: () => void;
+  /** Starts a branch in which the message says this instead, and says whether it did. */
+  onTryBranch: (text: string) => Promise<boolean>;
   /** Writes it again, by the same character or by another. */
   onRegenerate: (answerFrom?: string) => Promise<void>;
   /** The arrows between its versions, for a reply that has several and can still move between them. */
@@ -85,6 +89,8 @@ export function MessageItem({
   getDrafting,
   onEdit,
   onDelete,
+  onBranch,
+  onTryBranch,
   onRegenerate,
   steps,
   pastVersions,
@@ -131,7 +137,7 @@ export function MessageItem({
     }
   }, [isShown]);
 
-  async function save() {
+  async function save(keep: (text: string) => Promise<boolean>) {
     if (draft === undefined || !draft.trim()) {
       return;
     }
@@ -142,7 +148,7 @@ export function MessageItem({
     setIsSaving(true);
     let isKept = false;
     try {
-      isKept = await onEdit(draft);
+      isKept = await keep(draft);
     } finally {
       setIsSaving(false);
     }
@@ -261,9 +267,17 @@ export function MessageItem({
                 </button>
                 <button
                   type="button"
+                  className="btn sm"
+                  disabled={isSaving || !draft.trim() || draft === message.text}
+                  onClick={() => void save(onTryBranch)}
+                >
+                  {t("story.message.tryBranch")}
+                </button>
+                <button
+                  type="button"
                   className="btn primary sm"
                   disabled={isSaving || !draft.trim()}
-                  onClick={() => void save()}
+                  onClick={() => void save(onEdit)}
                 >
                   {t("story.message.save")}
                 </button>
@@ -338,6 +352,12 @@ export function MessageItem({
                 onClick={pastVersions.onOpen}
               />
             ) : null}
+            <IconButton
+              icon="ic-phosphor-git-branch"
+              label={t("story.message.branch")}
+              disabled={isBusy}
+              onClick={onBranch}
+            />
             <IconButton
               ref={editButton}
               icon="ic-phosphor-pencil-simple"

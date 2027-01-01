@@ -57,10 +57,10 @@ export interface Tree {
   /** This message and everything that follows it on any line, those that follow first. */
   withFollowing(messageId: string): string[];
   /**
-   * Every message some branch uses: those on its path, those written on it, and the other versions of either.
+   * The messages no branch uses. One uses those on its path, those written on it, and the other versions of either.
    * Branches that cannot be read are named apart, and only what was written on them is known.
    */
-  used(unreadableBranches?: readonly string[]): Set<string>;
+  unused(unreadableBranches?: readonly string[]): string[];
 }
 
 /** The places right after each split a branch's path runs through, its own last. */
@@ -173,7 +173,7 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
       }
       return found;
     },
-    used(unreadableBranches = []) {
+    unused(unreadableBranches = []) {
       const found = new Set<string>();
       const branchIds = new Set([...records.keys(), ...unreadableBranches]);
       const ends = [...nodes.values()].filter(({ branchId }) => branchIds.has(branchId));
@@ -184,8 +184,7 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
         }
       }
       const replies = new Set(messages.filter(({ id }) => found.has(id)).map(replyOf));
-      messages.filter((message) => replies.has(replyOf(message))).forEach(({ id }) => found.add(id));
-      return found;
+      return messages.filter((message) => !found.has(message.id) && !replies.has(replyOf(message))).map(({ id }) => id);
     },
   };
 }

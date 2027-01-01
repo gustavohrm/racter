@@ -20,6 +20,7 @@ export function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/stories/new" element={<NewStoryPage />} />
         <Route path="/stories/:storyId" element={<StoryPage />} />
+        <Route path="/stories/:storyId/branches/:branchId" element={<StoryPage />} />
         <Route path="/characters" element={<CharactersPage />} />
         <Route path="/characters/new" element={<CharacterEditorPage />} />
         <Route path="/characters/:characterId" element={<CharacterPage />} />

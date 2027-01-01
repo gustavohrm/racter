@@ -21,6 +21,8 @@ export interface ReplyInProgress {
 export interface StorySession {
   /** The story's messages, oldest first, as storage holds them. */
   messages: Message[];
+  /** Every message of the story, those of other branches and the versions no branch shows among them. */
+  all: readonly Message[];
   /** Every version of each reply, oldest first, under what `replyOf` names it. */
   versions: ReadonlyMap<string, readonly Message[]>;
   /** Set while a round is on its way, and only then: from the first request to the user's turn. */
@@ -219,6 +221,7 @@ export function useStorySession(branch: BranchRef, initial: StoryMessages): Stor
 
   return {
     messages,
+    all,
     versions,
     reply,
     failure: failed?.message,

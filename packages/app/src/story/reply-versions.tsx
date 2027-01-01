@@ -103,6 +103,8 @@ export interface VersionsDialogProps {
   isBusy: boolean;
   /** Puts one on show, left out once the player wrote on. */
   onShow?: (messageId: string) => void;
+  /** Goes on from one in a branch of its own, left out while it can be put on show. */
+  onContinue?: (messageId: string) => void;
   onDelete: (version: Message, at: number) => void;
   onClose: () => void;
 }
@@ -114,6 +116,7 @@ export function VersionsDialog({
   personOf,
   isBusy,
   onShow,
+  onContinue,
   onDelete,
   onClose,
 }: VersionsDialogProps) {
@@ -150,6 +153,20 @@ export function VersionsDialog({
                       }}
                     >
                       {t("story.versions.show")}
+                    </button>
+                  ) : null}
+                  {onContinue ? (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label={t("story.versions.continueLabel", { at })}
+                      disabled={isBusy}
+                      onClick={() => {
+                        onContinue(version.id);
+                      }}
+                    >
+                      <i className="ic-phosphor-git-branch" aria-hidden="true" />
+                      {t("story.versions.continue")}
                     </button>
                   ) : null}
                   <IconButton

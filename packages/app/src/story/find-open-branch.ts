@@ -18,3 +18,12 @@ export async function findOpenBranch({ branches }: Pick<Storage, "branches">, st
   const branch = latest ? { storyId: story.id, branchId: latest.id } : firstBranch(story.id);
   return { branch, story: (await branches.getStory(branch)) ?? story };
 }
+
+/** Finds one branch, or nothing when it was deleted. */
+export async function findBranch(
+  { branches }: Pick<Storage, "branches">,
+  branch: BranchRef,
+): Promise<OpenBranch | undefined> {
+  const story = await branches.getStory(branch);
+  return story && { branch, story };
+}

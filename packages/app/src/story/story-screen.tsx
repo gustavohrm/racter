@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { BLOCKED_CODE } from "../ai/types";
 import type { Answered } from "../drafting";
@@ -6,22 +7,28 @@ import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { countUses, labelOf, markRefusal, ModelButton, useModels, useModelUses } from "../models";
 import { useServices } from "../services";
-import type { StoryChange } from "../simulation";
+import type { BranchPoint, StoryChange } from "../simulation";
 import { listActive } from "../stories/cast";
 import { createPeople } from "../stories/people";
-import { replyOf, USER } from "../stories/schema";
-import type { BranchRef, Character, Message, Persona, Story } from "../stories/schema";
+import { FIRST_BRANCH_ID, replyOf, USER } from "../stories/schema";
+import type { Branch, BranchRef, Character, Message, Persona, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
 import { Ambient } from "../ui/ambient";
 import { Avatar } from "../ui/avatar";
 import { AvatarGroup } from "../ui/avatar-group";
 import { confirmChange, confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
+import { changeScreen } from "../ui/go";
 import { IconButton } from "../ui/icon-button";
 import { Link } from "../ui/link";
 import { useMediaQuery } from "../ui/use-media-query";
 import { UnreadableNotice } from "../unreadable/unreadable-notice";
+import { clearArrival, leaveArrival, readArrival } from "./arrival";
+import type { Arrival } from "./arrival";
+import { nameBranch, pathOf } from "./branch-tree";
+import { BranchesPanel } from "./branches-panel";
 import { CastPicker } from "./cast-picker";
+import { CompareBranches } from "./compare-branches";
 import { Composer, type ComposerHandle } from "./composer";
 import { DetailsPanel } from "./details-panel";
 import type { DetailsTab } from "./details-panel";
@@ -30,6 +37,7 @@ import { buildMessageBrief } from "./message-brief";
 import { MessageItem } from "./message-item";
 import type { MessageRefusal } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
+import { PresentDialog } from "./present-dialog";
 import { VersionsDialog, VersionSteps } from "./reply-versions";
 import { StoryOpening } from "./story-opening";
 import { useFollowBottom } from "./use-follow-bottom";
@@ -58,6 +66,8 @@ const THINKING_LABELS = {
 export interface StoryScreenProps {
   /** The branch being played, the same object for as long as it is. */
   branch: BranchRef;
+  /** Every branch the story has: none or one for a story nobody branched. */
+  branches: readonly Branch[];
   /** The story as that branch has it. */
   story: Story;
   /** Every character there is: the cast is among them, but for one deleted after the story began. */
@@ -76,14 +86,32 @@ export interface StoryScreenProps {
  * story left behind by a failed reflection mends itself without the user asking. Everything that changes
  * messages goes through the engine, which rebuilds the memory the change affects.
  */
-export function StoryScreen({ branch, story: opened, characters, persona, initial }: StoryScreenProps) {
+export function StoryScreen({
+  branch,
+  branches: found,
+  story: opened,
+  characters,
+  persona,
+  initial,
+}: StoryScreenProps) {
   const t = useT();
   const { engine, storage } = useServices();
   const [story, setStory] = useState(opened);
   const { modelId } = story;
   const session = useStorySession(branch, initial);
-  const { messages, versions, reply, failure, failureCode, status } = session;
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const { messages, all, versions, reply, failure, failureCode, status } = session;
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [branches, setBranches] = useState(found);
+  const [arrival] = useState(() => readArrival(storage, branch));
+  /** What is beside the story, one thing at a time. */
+  const [panel, setPanel] = useState<"details" | "branches" | undefined>(arrival.isListOpen ? "branches" : undefined);
+  const isPanelOpen = panel !== undefined;
+  /** The branch held against the one being played. */
+  const [comparedId, setComparedId] = useState<string | undefined>(undefined);
+  /** The characters nothing says were there where a branch is about to start, and what waits for the answer. */
+  const [unsure, setUnsure] = useState<{ ids: string[]; answer: (present?: string[]) => void } | undefined>(undefined);
+  const isStarting = useRef(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("now");
   /** Whether a new direction is being written in the details. */
   const [isDirecting, setIsDirecting] = useState(false);
@@ -94,10 +122,10 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   const [detailsNotice, setDetailsNotice] = useState("");
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const composer = useRef<ComposerHandle>(null);
-  const detailsHeading = useRef<HTMLHeadingElement>(null);
-  const details = useRef<HTMLElement>(null);
-  /** The button that opened the details, which focus goes back to. */
-  const detailsOpener = useRef<HTMLButtonElement | undefined>(undefined);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  const aside = useRef<HTMLElement>(null);
+  /** The button that opened the panel, which focus goes back to. */
+  const panelOpener = useRef<HTMLButtonElement | undefined>(undefined);
   const background = useRef<AbortController | undefined>(undefined);
   const scroll = useRef<HTMLDivElement>(null);
   /** The message a finger tapped, whose actions show; a pointer gets them by hovering. */
@@ -218,46 +246,80 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
     };
   }, [engine, branch]);
 
-  // Focus moves into the panel when it opens, and back to the button that opened it when it closes.
-  const wasOpen = useRef(false);
+  // The story opens on the branch last looked at, so looking at one is enough.
+  const isBranched = branches.length > 1;
+  useEffect(() => {
+    if (!isBranched) {
+      return;
+    }
+    const own = new AbortController();
+    void (async () => {
+      try {
+        await engine.openBranch(branch, own.signal);
+      } catch {
+        // The story then opens on the one before, which costs a press.
+      }
+    })();
+    return () => {
+      own.abort();
+    };
+  }, [engine, branch, isBranched]);
+
+  // A moment later, so that a screen React only tries out does not use up what was asked of the one that stays.
+  const retry = useRef(session.retry);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      clearArrival(storage, branch);
+      if (arrival.isAnswerDue) {
+        void retry.current();
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [storage, branch, arrival]);
+
+  // Focus moves into the panel when it opens or shows something else, and back to the button that opened it when it
+  // closes.
+  const shownPanel = useRef(panel);
   useEffect(() => {
     // A form that opened with it has focus already.
-    if (isDetailsOpen && !wasOpen.current && !details.current?.contains(document.activeElement)) {
-      detailsHeading.current?.focus();
+    if (panel && panel !== shownPanel.current && !aside.current?.contains(document.activeElement)) {
+      panelHeading.current?.focus();
     }
-    if (!isDetailsOpen && wasOpen.current) {
-      detailsOpener.current?.focus();
+    if (!panel && shownPanel.current) {
+      panelOpener.current?.focus();
     }
-    wasOpen.current = isDetailsOpen;
-  }, [isDetailsOpen]);
+    shownPanel.current = panel;
+  }, [panel]);
 
-  const closeDetails = useCallback(() => {
-    setIsDetailsOpen(false);
+  const closePanel = useCallback(() => {
+    setPanel(undefined);
     setIsDirecting(false);
   }, []);
 
   useEffect(() => {
-    if (!isDetailsOpen) {
+    if (!isPanelOpen) {
       return;
     }
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        closeDetails();
+        closePanel();
       }
     }
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isDetailsOpen, closeDetails]);
+  }, [isPanelOpen, closePanel]);
 
   /** Opens the details, or keeps them as they are when they show already. */
   function openDetails(opener: HTMLButtonElement) {
-    detailsOpener.current = opener;
-    if (!isDetailsOpen) {
+    panelOpener.current = opener;
+    if (panel !== "details") {
       // They open on who spoke last, and then stay on them however the story goes on.
       setInsideId(lastReply?.author ?? castIds[0]!);
-      setIsDetailsOpen(true);
+      setPanel("details");
     }
   }
 
@@ -305,13 +367,143 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
     }
   }
 
+  /** How many branches a message is part of, which a change to it reaches. */
+  async function countHolders({ id }: Message): Promise<number> {
+    return isBranched ? (await storage.branches.listThrough(story.id, id)).length : 1;
+  }
+
+  /** What a change to a message does: where it shows, then what it costs in the branch being played. */
+  const sayCost = (holders: number, cost: string | undefined) =>
+    [
+      ...(holders > 1 ? [t("story.confirm.editShared", { count: holders }), t("story.confirm.othersLater")] : []),
+      ...(cost ? [cost] : []),
+    ].join(" ");
+
+  /** Opens another branch, which Back returns from. */
+  function openBranch(to: BranchRef, asked: Arrival) {
+    leaveArrival(storage, to, asked);
+    changeScreen(() => {
+      // The address of the story alone leads to the branch open last, which is about to be the other one.
+      if (pathname !== pathOf(branch)) {
+        void navigate(pathOf(branch), { replace: true });
+      }
+      void navigate(pathOf(to));
+    });
+  }
+
+  /** Starts a branch and opens it, and says whether it did. */
+  async function startBranch(point: BranchPoint): Promise<boolean> {
+    if (isStarting.current) {
+      return false;
+    }
+    isStarting.current = true;
+    setProblem(undefined);
+    try {
+      const ids = await engine.listUnsure(branch, point);
+      const present =
+        ids.length === 0
+          ? []
+          : await new Promise<string[] | undefined>((answer) => {
+              setUnsure({ ids, answer });
+            });
+      setUnsure(undefined);
+      if (!present) {
+        return false;
+      }
+      const started = await engine.startBranch(branch, point, { present });
+      const said = all.find(({ id }) => id === point.messageId);
+      openBranch(started, { isAnswerDue: canReply && point.text !== undefined && said?.author === USER });
+      return true;
+    } catch (error) {
+      setProblem(toAppError(error).message);
+      return false;
+    } finally {
+      isStarting.current = false;
+    }
+  }
+
+  async function reloadBranches() {
+    try {
+      setBranches(await storage.branches.list(story.id));
+    } catch (error) {
+      setProblem(toAppError(error).message);
+    }
+  }
+
+  function toggleBranches(opener: HTMLButtonElement) {
+    panelOpener.current = opener;
+    if (panel === "branches") {
+      closePanel();
+      return;
+    }
+    setIsDirecting(false);
+    setPanel("branches");
+    // When each was played, and the ones another tab made.
+    void reloadBranches();
+  }
+
+  async function renameBranch({ id }: Branch, name: string): Promise<boolean> {
+    setProblem(undefined);
+    try {
+      await storage.branches.rename({ storyId: story.id, branchId: id }, name);
+      await reloadBranches();
+      return true;
+    } catch (error) {
+      setProblem(toAppError(error).message);
+      return false;
+    }
+  }
+
+  async function removeBranch({ id }: Branch, name: string, hasOthersUnder: boolean) {
+    const ref: BranchRef = { storyId: story.id, branchId: id };
+    setProblem(undefined);
+    try {
+      const own = await storage.branches.listOwn(ref);
+      const isSure = await confirmDeletion({
+        title: t("story.branches.deleteTitle", { name }),
+        message: [
+          ...(hasOthersUnder ? [t("story.branches.deleteKeeps")] : []),
+          t("story.branches.deleteBody", { count: own.length }),
+        ].join(" "),
+        confirmLabel: t("story.branches.deleteConfirm"),
+      });
+      if (!isSure) {
+        return;
+      }
+      const isDeleted = await engine.deleteBranch(ref);
+      if (isDeleted && id === branch.branchId) {
+        changeScreen(() => void navigate(`/stories/${story.id}`, { replace: true }));
+        return;
+      }
+      if (!isDeleted) {
+        setProblem(t("story.branches.onlyOne"));
+      }
+      const left = await storage.branches.list(story.id);
+      setBranches(left);
+      await session.reload();
+      setDetailsNotice(isDeleted ? t("story.branches.deleted") : "");
+      if (left.length > 1) {
+        panelHeading.current?.focus();
+      } else {
+        panelOpener.current = undefined;
+        closePanel();
+        composer.current?.focus();
+      }
+    } catch (error) {
+      setProblem(toAppError(error).message);
+    }
+  }
+
   async function edit(message: Message, text: string): Promise<boolean> {
-    const count = await engine.countReflectionsAfter(branch, { kind: "edit", messageId: message.id });
+    const [count, holders] = await Promise.all([
+      engine.countReflectionsAfter(branch, { kind: "edit", messageId: message.id }),
+      countHolders(message),
+    ]);
     if (
-      count > 0 &&
+      (count > 0 || holders > 1) &&
       !(await confirmChange({
         title: t("story.confirm.editTitle"),
-        message: t("story.confirm.editBody", { count }),
+        message: sayCost(holders, count > 0 ? t("story.confirm.editBody", { count }) : undefined),
         confirmLabel: t("story.confirm.editConfirm"),
       }))
     ) {
@@ -328,13 +520,19 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   async function remove(message: Message) {
     setProblem(undefined);
     try {
-      const count = await engine.countReflectionsAfter(branch, { kind: "delete", messageId: message.id });
+      const [count, holders] = await Promise.all([
+        engine.countReflectionsAfter(branch, { kind: "delete", messageId: message.id }),
+        countHolders(message),
+      ]);
       if (
         !(await confirmDeletion({
           title: t("story.confirm.deleteTitle"),
           message: [
-            count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
+            ...(holders > 1
+              ? [t("story.confirm.deleteShared", { count: holders }), t("story.confirm.othersLater")]
+              : []),
             ...(countVersions(message) > 1 ? [t("story.confirm.deleteVersions")] : []),
+            count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
           ].join(" "),
           confirmLabel: t("story.confirm.deleteConfirm"),
         }))
@@ -355,12 +553,15 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   async function correctHeard(message: Message, heardBy: string[]): Promise<boolean> {
     let isKept = false;
     await runChange(async () => {
-      const count = await engine.countReflectionsAfter(branch, { kind: "heard", messageId: message.id });
+      const [count, holders] = await Promise.all([
+        engine.countReflectionsAfter(branch, { kind: "heard", messageId: message.id }),
+        countHolders(message),
+      ]);
       if (
-        count > 0 &&
+        (count > 0 || holders > 1) &&
         !(await confirmChange({
           title: t("story.confirm.heardTitle"),
-          message: t("story.confirm.heardBody", { count }),
+          message: sayCost(holders, count > 0 ? t("story.confirm.heardBody", { count }) : undefined),
           confirmLabel: t("story.confirm.heardConfirm"),
         }))
       ) {
@@ -381,6 +582,11 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   async function showVersion(messageId: string) {
     setVersionsOf(undefined);
     await runChange(() => engine.showVersion(branch, messageId));
+  }
+
+  async function continueFrom(messageId: string) {
+    setVersionsOf(undefined);
+    await startBranch({ messageId });
   }
 
   async function removeVersion(version: Message, at: number) {
@@ -450,11 +656,37 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   const isWorking = isCatchingUp || status?.activity === "reflecting";
   const disabledNote = canReply ? undefined : t("story.composer.noCharacter");
   const isAnswerDue = last?.author === USER;
+  const branchName = nameBranch(
+    branches.find(({ id }) => id === branch.branchId) ?? { id: branch.branchId, name: "" },
+    all,
+  );
+  const compared = branches.find(({ id }) => id === comparedId);
+  const playing = branches.find(({ id }) => id === branch.branchId);
+  /** Whether nothing was said in this branch yet, when it looks the same as the one it was made from. */
+  const isFresh =
+    isBranched &&
+    branch.branchId !== FIRST_BRANCH_ID &&
+    !isReplying &&
+    !all.some(({ branchId }) => branchId === branch.branchId);
   const needsRetry = !isReplying && canReply && (isAnswerDue || session.isCutShort);
-  const panelIsSheet = isDetailsOpen && isNarrow;
+  /** Whether what waits for an answer is where the branch starts, and nobody failed to answer it. */
+  const isStartDue = isFresh && isAnswerDue && !session.isCutShort;
+  const panelIsSheet = isPanelOpen && isNarrow;
+  const showBranches =
+    panel === "branches" ? null : (
+      <button
+        type="button"
+        className={isStartDue ? "btn ghost sm" : "btn sm"}
+        onClick={(event) => {
+          toggleBranches(event.currentTarget);
+        }}
+      >
+        {t("story.branches.show")}
+      </button>
+    );
 
   return (
-    <div className="story-layout" data-details={isDetailsOpen ? "" : undefined}>
+    <div className="story-layout" data-panel={isPanelOpen ? "" : undefined}>
       <title>{`${heading} · ${t("brand.name")}`}</title>
       <Ambient picture={cast[0]!.picture} hue={cast[0]!.hue} name={cast[0]!.name} isWorking={isReplying} />
       <div className="story-main" ref={scroll} inert={panelIsSheet}>
@@ -463,7 +695,7 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
             <i className="ic-phosphor-caret-left" aria-hidden="true" />
           </Link>
           <AvatarGroup people={cast} />
-          <div className="story-heading">
+          <div className="story-heading" data-branched={isBranched ? "" : undefined}>
             <h1>{heading}</h1>
             {!story.title ? null : isShared ? (
               <span className="story-with">{castNames}</span>
@@ -472,17 +704,37 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
                 {castNames}
               </Link>
             ) : null}
+            {isBranched ? (
+              <span className="story-on" aria-hidden="true">
+                {branchName}
+              </span>
+            ) : null}
           </div>
+          {isBranched ? (
+            <button
+              type="button"
+              className="story-branch"
+              aria-label={t("story.branches.header", { name: branchName })}
+              aria-expanded={panel === "branches"}
+              aria-controls="story-branches"
+              onClick={(event) => {
+                toggleBranches(event.currentTarget);
+              }}
+            >
+              <i className="ic-phosphor-git-branch" aria-hidden="true" />
+              <span>{branchName}</span>
+            </button>
+          ) : null}
           <IconButton
             icon="ic-phosphor-sidebar-simple"
             className="story-toggle"
             label={t("story.details.toggle")}
-            aria-expanded={isDetailsOpen}
+            aria-expanded={panel === "details"}
             aria-controls="story-details"
             onClick={(event) => {
-              if (isDetailsOpen) {
-                detailsOpener.current = event.currentTarget;
-                closeDetails();
+              if (panel === "details") {
+                panelOpener.current = event.currentTarget;
+                closePanel();
               } else {
                 openDetails(event.currentTarget);
               }
@@ -555,6 +807,8 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
                 isNew={message.author === USER && !openedWith.has(message.id)}
                 onEdit={(text) => edit(message, text)}
                 onDelete={() => remove(message)}
+                onBranch={() => void startBranch({ messageId: message.id })}
+                onTryBranch={(text) => startBranch({ messageId: message.id, text })}
                 onRegenerate={(answerFrom) => regenerate(message, answerFrom)}
                 answerers={active.filter(({ id }) => id !== message.author)}
                 refusal={refusalOf(message)}
@@ -621,10 +875,21 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
           ) : null}
           {!failure && needsRetry ? (
             <div className="story-note">
-              <p>{t(isAnswerDue ? "story.retry.note" : "story.retry.cutShort")}</p>
+              <p>
+                {t(
+                  isStartDue ? "story.branches.unanswered" : isAnswerDue ? "story.retry.note" : "story.retry.cutShort",
+                )}
+              </p>
               <button type="button" className="btn sm" onClick={() => void session.retry()}>
-                {t("story.retry.button")}
+                {t(isStartDue ? "story.branches.answer" : "story.retry.button")}
               </button>
+              {isStartDue ? showBranches : null}
+            </div>
+          ) : null}
+          {isFresh && !needsRetry ? (
+            <div className="story-note">
+              <p>{t("story.branches.started")}</p>
+              {showBranches}
             </div>
           ) : null}
           {problem ? <ErrorAlert message={problem} /> : null}
@@ -706,21 +971,77 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
           personOf={personOf}
           isBusy={isReplying}
           onShow={shownVersion > answeredAt ? (id) => void showVersion(id) : undefined}
+          onContinue={shownVersion < answeredAt ? (id) => void continueFrom(id) : undefined}
           onDelete={(version, at) => void removeVersion(version, at)}
           onClose={() => {
             setVersionsOf(undefined);
           }}
         />
       ) : null}
-      {isDetailsOpen ? (
+      {unsure ? (
+        <PresentDialog
+          people={unsure.ids.map(personOf)}
+          onChoose={unsure.answer}
+          onClose={() => {
+            unsure.answer();
+          }}
+        />
+      ) : null}
+      {playing && compared ? (
+        <CompareBranches
+          branches={[
+            { branch: playing, label: branchName },
+            { branch: compared, label: nameBranch(compared, all) },
+          ]}
+          characters={characters}
+          personOf={personOf}
+          onClose={() => {
+            setComparedId(undefined);
+          }}
+        />
+      ) : null}
+      {panel === "branches" ? (
         <>
-          <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closeDetails} />
-          <aside ref={details} id="story-details" className="details" aria-labelledby="story-details-heading">
+          <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closePanel} />
+          <aside ref={aside} id="story-branches" className="details" aria-labelledby="story-branches-heading">
             <div className="details-head">
-              <h2 id="story-details-heading" ref={detailsHeading} tabIndex={-1}>
+              <h2 id="story-branches-heading" ref={panelHeading} tabIndex={-1}>
+                {t("story.branches.title")}
+              </h2>
+              <IconButton icon="ic-phosphor-x" label={t("story.branches.close")} tip="" onClick={closePanel} />
+            </div>
+            <BranchesPanel
+              branch={branch}
+              branches={branches}
+              messages={all}
+              isBusy={isReplying}
+              onOpen={({ id }) => {
+                // On a narrow screen the list covers the story, so it makes way for it.
+                leaveArrival(storage, { storyId: story.id, branchId: id }, { isListOpen: !isNarrow });
+              }}
+              onStay={() => {
+                if (isNarrow) {
+                  closePanel();
+                }
+              }}
+              onRename={renameBranch}
+              onCompare={({ id }) => {
+                setComparedId(id);
+              }}
+              onDelete={(target, name, hasOthersUnder) => void removeBranch(target, name, hasOthersUnder)}
+            />
+          </aside>
+        </>
+      ) : null}
+      {panel === "details" ? (
+        <>
+          <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closePanel} />
+          <aside ref={aside} id="story-details" className="details" aria-labelledby="story-details-heading">
+            <div className="details-head">
+              <h2 id="story-details-heading" ref={panelHeading} tabIndex={-1}>
                 {t("story.details.heading", { name: personOf(insideId).name })}
               </h2>
-              <IconButton icon="ic-phosphor-x" label={t("story.details.close")} tip="" onClick={closeDetails} />
+              <IconButton icon="ic-phosphor-x" label={t("story.details.close")} tip="" onClick={closePanel} />
             </div>
             {isShared ? <CastPicker people={cast} value={insideId} onChange={setInsideId} /> : null}
             <DetailsPanel
@@ -740,8 +1061,8 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
               onShowMessage={(messageId) => {
                 // On a narrow screen the details cover the story, so they make way for it.
                 if (isNarrow) {
-                  detailsOpener.current = undefined;
-                  closeDetails();
+                  panelOpener.current = undefined;
+                  closePanel();
                 }
                 setShownId(messageId);
               }}

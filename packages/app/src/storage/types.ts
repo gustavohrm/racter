@@ -81,8 +81,11 @@ export interface BranchStart {
   /** Sorts after everything the other branch holds. */
   id: string;
   name: string;
-  /** The message it splits off at, which both share. */
-  splitId: string;
+  /**
+   * The message it splits off at, which both share, or another version of a reply that one shows. Left out, it
+   * splits off before the first, and shares none.
+   */
+  splitId?: string;
   /** How it is played: its cast, its model, and the rest {@link BranchRecords.putStory} keeps apart. */
   settings: Story;
   createdAt: number;
@@ -108,6 +111,12 @@ export interface BranchRecords {
    * @returns The branch, or `undefined` when this one does not exist or does not hold that message.
    */
   split(ref: BranchRef, start: BranchStart): Promise<Branch | undefined>;
+  /** Names a branch, or takes its name away with an empty one. Does nothing when it was deleted. */
+  rename(ref: BranchRef, name: string): Promise<void>;
+  /** The ids of the branches whose line runs through this message. */
+  listThrough(storyId: string, messageId: string): Promise<string[]>;
+  /** The ids of the messages that go with this branch when it is deleted, and nothing else uses. */
+  listOwn(ref: BranchRef): Promise<string[]>;
   /**
    * Has the branch read on through this message, another version of a reply on its line, and whatever of its own
    * followed that version.

@@ -8,6 +8,8 @@ export interface ModalProps {
   title: string;
   /** Names the button that closes it. */
   closeLabel: string;
+  /** Whether it takes the room for two things next to each other. */
+  isWide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -16,7 +18,7 @@ export interface ModalProps {
  * Something to read and choose from over the page, which a press beside it or Escape closes, and which gives the
  * focus back to what opened it. It looks as the dialog a draft is read in does.
  */
-export function Modal({ title, closeLabel, onClose, children }: ModalProps) {
+export function Modal({ title, closeLabel, isWide = false, onClose, children }: ModalProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   /** Whether the press began on the page behind, so that selecting text past the edge does not close it. */
@@ -43,6 +45,7 @@ export function Modal({ title, closeLabel, onClose, children }: ModalProps) {
     <dialog
       ref={dialog}
       className="draft-dialog"
+      data-wide={isWide ? "" : undefined}
       aria-labelledby={id}
       tabIndex={-1}
       onCancel={(event) => {
