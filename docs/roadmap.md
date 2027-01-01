@@ -1,7 +1,7 @@
 ---
 status: APPROVED
-last_updated: 2026-12-29
-scope: Where Racter is going: the product it is meant to become, the current focus, what lands before the first stable release, accounts and paid use, what may come after, and what was ruled out.
+last_updated: 2026-12-31
+scope: Where Racter is going: the product it is meant to become, the current focus, what the first stable release adds, what follows it, accounts and paid use, what may come after, and what was ruled out.
 ---
 
 # Roadmap
@@ -16,7 +16,7 @@ Most roleplay apps are a text box wired to a model: you type, it answers, and by
 
 ## Now: the MVP
 
-The first version plays text conversations at `racter.app`. A player connects a key and roleplays with one character or several. The aim is that each stays the same someone for a thousand messages. The list below describes that first version. The [approved design](specs/modalities.md) for what follows calls each of those conversations a Timeline.
+The MVP is a small but complete version that its maintainer hosts and plays to validate it, and that anyone else can [host for themselves](guides/self-hosting.md). It is not announced, and it does not need the public address. A player connects a key and roleplays with one character or several. The aim is that each stays the same someone for a thousand messages. The list below describes that first version. The [approved design](specs/modalities.md) for what follows calls each of those conversations a Timeline.
 
 - **The evaluation:** long scripted stories with probes, scored by a judge model, so that every part of the simulation is measured rather than argued, as [Evaluation](specs/evaluation.md) describes. The MVP ships with the harness built and tested, two approved transcripts, and a run of the full pipeline against the baseline on each, [harbour](../apps/eval/reports/2026-12-22-harbour-61352ea8.md) and [heron](../apps/eval/reports/2026-12-22-heron-1fb78b66.md), on four cheap roleplay models. The full pipeline answered 114 of 136 questions with an exact answer right, against 86 for the baseline: far ahead on DeepSeek and GLM, 54 against 26, and level on Muse and Mistral, 60 against 60, which answer well from the baseline's notes alone. Each transcript alone is too small to count that as a difference. The run follows the fixes for a stored fact losing to recent memories ([#58](https://github.com/gustavohrm/racter/issues/58)) and for a summary that never fits stopping memory ([#57](https://github.com/gustavohrm/racter/issues/57)). The baseline also gained eight answers over the run before, with nothing of its own changed, so the noise between runs is as large as what those fixes added. One known miss remains: asked who ran the Heron before her, the character's own searches never reach the stored answer, which ranks first when the search names the old owner, so the full pipeline named him once in four models against three for the baseline. The runs before these fixes, on five models for [harbour](../apps/eval/reports/2026-12-21-harbour-ffb4147d.md) and [heron](../apps/eval/reports/2026-12-21-heron-c75cdfd3.md), also had Cydonia, which answers few right either way; Dolphin was dropped because its summaries never fit. The judged half of both runs is unscored, since the judge is not calibrated yet. [The first harbour run](../apps/eval/reports/2026-12-20-harbour-7b367e5e.md), on three models, came before the recall and fact-history changes. The rest of the transcripts, the ablations, and the open questions in [Simulation](specs/simulation.md#open-questions) are settled after it, one run at a time, and until then the simulation plays on the starting values Simulation records. Measuring everything before the release would hold it behind days of reading 300-message transcripts, while the run that matters most, whether the whole design beats what other apps do, still comes first.
 - **Models:** a place that says what each model remembered in Racter's tests, how far a dollar goes, and what it did in the player's own stories, refusals included, with three to start from, as [Providers](specs/providers.md#what-racter-knows-about-a-model) describes.
@@ -30,19 +30,25 @@ The first version plays text conversations at `racter.app`. A player connects a 
 - **The person simulation:** the reply pipeline, memory, personality, and emotions, for each character, as [Simulation](specs/simulation.md) describes.
 - **OpenRouter:** connecting a key, the model list with prices, and streamed replies, as [Providers](specs/providers.md) describes. One OpenRouter key reaches most models.
 - **Export and import:** stories as a file, for backups and for moving between browsers, as [Stories](specs/stories.md#export-and-import) describes. A cleared browser takes every story with it, and somebody who loses a month of one to that does not come back for a second.
-- **The final address:** `racter.app`, from the first deployment. A browser keeps stories per address, so moving later would leave every player's stories behind at the old one.
+- **Self-hosting:** a [guide](guides/self-hosting.md) and deploy settings that work on anyone's account or server.
 - **The age gate and the disclaimer**, as [Content](specs/content.md) describes, before any of the rest is reachable.
 - **The visual identity** in the app: the logo, the icons, and the theme the [brand guidelines](guidelines/brand.md) record.
 
 English only. Every interface string still goes through `@codenhub/i18n`, as [Architecture](architecture.md#interface-languages) records, so translating later is filling in dictionaries.
 
-## Next focus
+## Next: the first stable release
 
-The [text design for Chat and Story](specs/modalities.md) is approved and awaiting implementation. Players can reuse a Scenario, branch a conversation from any message, and pin a fact or episode in a character’s memory. Authors can link passages, choices, time skips, open conversations, and endings. A reader can improvise and still return to the plot. A generated narrator remains separate from narration an author writes or approves.
+The first stable release is Racter going public, at `racter.app`. Until then everything is a preview.
 
-## Next: before the first stable release
+- **Chat and Story:** the [text design for Chat and Story](specs/modalities.md) is approved and awaiting implementation. It follows the MVP, so that playing for real can still correct the design before it is built. Conversations from the MVP are [upgraded](specs/stories.md#upgrading-conversations), not left behind. Players can reuse a Scenario, branch a conversation from any message, and pin a fact or episode in a character’s memory. Authors can link passages, choices, time skips, open conversations, and endings. A reader can improvise and still return to the plot. A generated narrator remains separate from narration an author writes or approves.
+- **Scenes and feelings that keep up:** a scene that follows the story to another place or day on every tested model ([#90](https://github.com/gustavohrm/racter/issues/90)), and relationship levels that still have room to move late in a story ([#68](https://github.com/gustavohrm/racter/issues/68)).
+- **The public address:** `racter.app`, from the first public deployment. A browser keeps stories per address, so moving later would leave every player's stories behind at the old one.
 
-The MVP is a preview. These land before anything is called stable:
+It is text only, in English, and through OpenRouter. Rejected: holding it for everything under [After the first stable release](#after-the-first-stable-release). Each of those is a project of its own, none is needed for a story to play well, and waiting for all of them would keep a working app from people for the sake of features nobody has asked for yet.
+
+## After the first stable release
+
+Planned, each released when it is ready, in no promised order:
 
 - **More to know about a model:** the same scenes written by each tested model, to read side by side, since how a model writes is a matter of taste and no score settles it, and a test of which scenes a model refuses, so that is known before a story runs into it.
 - **Direct providers:** OpenAI, Anthropic, and Google, behind the same contract as OpenRouter.
@@ -57,7 +63,7 @@ The MVP is a preview. These land before anything is called stable:
 
 ## Planned, not the focus: accounts, sync, and paid use
 
-A hosted option for people who do not want to bring a key, or who play on more than one device. It may land in the MVP or after it, and nothing in the MVP waits for it. [Architecture](architecture.md#accounts-sync-and-paid-use) holds the rules it is built to.
+A hosted option for people who do not want to bring a key, or who play on more than one device. Neither the MVP nor the first stable release waits for it. [Architecture](architecture.md#accounts-sync-and-paid-use) holds the rules it is built to.
 
 - **An account is optional, for good.** Racter with your own key and no account stays free and complete, and no feature moves behind an account that does not need one.
 - **Sync:** the same stories on more than one device, encrypted in the browser so that Racter cannot read them. It works with your own key or with paid use.

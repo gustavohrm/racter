@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, accounts and paid use, and the desktop host.
 ---
 
@@ -195,11 +195,11 @@ Components use the `@codenhub/styles` component classes (`.btn`, `.card`, `.ipt`
 
 ### Interface languages
 
-The interface is English only until the first stable release, and translations land before it, as the [roadmap](roadmap.md) records. So that translating is filling in a dictionary rather than a refactor, every string a feature adds to the interface goes through `@codenhub/i18n` from the first feature that adds one. The holding page that ships now predates that rule and is replaced by the first feature.
+The interface is English only through the first stable release, and translations come after it, as the [roadmap](roadmap.md) records. So that translating is filling in a dictionary rather than a refactor, every string a feature adds to the interface goes through `@codenhub/i18n` from the first feature that adds one.
 
 ## Hosting
 
-`apps/web` deploys as an assets-only Cloudflare Worker: Cloudflare serves the build, runs none of Racter's code, and answers an unknown path with `index.html`, since the app routes in the browser. `apps/web/wrangler.jsonc` holds the configuration and `apps/web/src/public/_headers` the security headers.
+`apps/web` deploys as an assets-only Cloudflare Worker: Cloudflare serves the build, runs none of Racter's code, and answers an unknown path with `index.html`, since the app routes in the browser. `apps/web/wrangler.jsonc` holds the configuration and `apps/web/src/public/_headers` the security headers. Anyone can host a copy, on Cloudflare or elsewhere, as [Self-hosting](guides/self-hosting.md) describes.
 
 The content security policy's `connect-src` lists exactly the origins of the providers [Providers](specs/providers.md#supported-providers) names, so adding a provider adds its origin there, and dropping one removes it.
 
@@ -207,7 +207,7 @@ Every provider Racter supports or plans to accepts requests straight from a brow
 
 Rejected: **a server that proxies requests made with the user's own key.** It would hide nothing a user needs hidden, would see every key and every story, would make Racter a custodian of secrets, and would cost money every month. The browser-only design avoids all of it.
 
-The app is served from its final address from the first deployment, because the browser ties everything in [Storage](#storage) to the address: a move leaves every story behind, and only an export by hand brings one along.
+The public app is served from its final address from the first public deployment, because the browser ties everything in [Storage](#storage) to the address: a move leaves every story behind, and only an export by hand brings one along.
 
 ## Accounts, sync, and paid use
 
@@ -229,7 +229,7 @@ Rejected: **no accounts, ever**, and export alone for moving stories. It leaves 
 
 ## Desktop and mobile
 
-Planned after the MVP, as the [roadmap](roadmap.md) records: a host built with [Tauri](https://tauri.app), which renders the same app in the operating system's own webview and ships no browser of its own.
+Planned after the first stable release, as the [roadmap](roadmap.md) records: a host built with [Tauri](https://tauri.app), which renders the same app in the operating system's own webview and ships no browser of its own.
 
 Why Tauri: an installer of a few megabytes that starts fast, and a webview has the IndexedDB, `fetch`, and `localStorage` the app already uses, so the app runs in it unchanged. Rejected: Electron, which bundles a copy of Chromium and Node.js into every install for APIs the app does not use.
 
