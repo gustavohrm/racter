@@ -6,7 +6,7 @@ Build someone. Give them a past, a temper, a sense of humour, and opinions about
 
 Racter is free and has no server: your browser talks straight to your provider with your key, and your stories stay in your browser. Nobody at Racter can read your stories, because there is nobody at Racter and nowhere for the stories to go. A paid option for people without a key is planned, and [the rules it has to follow](docs/architecture.md#accounts-sync-and-paid-use) came first: your own key and no account stays free, complete, and none of our business.
 
-The first version is built and not online yet; it will live at `racter.app`. It plays stories with one character or a whole table of them, who remember you, interrupt each other, and hold it against you. The [roadmap](docs/roadmap.md) says what comes later: whole universes to put them in, with pictures and voices.
+The first version is built and not online yet; it will live at `racter.app`. Until then you can [host your own](docs/guides/self-hosting.md), on your computer, on a free Cloudflare account, or on a server. It plays stories with one character or a whole table of them, who remember you, interrupt each other, and hold it against you. The [roadmap](docs/roadmap.md) says what comes later: whole universes to put them in, with pictures and voices.
 
 ## How it works
 

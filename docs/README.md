@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-29
+last_updated: 2026-12-31
 scope: Index of the project documentation.
 ---
 
@@ -15,7 +15,7 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 | Document                        | Contains                                                                                                                                                         |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Architecture](architecture.md) | What goes where, the boundaries, and the decisions behind providers, storage, embeddings, errors, routing, hosting, accounts and paid use, and the desktop host. |
-| [Roadmap](roadmap.md)           | The MVP, what lands before the first stable release, accounts and paid use, what may come, and what was ruled out.                                               |
+| [Roadmap](roadmap.md)           | The MVP, what the first stable release adds and what follows it, accounts and paid use, what may come, and what was ruled out.                                   |
 
 ## Guidelines
 
@@ -26,6 +26,12 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 | [Documentation](guidelines/documentation.md) | Metadata, prompts, status and authority, recording decisions, exceptions, document roles, layout, and the voice. |
 | [Stack](guidelines/stack.md)                 | The conventions of the project's languages and the tools that check them.                                        |
 | [Security](guidelines/security.md)           | Secrets, API keys, foreign script, untrusted input, and reviewing a change.                                      |
+
+## Guides
+
+| Document                               | Contains                                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [Self-hosting](guides/self-hosting.md) | Running your own copy, on your computer, on Cloudflare, or on a server, and keeping its stories safe. |
 
 ## Repository references
 

@@ -1,0 +1,18 @@
+# Serves the build from a server of your own, as docs/guides/self-hosting.md describes. Caddy gets and renews the
+# HTTPS certificate by itself. The headers are those of src/public/_headers, which only Cloudflare reads;
+# src/headers.test.ts keeps the two the same.
+{$RACTER_ADDRESS:localhost} {
+	root * {$RACTER_FILES:apps/web/dist}
+	encode
+	# The app routes in the browser, so an unknown path gets index.html rather than a 404.
+	try_files {path} /index.html
+	file_server
+	# As on Cloudflare: a page kept from before an update would ask for files the update removed.
+	header Cache-Control "public, max-age=0, must-revalidate"
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://openrouter.ai; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
