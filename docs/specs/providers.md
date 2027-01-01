@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-31
+last_updated: 2027-01-01
 scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -32,7 +32,7 @@ There are two ways in:
 
 - **Connect OpenRouter**, the main one. It goes to openrouter.ai, where the user signs in and approves, and comes back with a key, which is saved. It is OpenRouter's browser sign-in flow (OAuth with PKCE): no secret is kept in the page, and the user never has to find, copy, or paste a key. The way there is a link, not a form, so the content security policy's `form-action` stays `'self'`.
   - Before leaving, Racter makes a random verifier with `crypto.getRandomValues` and keeps it in `sessionStorage`, which only this tab can read and which the browser drops when the tab closes. The link carries only the verifier's SHA-256 digest (`S256`).
-  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and reports whether the key was saved in Settings. When setup started in a Story, offer a return to the saved Timeline position. Resolve it from the local Timeline id and keep Story data out of the sign-in URL.
+  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and reports whether the key was saved in Settings. When setup started while starting or playing a story, offer a return to it. Resolve it from what is kept in the browser and keep story data out of the sign-in URL.
   - A return without a code, or with a code but no verifier in this tab, such as a link opened in another tab, saves nothing and says to connect again.
   - Connecting replaces a saved key only once the new one has been received.
 - **Paste a key**, for users who already have one. Before it is saved, Racter checks it with OpenRouter (`TextProvider.checkKey`), which costs nothing:
@@ -57,15 +57,19 @@ A key is stored only in this browser. [Security](../guidelines/security.md#api-k
   - The exact prices, for reading and for writing, and the context window stand at the foot of the list, for the model that is pointed at or focused, and for the one in use otherwise.
   - Racter never guesses what a reply costs: a reply is several requests of varying size, as [Simulation](simulation.md#cost) describes, and a guess shown as a number would be read as a promise. Where it has measured one, it says so in replies for a dollar, as [What Racter knows about a model](#what-racter-knows-about-a-model) describes; every other model shows its level alone.
   - Rejected: no prices at all, which the first version of this spec had, before OpenRouter was the one source; it sent users to another site to compare. Rejected: the two prices on every row under the words In and Out, tried on 2026-12-22, which only told something to people who know how a model is billed.
-- A Timeline can have its own model. Standalone Chat selects one during setup. [Authored Stories](modalities.md#reusing-what-worked) can start and finish without one. A mandatory model picker would make even a reader of fixed prose contact a provider. Defer selection until an AI action needs it. Use the last model chosen for a Timeline as the default, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A missing or invalid preference means the user must choose when a model is needed. Reading alone never changes this preference.
-- The user can switch a Timeline's model at any time, from the model's name under the message box or from the Timeline details:
-  - Pressing a model switches it at once. The arrow keys only move through the list, because a key press must not move a Timeline to a model that bills differently. Every row says how its price compares, and choosing the old model again undoes the switch. Until 2026-12-22 a choice was confirmed with "Use this model": that button guarded against the arrow keys, which now change nothing.
-  - The next reply, and each reflection after it, comes from the new model, and the Timeline so far goes along unchanged. Nothing already written is changed, and the Timeline's place in the list of recently played Timelines does not move.
-  - A switch made while a reply is being written waits for it, and that reply finishes on the model it began with. The wait shows as busy and says which model finishes the reply. Choosing the Timeline's own model again gives the switch up, and choosing a third replaces it.
-  - A Timeline is changed one at a time across tabs, as [Architecture](../architecture.md#storage) records, so a switch also waits for another tab's reply, and fails as `simulation.story-missing` if the Timeline was deleted meanwhile.
+- Each [branch](branches.md#branches) of a story has its own model, chosen when the story starts. The last model chosen for a story is the default for the next, kept as the `nextModelId` [preference](../architecture.md#storage), a text of 1 to 200 characters. A missing or invalid preference means the user must choose one.
+- The user can switch a story's model at any time, from the model's name under the message box or from the story's details. The switch is for the branch that is open:
+  - Pressing a model switches it at once. The arrow keys only move through the list, because a key press must not move a story to a model that bills differently. Every row says how its price compares, and choosing the old model again undoes the switch. Until 2026-12-22 a choice was confirmed with "Use this model": that button guarded against the arrow keys, which now change nothing.
+  - The next reply, and each reflection after it, comes from the new model, and the story so far goes along unchanged. Nothing already written is changed, and the story's place in the list of recently played stories does not move.
+  - A switch made while a reply is being written waits for it, and that reply finishes on the model it began with. The wait shows as busy and says which model finishes the reply. Choosing the story's own model again gives the switch up, and choosing a third replaces it.
+  - A story is changed one at a time across tabs, as [Architecture](../architecture.md#storage) records, so a switch also waits for another tab's reply, and fails as `simulation.story-missing` if the story was deleted meanwhile.
   - A failed reply whose message says to pick another model (`invalid-request`, `unavailable`, and `invalid-output`) has a "Pick another model" button, which opens the list of models.
 - Each model also carries what the provider lists it as supporting: tool calls, structured outputs, and a JSON mode. The reply pipeline reads them to choose how it asks for a structured answer, as [Simulation](simulation.md#structured-answers) describes, and whether to offer the model a tool to search memory, as [Recall](simulation.md#recall) describes. The list does not filter on them: every listed model can play.
 - Apart from [reasoning](#replies), requests use the provider's default generation settings. Racter exposes no temperature, length, or sampler settings until a story is shown to play worse without them.
+
+### A second model
+
+A story can name a second model for [planning and checking scenes](modalities.md#write) and for the [co-writer](modalities.md#the-co-writer). It is optional, and the story's own model does everything unless the user picks one. A strong model for thinking about a story can cost many times what a good one for writing it does, and one setting for both makes the user pay that price for every line. The steps of a [reply](simulation.md#a-reply) keep to the story's own model. The setting comes with the co-writer, the first thing to use it. Rejected: a model for each step, a page of choices nobody can judge.
 
 ## What Racter knows about a model
 
@@ -77,7 +81,7 @@ Hundreds of models are listed, and nothing in the list says which of them rememb
 | In our tests    | What it remembered, how long its replies are, and how many a dollar buys, for the tested models. | For that version, on that date. Both are always shown.  |
 | With you        | How many replies it wrote for this player, what they cost, and which it refused.                 | Kept in this browser only, and counted from 2026-12-22. |
 
-- **Models** is a place of its own in the sidebar, at `/models`, with a page for each model at `/models/<id>`. The list inside a Timeline stays the quick way to switch.
+- **Models** is a place of its own in the sidebar, at `/models`, with a page for each model at `/models/<id>`. The list inside a story stays the quick way to switch.
 - A model nobody tested says "Not tested". Nothing about it is guessed from its name, its price, or its maker.
 - **Our tests** are the [evaluation](evaluation.md)'s runs: two stories of 400 messages, and 34 questions about small things said earlier in them, each with one right answer. The page shows every question as a mark, two of those that were missed, and the date. Two models a few answers apart are called too close to rank, because they are.
 - **Start with one of these** names three tested models, in the order to try them, each with one sentence saying why. The first is DeepSeek V4.1 Flash 1214, and not Muse Ember 1.1, which remembered three more things out of 34: that gap is small enough to be luck, and a filter that ends a scene is a bad first evening.
@@ -102,7 +106,7 @@ Rejected: **one overall score**, or a ranking. Memory, price, and refusals trade
 - No answer runs past **16,000 tokens**, reasoning included, or the model's own maximum when that is lower. Every request sends the limit: replies, the steps before them, memory, drafts, and the evaluation's. Without it a model that falls into repeating itself writes until its own maximum, and the player pays for all of it: among the evaluation's 6,700 answers, two models did so, for up to 131,072 tokens an answer, while the longest answer of use took 8,559. A reply cut off there keeps its text, marked as stopped, and a structured answer is asked for once more, as [Simulation](simulation.md#structured-answers) says.
 - A limit that would take a quarter or more of the model's window is not sent, where the window is the smaller of the model's and that of the host OpenRouter tries first. OpenRouter refuses a request whose prompt and limit do not fit the window together, and for windows of about 8,000 tokens drops the middle of the prompt instead. Such a window, of 64,000 tokens at most, ends a runaway answer by itself. Rejected: a lower limit for those models, which would cut off memories a model writes at length but well. Rejected: a limit for each step, close to what each usually takes, since a model that reasons at length would be cut off where it works today.
 - While a reply is on its way, the send button becomes a stop button. Stopping keeps the text received so far as the character's message.
-- A failed reply never loses the user's message: it stays in the Timeline, and the error offers to try again.
+- A failed reply never loses the user's message: it stays in the story, and the error offers to try again.
 - Interface text says plainly that the provider bills the user.
 
 ## Failures
