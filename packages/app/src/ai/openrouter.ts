@@ -424,6 +424,9 @@ export function createOpenRouterProvider(options: {
         ) {
           return { valid: false, reason: "rejected" };
         }
+        if (error instanceof ProviderError && error.kind === "quota") {
+          return { valid: false, reason: "no-credit" };
+        }
         if (
           error instanceof ProviderError &&
           error.kind === "unavailable" &&

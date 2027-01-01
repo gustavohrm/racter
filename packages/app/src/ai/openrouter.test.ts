@@ -577,6 +577,15 @@ it("maps a 500 key check and a fetch TypeError to network", async () => {
   await expect(fetchError.checkKey(WORKING_KEY)).rejects.toMatchObject({ kind: "network" });
 });
 
+it("does not call a key refused when it only spent its own limit", async () => {
+  const spent = { error: { code: 403, message: "Key limit", metadata: { limit_source: "openrouter_key_limit" } } };
+  const provider = createOpenRouterProvider({
+    getKey: async () => WORKING_KEY,
+    fetch: async () => jsonResponse(spent, 403),
+  });
+  await expect(provider.checkKey(WORKING_KEY)).resolves.toEqual({ valid: false, reason: "no-credit" });
+});
+
 it("sends keys only in Authorization headers and only to OpenRouter", async () => {
   const seen: { url: string; authorization: string | null }[] = [];
   const provider = createOpenRouterProvider({
@@ -812,10 +821,26 @@ describe("a request the provider's filter turned away", () => {
     await expect(run()).rejects.toMatchObject({ kind: "invalid-request", isBlocked: true });
   });
 
-  it("is not mistaken for a spent budget, which has the same status", async () => {
-    const budget = { error: { code: 403, message: "Budget", metadata: { limit_usd: 50, spend_usd: 52 } } };
-    await expect(structured(jsonResponse(budget, 403))()).rejects.toMatchObject({ isBlocked: false });
-    await expect(streamFailure(jsonResponse(budget, 403))()).rejects.toMatchObject({ isBlocked: false });
+  it("is not mistaken for a key's spent limit, which has the same status and fails as a quota", async () => {
+    const spent = {
+      error: {
+        code: 403,
+        message: "Key limit",
+        metadata: { limit_source: "openrouter_key_limit", limit_usd: 50, spend_usd: 52 },
+      },
+    };
+    const quota = { kind: "quota", isBlocked: false };
+    await expect(structured(jsonResponse(spent, 403))()).rejects.toMatchObject(quota);
+    await expect(streamFailure(jsonResponse(spent, 403))()).rejects.toMatchObject(quota);
+    await expect(streamFailure(streamResponse([spent]))()).rejects.toMatchObject(quota);
+  });
+
+  it("is not assumed for a 403 with details of another kind, such as a region the model is closed to", async () => {
+    const closed = { error: { code: 403, message: "Region", metadata: { provider_name: "Somebody" } } };
+    await expect(streamFailure(jsonResponse(closed, 403))()).rejects.toMatchObject({
+      kind: "invalid-request",
+      isBlocked: false,
+    });
   });
 
   it("is not assumed when a 403 gives no reason, which means the key may not do this", async () => {

@@ -142,6 +142,9 @@ export const PROVIDER_ERROR_KINDS = [
 ] as const;
 export type ProviderErrorKind = (typeof PROVIDER_ERROR_KINDS)[number];
 
+/** The code of a failure the provider's content filter caused, whatever its kind: what helps is the same for each. */
+export const BLOCKED_CODE = "provider.blocked";
+
 export interface ProviderErrorOptions {
   provider: ProviderId;
   kind: ProviderErrorKind;
@@ -168,7 +171,7 @@ export class ProviderError extends Error {
     super(`The ${provider} request failed: ${kind}`, { cause });
     this.provider = provider;
     this.kind = kind;
-    this.code = `provider.${kind}`;
+    this.code = isBlocked ? BLOCKED_CODE : `provider.${kind}`;
     this.retryAfterMs = retryAfterMs;
     this.isBlocked = isBlocked;
   }

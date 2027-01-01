@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
+import type { InitialEntry } from "react-router";
 
 import type { AppServices } from "../services";
 import { createTestServices, ServicesProvider } from "./services";
@@ -13,7 +14,7 @@ import { createTestServices, ServicesProvider } from "./services";
  */
 export function renderScreen(
   ui: ReactNode,
-  options: { route?: string; services?: AppServices } = {},
+  options: { route?: InitialEntry; services?: AppServices } = {},
 ): RenderResult & { services: AppServices } {
   const services = options.services ?? createTestServices();
   const result = render(

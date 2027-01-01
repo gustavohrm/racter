@@ -14,6 +14,7 @@ import { IconButton } from "../ui/icon-button";
 import { Loading } from "../ui/loading";
 import { SheetGroup, SheetRow, State } from "../ui/sheet";
 import { maskKey } from "./mask-key";
+import { SavedNotice } from "./saved-notice";
 
 type Notice = { kind: "saved" } | { kind: "no-credit" } | { kind: "removed" } | { kind: "problem"; message: string };
 
@@ -138,7 +139,9 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
           {notice.message}
         </div>
       ) : null}
-      {notice && notice.kind !== "problem" ? <output className="alert">{t(NOTICE_TEXT[notice.kind])}</output> : null}
+      {notice?.kind === "saved" ? <SavedNotice text={t("settings.key.done.saved")} /> : null}
+      {notice?.kind === "no-credit" ? <output className="alert">{t("settings.key.done.noCredit")}</output> : null}
+      {notice?.kind === "removed" ? <output className="alert">{t("settings.key.done.removed")}</output> : null}
 
       <div className="sheet">
         {current ? (
@@ -232,12 +235,6 @@ export function KeySection({ redirect = defaultRedirect }: { redirect?: (url: st
 
 /** Where OpenRouter shows what the account has left and has spent. */
 const CREDITS_URL = "https://openrouter.ai/settings/credits";
-
-const NOTICE_TEXT = {
-  saved: "settings.key.done.saved",
-  "no-credit": "settings.key.done.noCredit",
-  removed: "settings.key.done.removed",
-} as const;
 
 function defaultRedirect(url: string) {
   window.location.assign(url);

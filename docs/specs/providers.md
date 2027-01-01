@@ -32,7 +32,7 @@ There are two ways in:
 
 - **Connect OpenRouter**, the main one. It goes to openrouter.ai, where the user signs in and approves, and comes back with a key, which is saved. It is OpenRouter's browser sign-in flow (OAuth with PKCE): no secret is kept in the page, and the user never has to find, copy, or paste a key. The way there is a link, not a form, so the content security policy's `form-action` stays `'self'`.
   - Before leaving, Racter makes a random verifier with `crypto.getRandomValues` and keeps it in `sessionStorage`, which only this tab can read and which the browser drops when the tab closes. The link carries only the verifier's SHA-256 digest (`S256`).
-  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and reports whether the key was saved in Settings. When setup started while starting or playing a story, offer a return to it. Resolve it from what is kept in the browser and keep story data out of the sign-in URL.
+  - OpenRouter returns to `/connect/openrouter?code=…`. Racter exchanges the code and the verifier for the key, deletes the verifier whether the exchange worked or not, replaces the address with one without the code, and reports whether the key was saved in Settings. Once a key is saved, signed in for or pasted, Settings leads back to the story played last, by name. It reads which one from what is kept in the browser, so no story data is in the sign-in URL.
   - A return without a code, or with a code but no verifier in this tab, such as a link opened in another tab, saves nothing and says to connect again.
   - Connecting replaces a saved key only once the new one has been received.
 - **Paste a key**, for users who already have one. Before it is saved, Racter checks it with OpenRouter (`TextProvider.checkKey`), which costs nothing:
@@ -107,17 +107,21 @@ Rejected: **no list of Racter's own**, because such a list goes stale. A new pla
 
 Every failure a provider reports is a `ProviderError` with one of these kinds, and each kind tells the user one thing they can do:
 
-| Kind              | What the user is told                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `auth`            | The provider refused the key. Connect again, or paste another key, in Settings.                                   |
-| `quota`           | The account behind the key is out of credit or over its limit. Top it up with the provider.                       |
-| `rate-limit`      | Too many requests. Try again in a moment, or after the wait the provider gave, when it gave one.                  |
-| `network`         | The provider could not be reached. Check the connection and try again.                                            |
-| `unavailable`     | The provider or the model is down or overloaded. Try again later, or pick another model.                          |
-| `invalid-request` | The provider refused the request, such as an unknown model or a story too long for the model. Pick another model. |
-| `invalid-output`  | The model's answer did not fit what Racter asked, twice. Try again, or pick another model.                        |
-| `aborted`         | Nothing: the user stopped it.                                                                                     |
-| `unknown`         | Something failed that Racter could not classify. Try again; the details are in the console.                       |
+| Kind              | What the user is told                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`            | The provider refused the key. Connect again, or paste another key, in Settings.                                                             |
+| `quota`           | The account behind the key is out of credit, or the key has reached its own limit. Add credit, or raise the key's limit, with the provider. |
+| `rate-limit`      | Too many requests. Try again in a moment, or after the wait the provider gave, when it gave one.                                            |
+| `network`         | The provider could not be reached. Check the connection and try again.                                                                      |
+| `unavailable`     | The provider or the model is down or overloaded. Try again later, or pick another model.                                                    |
+| `invalid-request` | The provider refused the request, such as an unknown model or a story too long for the model. Pick another model.                           |
+| `invalid-output`  | The model's answer did not fit what Racter asked, twice. Try again, or pick another model.                                                  |
+| `aborted`         | Nothing: the user stopped it.                                                                                                               |
+| `unknown`         | Something failed, and the provider did not say what. Try again.                                                                             |
+
+A failure the provider's own filter caused says that instead, whatever its kind: "The provider's content filter refused the request. Change what you wrote, or pick another model."
+
+OpenRouter answers a key that reached its own limit with the status it also uses for a refused key and for filtered text (403), so Racter tells the three apart by the details that come with it.
 
 ## Contract
 
@@ -127,7 +131,7 @@ The provider contract, as [Architecture](../architecture.md#contracts) records, 
 - `checkKey` answers a working key with `valid: true`, a refused key with `valid: false, reason: "rejected"`, and a key whose own spending limit is used up with `valid: false, reason: "no-credit"`. It throws only when it cannot reach an answer, as a `network` error, which includes OpenRouter answering with a server error (a 5xx status): the key was not judged, so it is neither saved nor reported as refused.
 - `streamText` yields any number of `text` events, then exactly one `finish` event, last.
 - Aborting the request's signal mid-stream stops it with an `aborted` error; a signal already aborted yields nothing.
-- A refused key fails requests as `auth`, an empty account as `quota`, and throttling as `rate-limit`.
+- A refused key fails requests as `auth`, an empty account or a key that reached its own limit as `quota`, and throttling as `rate-limit`.
 - A request given `onCost` calls it with what the provider says it cost, in US dollars, once for each request to the provider that reports a cost, whether or not the answer was of use. `generateObject` can make several. A cost that is not reported is not made up.
 - A failure because the provider's own filter would not take the request, or ended its answer, says so in `isBlocked`, whatever its kind.
 - Every failure is a `ProviderError` naming the provider, and no error ever contains the key or the request's messages, in its message, stack, or cause. The cause is built, not kept: it holds only the HTTP status, the provider's own error code with any key removed and cut to 300 characters, and a fixed message naming the status. The error the SDK threw, and the text the provider sent back, which can quote the request, are never kept.
