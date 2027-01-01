@@ -577,6 +577,29 @@ it("maps a 500 key check and a fetch TypeError to network", async () => {
   await expect(fetchError.checkKey(WORKING_KEY)).rejects.toMatchObject({ kind: "network" });
 });
 
+it("says no key is saved, and sends nothing, when there is none", async () => {
+  const fetched: string[] = [];
+  const provider = createOpenRouterProvider({
+    getKey: async () => undefined,
+    fetch: async (input) => {
+      fetched.push(String(input));
+      return jsonResponse({});
+    },
+  });
+  const request = {
+    model: allModel,
+    instructions: PROMPT,
+    messages: [{ role: "user" as const, content: PROMPT }],
+  };
+  const missing = { kind: "auth", code: "provider.no-key" };
+
+  await expect(consume(provider, request)).rejects.toMatchObject(missing);
+  await expect(provider.generateObject({ ...request, name: "answer", schema: answerSchema })).rejects.toMatchObject(
+    missing,
+  );
+  expect(fetched).toEqual([]);
+});
+
 it("does not call a key refused when it only spent its own limit", async () => {
   const spent = { error: { code: 403, message: "Key limit", metadata: { limit_source: "openrouter_key_limit" } } };
   const provider = createOpenRouterProvider({

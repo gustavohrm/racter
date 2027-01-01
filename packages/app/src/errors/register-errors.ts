@@ -2,7 +2,7 @@ import { getErrorRegistry } from "@codenhub/error";
 import type { ErrorFeedback } from "@codenhub/error";
 import { storeErrors } from "@codenhub/store";
 
-import { BLOCKED_CODE, PROVIDER_ERROR_KINDS } from "../ai/types";
+import { BLOCKED_CODE, NO_KEY_CODE, PROVIDER_ERROR_KINDS } from "../ai/types";
 import type { ProviderErrorKind } from "../ai/types";
 import { BACKUP_ERROR_CODES, BACKUP_MAX_BYTES } from "../backup";
 import type { BackupErrorCode } from "../backup";
@@ -83,6 +83,7 @@ export function registerErrors(): void {
   }
 
   codes.add(BLOCKED_CODE, { message: t("errors.provider.blocked"), source: "provider", isRetryable: true });
+  codes.add(NO_KEY_CODE, { message: t("errors.provider.noKey"), source: "provider", isRetryable: true });
 
   for (const [code, feedback] of Object.entries(storeErrors)) {
     codes.add(code, feedback as ErrorFeedback);

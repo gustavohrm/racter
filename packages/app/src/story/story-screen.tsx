@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { BLOCKED_CODE } from "../ai/types";
+import { BLOCKED_CODE, NO_KEY_CODE } from "../ai/types";
 import type { Answered } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
@@ -52,6 +52,9 @@ const MODEL_FAILURES: ReadonlySet<string | undefined> = new Set([
   "provider.invalid-output",
   BLOCKED_CODE,
 ]);
+
+/** The failures whose message sends the user to Settings, which a phone shows no way to from a story. */
+const KEY_FAILURES: ReadonlySet<string | undefined> = new Set(["provider.auth", NO_KEY_CODE]);
 
 const THINKING_LABELS = {
   start: "story.thinking.starting",
@@ -672,6 +675,18 @@ export function StoryScreen({
   /** Whether what waits for an answer is where the branch starts, and nobody failed to answer it. */
   const isStartDue = isFresh && isAnswerDue && !session.isCutShort;
   const panelIsSheet = isPanelOpen && isNarrow;
+  const pickModel = {
+    label: t("story.model.pick"),
+    onClick: () => {
+      setIsModelOpen(true);
+    },
+  };
+  const openSettings = { label: t("failure.settings"), to: "/settings" };
+  const failureAction = MODEL_FAILURES.has(failureCode)
+    ? pickModel
+    : KEY_FAILURES.has(failureCode)
+      ? openSettings
+      : undefined;
   const showBranches =
     panel === "branches" ? null : (
       <button
@@ -861,16 +876,7 @@ export function StoryScreen({
             <ErrorAlert
               message={failure}
               onRetry={needsRetry ? () => void session.retry() : undefined}
-              action={
-                MODEL_FAILURES.has(failureCode)
-                  ? {
-                      label: t("story.model.pick"),
-                      onClick: () => {
-                        setIsModelOpen(true);
-                      },
-                    }
-                  : undefined
-              }
+              action={failureAction}
             />
           ) : null}
           {!failure && needsRetry ? (

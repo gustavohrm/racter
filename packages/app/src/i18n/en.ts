@@ -871,6 +871,7 @@ export const en = {
   failure: {
     title: "That did not work",
     retry: "Try again",
+    settings: "Open Settings",
   },
   consent: {
     title: "Before you start",
@@ -963,6 +964,7 @@ export const en = {
     unknown: "Something went wrong, and Racter cannot say more. Reload the page, then try again.",
     provider: {
       auth: "The provider refused the key. Connect again, or paste another key, in Settings.",
+      noKey: "No key is saved in this browser, so nothing was sent. Connect OpenRouter in Settings, then try again.",
       quota:
         "The account behind the key is out of credit, or the key has reached its own limit. Add credit, or raise the key's limit, with the provider.",
       rateLimit: "Too many requests. Try again in a moment, or after the wait the provider gave, when it gave one.",
