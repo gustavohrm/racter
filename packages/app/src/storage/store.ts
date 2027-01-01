@@ -230,12 +230,40 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     );
   }
 
+  /** Deletes messages no branch shows, given in order, each after whatever follows it, with their memory. */
+  async function deleteSpare(storyId: string, ids: readonly string[]) {
+    const spare = new Set(ids);
+    const versions = await listContents(memory(storyId), storyId);
+    await deleteKeys(
+      memory(storyId),
+      versions.filter(({ afterMessageId }) => spare.has(afterMessageId)).map(({ id }) => id),
+    );
+    for (const id of spare) {
+      // One at a time: a message left without the one before it would be read as following another.
+      // oxlint-disable-next-line no-await-in-loop
+      await messages(storyId).delete(id);
+    }
+  }
+
+  async function deleteVersion(storyId: string, messageId: string): Promise<boolean> {
+    checkId(messageId);
+    const [{ tree }, { unreadable }] = await Promise.all([readTree(storyId), readContents(branches(storyId), storyId)]);
+    if (unreadable.length > 0 || tree.branchesThrough(messageId).length > 0) {
+      return false;
+    }
+    await deleteSpare(storyId, tree.withFollowing(messageId));
+    return true;
+  }
+
   async function deleteMessage(storyId: string, messageId: string) {
     // Memory goes first: a failure in between leaves memory behind the messages, which the next reply's
     // catch-up repairs (docs/specs/simulation.md), never memory of a message that no longer exists.
     await discardFrom(storyId, messageId);
     const { messages: listed, branches: kept, tree } = await readTree(storyId);
     const before = tree.before(messageId);
+    if ((await readContents(branches(storyId), storyId)).unreadable.length === 0) {
+      await deleteSpare(storyId, tree.spareVersions(messageId));
+    }
     // Then whatever names it, and last the message itself, so nothing is ever left without the ones before it.
     await Promise.all(
       listed
@@ -309,6 +337,35 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     await stories.set(storyId, { ...story, lastBranchId: branchId === FIRST_BRANCH_ID ? undefined : branchId });
   }
 
+  /** The record of the branch a story starts with, which it has none of until something has to be kept there. */
+  function firstRecord(story: Story, latestId: string | undefined): Branch {
+    return {
+      id: FIRST_BRANCH_ID,
+      storyId: story.id,
+      name: "",
+      latestId,
+      through: [],
+      ...settingsOf(story),
+      createdAt: story.createdAt,
+      playedAt: story.updatedAt,
+    };
+  }
+
+  async function show(ref: BranchRef, messageId: string): Promise<boolean> {
+    const { storyId, branchId } = ref;
+    checkId(messageId);
+    const [story, { tree, messages: listed }] = await Promise.all([getBranchStory(ref), readTree(storyId)]);
+    if (!story || !listed.some(({ id }) => id === messageId)) {
+      return false;
+    }
+    const line = tree.path(branchId).messages;
+    const latestId = line.some(({ id }) => id === messageId) ? line.at(-1)?.id : messageId;
+    await branches(storyId).update(branchId, (branch) =>
+      branch ? { ...branch, latestId } : firstRecord(story, latestId),
+    );
+    return true;
+  }
+
   async function split(ref: BranchRef, start: BranchStart): Promise<Branch | undefined> {
     const { storyId, branchId } = ref;
     const [from, { tree, branches: kept }] = await Promise.all([getBranchStory(ref), readTree(storyId)]);
@@ -337,18 +394,8 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     };
     checkBranch(branch);
     if (kept.length === 0) {
-      const first: Branch = {
-        id: FIRST_BRANCH_ID,
-        storyId,
-        name: "",
-        latestId: line.at(-1)?.id,
-        through: [],
-        ...settingsOf(from),
-        createdAt: from.createdAt,
-        playedAt: from.updatedAt,
-      };
       // First, since a story with any branch kept is one whose first was deleted, unless it is among them.
-      await branches(storyId).set(first.id, first);
+      await branches(storyId).set(FIRST_BRANCH_ID, firstRecord(from, line.at(-1)?.id));
     }
     await branches(storyId).set(branch.id, branch);
     return branch;
@@ -462,6 +509,7 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       getStory: getBranchStory,
       putStory: putBranchStory,
       split,
+      show,
       async put(branch) {
         checkBranch(branch);
         await branches(branch.storyId).set(branch.id, branch);
@@ -472,20 +520,21 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       },
     }),
     messages: checked<Storage["messages"]>({
-      async list({ storyId, branchId }) {
-        return (await readTree(storyId)).tree.path(branchId).messages;
+      async list({ storyId, branchId, upTo }) {
+        return (await readTree(storyId)).tree.path(branchId, upTo).messages;
       },
       listAll: (storyId) => listContents(messages(storyId), storyId),
       put: putMessage,
       delete: deleteMessage,
+      deleteVersion,
       async listUnreadable(storyId) {
         return (await readContents(messages(storyId), storyId)).unreadable;
       },
     }),
     memory: checked<Storage["memory"]>({
-      async list({ storyId, branchId }, characterId) {
+      async list({ storyId, branchId, upTo }, characterId) {
         const versions = await listContents(memory(storyId), storyId);
-        const path = (await readTree(storyId, versions)).tree.path(branchId);
+        const path = (await readTree(storyId, versions)).tree.path(branchId, upTo);
         if (characterId !== undefined) {
           checkId(characterId);
         }

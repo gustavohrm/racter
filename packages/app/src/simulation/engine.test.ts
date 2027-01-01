@@ -748,21 +748,6 @@ describe("changing the story", () => {
     expect((await reflectVersions(playground)).filter(({ entry }) => entry.kind === "emotions")).toHaveLength(1);
   });
 
-  it("replaces the latest reply on regenerate, with memory written from the new one only", async () => {
-    const playground = await createPlayground();
-    playground.provider.stream({ chunks: ["First."] }, { chunks: ["Second."] });
-    await play(playground, "Hello.");
-
-    const done = lastEvent(await collect(playground.engine.regenerate(STORY)));
-    await playground.engine.whenIdle(STORY);
-
-    const messages = await playground.storage.messages.list(STORY);
-    expect(messages.map(({ text }) => text)).toEqual(["Hello.", "Second."]);
-    expect(done.type === "done" && done.message?.id).toBe(messages[1]!.id);
-    const versions = await reflectVersions(playground);
-    expect(versions.every(({ afterMessageId }) => afterMessageId === messages[1]!.id)).toBe(true);
-  });
-
   it("fails an edit of a message the story does not have", async () => {
     const playground = await createPlayground();
 

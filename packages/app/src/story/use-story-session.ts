@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { toAppError } from "../errors";
 import { useServices } from "../services";
 import type { ReplyEvent, StoryStatus, ThinkingStep } from "../simulation";
-import type { BranchRef, Message } from "../stories/schema";
+import type { Storage } from "../storage/types";
+import { replyOf, type BranchRef, type Message } from "../stories/schema";
 
 /** What is happening before the words come: nothing yet, who speaks being worked out, or a character thinking. */
 export type ReplyStep = "start" | "turn" | ThinkingStep;
@@ -20,6 +21,8 @@ export interface ReplyInProgress {
 export interface StorySession {
   /** The story's messages, oldest first, as storage holds them. */
   messages: Message[];
+  /** Every version of each reply, oldest first, under what `replyOf` names it. */
+  versions: ReadonlyMap<string, readonly Message[]>;
   /** Set while a round is on its way, and only then: from the first request to the user's turn. */
   reply: ReplyInProgress | undefined;
   /** The registered message for the reply that failed last, until the next reply starts. */
@@ -38,8 +41,8 @@ export interface StorySession {
   retry(): Promise<void>;
   /** Has the characters go on without a message from the user, `answerFrom` first when it is given. */
   carryOn(answerFrom?: string): Promise<void>;
-  /** Replaces the latest reply with a new one, by the same character or by `answerFrom`. */
-  regenerate(answerFrom?: string): Promise<void>;
+  /** Writes another version of a reply, by the same character or by `answerFrom`. */
+  regenerate(message: Message, answerFrom?: string): Promise<void>;
   /** Stops the round on its way, keeping the text it has. */
   stop(): void;
   /** Reads the messages from storage again, after a change made outside a reply. */
@@ -58,6 +61,32 @@ function withMessage(messages: Message[], message: Message): Message[] {
     : [...messages, message];
 }
 
+/** What is stored of a story being played. */
+export interface StoryMessages {
+  /** The branch's messages, oldest first. */
+  messages: Message[];
+  /** Every message of the story, those of other branches and the versions no branch shows among them. */
+  all: Message[];
+}
+
+export async function readMessages(storage: Storage, branch: BranchRef): Promise<StoryMessages> {
+  const [messages, all] = await Promise.all([storage.messages.list(branch), storage.messages.listAll(branch.storyId)]);
+  return { messages, all };
+}
+
+function groupVersions(all: readonly Message[]): ReadonlyMap<string, readonly Message[]> {
+  const versions = new Map<string, Message[]>();
+  for (const message of all) {
+    const known = versions.get(replyOf(message));
+    if (known) {
+      known.push(message);
+    } else {
+      versions.set(replyOf(message), [message]);
+    }
+  }
+  return versions;
+}
+
 /**
  * Plays one branch of a story through the engine: sends messages, streams replies, and keeps what the screen shows, the
  * messages, the round on its way, the failure, and the memory status, in step with storage.
@@ -68,11 +97,12 @@ function withMessage(messages: Message[], message: Message): Message[] {
  * would, rather than billing the user for text nobody is reading.
  *
  * @param branch - The branch to play, the same object for as long as it is.
- * @param initialMessages - The messages read when the story opened.
+ * @param initial - What was read when the story opened.
  */
-export function useStorySession(branch: BranchRef, initialMessages: Message[]): StorySession {
+export function useStorySession(branch: BranchRef, initial: StoryMessages): StorySession {
   const { engine, storage } = useServices();
-  const [messages, setMessages] = useState(initialMessages);
+  const [{ messages, all }, setStored] = useState(initial);
+  const versions = useMemo(() => groupVersions(all), [all]);
   const [reply, setReply] = useState<ReplyInProgress | undefined>(undefined);
   const [failed, setFailed] = useState<{ message: string; code: string | null } | undefined>(undefined);
   const [isCutShort, setIsCutShort] = useState(false);
@@ -89,7 +119,7 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
   );
 
   const reload = useCallback(async () => {
-    setMessages(await storage.messages.list(branch));
+    setStored(await readMessages(storage, branch));
   }, [storage, branch]);
 
   const play = useCallback(
@@ -116,6 +146,12 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
       setFailed(undefined);
       setIsCutShort(false);
       setReply({ characterId: options.characterId, step: "start", text: "" });
+      const add = (message: Message) => {
+        setStored((current) => ({
+          messages: withMessage(current.messages, message),
+          all: withMessage(current.all, message),
+        }));
+      };
       let isSent = false;
       let text = "";
       try {
@@ -123,13 +159,13 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
           switch (event.type) {
             case "sent":
               isSent = true;
-              setMessages((current) => withMessage(current, event.message));
+              add(event.message);
               break;
             case "turn":
               show({ characterId: undefined, step: "turn", text: "" });
               break;
             case "heard":
-              setMessages((current) => withMessage(current, event.message));
+              add(event.message);
               break;
             case "thinking":
               show({ characterId: event.characterId, step: event.step, text: "" });
@@ -148,7 +184,7 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
               const { message } = event;
               text = "";
               if (message) {
-                setMessages((current) => withMessage(current, message));
+                add(message);
               }
               show({ characterId: undefined, step: undefined, text: "" });
               break;
@@ -166,9 +202,9 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
       }
       try {
         // The messages and the end of the round change in one render, so a reply never shows twice.
-        const saved = await storage.messages.list(branch);
+        const saved = await readMessages(storage, branch);
         if (isCurrent()) {
-          setMessages(saved);
+          setStored(saved);
         }
       } catch (error) {
         fail(error);
@@ -183,6 +219,7 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
 
   return {
     messages,
+    versions,
     reply,
     failure: failed?.message,
     failureCode: failed?.code ?? undefined,
@@ -192,11 +229,20 @@ export function useStorySession(branch: BranchRef, initialMessages: Message[]): 
       play((signal) => engine.send(branch, said, signal), { characterId: said.answerFrom, onUnsent }),
     retry: () => play((signal) => engine.retry(branch, signal)),
     carryOn: (answerFrom) => play((signal) => engine.carryOn(branch, signal, answerFrom), { characterId: answerFrom }),
-    regenerate: (answerFrom) => {
-      const characterId = answerFrom ?? messages.at(-1)?.author;
-      // The new reply takes the old one's place, so the screen stops showing it now; storage settles it at the end.
-      setMessages((current) => current.slice(0, -1));
-      return play((signal) => engine.regenerate(branch, signal, answerFrom), { characterId, canRetry: false });
+    regenerate: (message, answerFrom) => {
+      const { id: messageId, author } = message;
+      // What the new version goes on without is no longer shown from now; storage settles it at the end.
+      setStored((current) => ({
+        ...current,
+        messages: current.messages.slice(
+          0,
+          current.messages.findIndex(({ id }) => id === messageId),
+        ),
+      }));
+      return play((signal) => engine.regenerate(branch, signal, { messageId, answerFrom }), {
+        characterId: answerFrom ?? author,
+        canRetry: false,
+      });
     },
     stop() {
       controller.current?.abort();

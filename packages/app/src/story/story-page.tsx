@@ -9,6 +9,7 @@ import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
 import { findOpenBranch } from "./find-open-branch";
 import { StoryScreen } from "./story-screen";
+import { readMessages } from "./use-story-session";
 
 /** The story screen at `/stories/:storyId`: reads the story and what it needs, and says so when it is not there. */
 export function StoryPage() {
@@ -24,7 +25,7 @@ export function StoryPage() {
     const [characters, persona, messages] = await Promise.all([
       storage.characters.list(),
       storage.personas.get(story.personaId),
-      storage.messages.list(branch),
+      readMessages(storage, branch),
     ]);
     return { branch, story, characters, persona, messages };
   }, [storage, storyId]);
@@ -62,7 +63,7 @@ export function StoryPage() {
       story={story}
       characters={characters}
       persona={persona}
-      initialMessages={messages}
+      initial={messages}
     />
   );
 }

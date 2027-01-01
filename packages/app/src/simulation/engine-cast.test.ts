@@ -531,7 +531,7 @@ describe("a character who was quiet", () => {
 });
 
 describe("regenerating in a cast", () => {
-  it("replaces the last reply alone, by the same character, heard by the same", async () => {
+  it("writes the last reply again alone, by the same character, heard by the same", async () => {
     const playground = await createCast();
     playground.provider.answer("turn", turn({ next: "Mara" }), turn({ heard: [], next: "Sailor" }));
     const [mars] = saved(await play(playground, "Evening."));
@@ -540,25 +540,25 @@ describe("regenerating in a cast", () => {
 
     const events = await collect(playground.engine.regenerate(STORY));
 
-    expect(saved(events)).toMatchObject([{ id: mars!.id, author: "M", text: "Again.", heardBy: [] }]);
+    expect(saved(events)).toMatchObject([{ versionOf: mars!.id, author: "M", text: "Again.", heardBy: [] }]);
     expect(requestsNamed(playground, "turn")).toHaveLength(turns);
   });
 
-  it("can hand it to another character, with memory rebuilt for whom it was and is", async () => {
+  it("can hand it to another character, whose memory has it and not whoever said the first", async () => {
     const playground = await createCast({ others: [mara(), jo()] });
     playground.provider.answer("turn", turn({ next: "Mara" }), turn({ heard: ["Keeper"], next: "Sailor" }));
     const [mars] = saved(await play(playground, "Evening."));
     playground.provider.stream({ chunks: ["Mine."] });
 
-    const events = await collect(playground.engine.regenerate(STORY, undefined, "C"));
+    const events = await collect(playground.engine.regenerate(STORY, undefined, { answerFrom: "C" }));
     await playground.engine.whenIdle(STORY);
 
-    expect(saved(events)).toMatchObject([{ id: mars!.id, author: "C", heardBy: ["M"] }]);
+    expect(saved(events)).toMatchObject([{ versionOf: mars!.id, author: "C", heardBy: ["M"] }]);
     expect((await playground.engine.readMemory(STORY, "M")).throughMessageId).toBeUndefined();
-    expect((await playground.engine.readMemory(STORY, "C")).throughMessageId).toBe(mars!.id);
+    expect((await playground.engine.readMemory(STORY, "C")).throughMessageId).toBe(saved(events)[0]!.id);
   });
 
-  it("can replace an opening the model wrote, never one the user did", async () => {
+  it("can write again an opening the model wrote, never one the user did", async () => {
     const playground = await createCast();
     await collect(playground.engine.carryOn(STORY, undefined, "M"));
     expect(saved(await collect(playground.engine.regenerate(STORY)))).toHaveLength(1);

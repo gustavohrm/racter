@@ -1,5 +1,5 @@
 import type { MemoryVersion } from "../memory/schema";
-import type { Branch, BranchRef, Character, Message, ModelUse, Persona, Story } from "../stories/schema";
+import type { Branch, BranchRef, Character, LineRef, Message, ModelUse, Persona, Story } from "../stories/schema";
 
 /*
  * The storage contract: everything Racter keeps about characters, personas, stories, and the provider key.
@@ -108,6 +108,13 @@ export interface BranchRecords {
    * @returns The branch, or `undefined` when this one does not exist or does not hold that message.
    */
   split(ref: BranchRef, start: BranchStart): Promise<Branch | undefined>;
+  /**
+   * Has the branch read on through this message, another version of a reply on its line, and whatever of its own
+   * followed that version.
+   *
+   * @returns False, with nothing changed, when either does not exist.
+   */
+  show(ref: BranchRef, messageId: string): Promise<boolean>;
   /** Stores a branch as it is given, which an import does before it stores the story. */
   put(branch: Branch): Promise<void>;
   /**
@@ -124,20 +131,26 @@ export interface BranchRecords {
 /** The messages of each story. */
 export interface MessageRecords {
   /** The branch's messages, oldest first: those it was written from, and its own. Never another branch's. */
-  list(ref: BranchRef): Promise<Message[]>;
+  list(ref: LineRef): Promise<Message[]>;
   /** The story's messages in every branch, by id. */
   listAll(storyId: string): Promise<Message[]>;
   /** Stores the message. One that follows its branch's latest becomes the latest. */
   put(message: Message): Promise<void>;
   /**
    * Deletes one message from every branch, and every memory version written after it or a later message on any
-   * path through it.
+   * path through it. Other versions of it that no branch shows go too, with what followed them.
    *
    * @remarks
    * The other messages stay, those after it following the one before it. Rebuilding memory from that point is the
    * reply pipeline's job.
    */
   delete(storyId: string, messageId: string): Promise<void>;
+  /**
+   * Deletes one version of a reply, what followed it, and the memory of both.
+   *
+   * @returns False, with nothing deleted, while a branch shows it, or has a record that cannot be read.
+   */
+  deleteVersion(storyId: string, messageId: string): Promise<boolean>;
   /** The ids of the story's messages that are stored and cannot be read, which the list leaves out, in order. */
   listUnreadable(storyId: string): Promise<string[]>;
 }
@@ -150,7 +163,7 @@ export interface MemoryRecords {
    *
    * @param characterId - Lists only what this character remembers. Left out, lists everyone's.
    */
-  list(ref: BranchRef, characterId?: string): Promise<MemoryVersion[]>;
+  list(ref: LineRef, characterId?: string): Promise<MemoryVersion[]>;
   /** The story's versions in every branch, by id. */
   listAll(storyId: string): Promise<MemoryVersion[]>;
   /** Adds versions, which may belong to different stories. */

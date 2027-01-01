@@ -389,6 +389,42 @@ describe("a story with branches, when a write is cut short", () => {
     expect(writes).toBeGreaterThan(1);
   });
 
+  const again = message({ id: "06", parentId: "02", versionOf: "04" });
+
+  it("shows one version of a reply, the old or the new, when writing it again", async () => {
+    await cutShort(
+      async (storage) => {
+        await storage.messages.put(again);
+        await storage.branches.show(FIRST, "06");
+      },
+      async (storage) => {
+        expect(["01,02,04", "01,02,06"]).toContain(textOf(await storage.messages.list(FIRST)).join());
+        expect(textOf(await storage.messages.listAll("A"))).toContain("04");
+      },
+    );
+  });
+
+  it("shows the version on show still when deleting another, and finishes on retry", async () => {
+    const writes = await cutShort(
+      async (storage) => {
+        await storage.messages.put(message({ id: "055", parentId: "04" }));
+        await storage.messages.put(again);
+        await storage.branches.show(FIRST, "06");
+        await storage.messages.deleteVersion("A", "04");
+      },
+      async (storage) => {
+        const line = textOf(await storage.messages.list(FIRST)).join();
+        expect(["01,02,04", "01,02,04,055", "01,02,06"]).toContain(line);
+        const finish = async () => {
+          await storage.messages.deleteVersion("A", "04");
+          return textOf(await storage.messages.listAll("A")).join();
+        };
+        expect([undefined, "01,02,05,06"]).toContain(line.endsWith("06") ? await finish() : undefined);
+      },
+    );
+    expect(writes).toBeGreaterThan(5);
+  });
+
   it("keeps every other message when deleting one", async () => {
     const writes = await cutShort(
       (storage) => storage.messages.delete("A", "02"),

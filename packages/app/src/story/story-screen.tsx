@@ -9,7 +9,7 @@ import { useServices } from "../services";
 import type { StoryChange } from "../simulation";
 import { listActive } from "../stories/cast";
 import { createPeople } from "../stories/people";
-import { USER } from "../stories/schema";
+import { replyOf, USER } from "../stories/schema";
 import type { BranchRef, Character, Message, Persona, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
 import { Ambient } from "../ui/ambient";
@@ -30,11 +30,12 @@ import { buildMessageBrief } from "./message-brief";
 import { MessageItem } from "./message-item";
 import type { MessageRefusal } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
+import { VersionsDialog, VersionSteps } from "./reply-versions";
 import { StoryOpening } from "./story-opening";
 import { useFollowBottom } from "./use-follow-bottom";
 import { useModelSwitch } from "./use-model-switch";
 import { useStorySession } from "./use-story-session";
-import type { ReplyStep } from "./use-story-session";
+import type { ReplyStep, StoryMessages } from "./use-story-session";
 
 /** The failures whose message tells the user to pick another model, so the card offers the picker. */
 const MODEL_FAILURES: ReadonlySet<string | undefined> = new Set([
@@ -63,7 +64,7 @@ export interface StoryScreenProps {
   characters: readonly Character[];
   /** `undefined` when the persona was deleted after the story began. */
   persona: Persona | undefined;
-  initialMessages: Message[];
+  initial: StoryMessages;
 }
 
 /**
@@ -75,13 +76,13 @@ export interface StoryScreenProps {
  * story left behind by a failed reflection mends itself without the user asking. Everything that changes
  * messages goes through the engine, which rebuilds the memory the change affects.
  */
-export function StoryScreen({ branch, story: opened, characters, persona, initialMessages }: StoryScreenProps) {
+export function StoryScreen({ branch, story: opened, characters, persona, initial }: StoryScreenProps) {
   const t = useT();
   const { engine, storage } = useServices();
   const [story, setStory] = useState(opened);
   const { modelId } = story;
-  const session = useStorySession(branch, initialMessages);
-  const { messages, reply, failure, failureCode, status } = session;
+  const session = useStorySession(branch, initial);
+  const { messages, versions, reply, failure, failureCode, status } = session;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("now");
   /** Whether a new direction is being written in the details. */
@@ -101,10 +102,12 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   const scroll = useRef<HTMLDivElement>(null);
   /** The message a finger tapped, whose actions show; a pointer gets them by hovering. */
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
+  /** The reply whose versions are listed, as `replyOf` names it. */
+  const [versionsOf, setVersionsOf] = useState<string | undefined>(undefined);
   /** The message the details brought the reader to, until they move on. */
   const [shownId, setShownId] = useState<string | undefined>(undefined);
   // The messages the story opened with stay still; the ones written since arrive.
-  const [openedWith] = useState(() => new Set(initialMessages.map((message) => message.id)));
+  const [openedWith] = useState(() => new Set(initial.messages.map((message) => message.id)));
   const [models] = useModels();
   const [uses, reloadUses] = useModelUses();
   const record = useMemo(() => {
@@ -137,9 +140,13 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
   const last = messages.at(-1);
   const lastReply = messages.findLast((message) => message.author !== USER);
   const canReply = castIds.every((id) => library.has(id));
-  const isLastFromCharacter = last !== undefined && last.author !== USER;
+  const answeredAt = messages.findLastIndex((message) => message.author === USER);
   // An opening the player wrote has nothing before it to be written again from.
-  const canRegenerate = canReply && isLastFromCharacter && (last.useId !== undefined || messages.length > 1);
+  const isReplaceable = (message: Message, index: number) =>
+    index > answeredAt && (message.useId !== undefined || index > 0);
+  const openVersions = versionsOf === undefined ? [] : (versions.get(versionsOf) ?? []);
+  const shownVersion = messages.findIndex((message) => replyOf(message) === versionsOf);
+  const countVersions = (message: Message) => versions.get(replyOf(message))?.length ?? 1;
   /** What a message of the player's that comes after these is drafted from, and what it answers. */
   const draftAfter = (before: readonly Message[]) => {
     const heard = before.findLast((message) => message.author !== USER);
@@ -325,7 +332,10 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
       if (
         !(await confirmDeletion({
           title: t("story.confirm.deleteTitle"),
-          message: count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
+          message: [
+            count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
+            ...(countVersions(message) > 1 ? [t("story.confirm.deleteVersions")] : []),
+          ].join(" "),
           confirmLabel: t("story.confirm.deleteConfirm"),
         }))
       ) {
@@ -364,24 +374,34 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
 
   async function regenerate(message: Message, answerFrom?: string) {
     setProblem(undefined);
-    try {
-      const count = await engine.countReflectionsAfter(branch, { kind: "regenerate", messageId: message.id });
-      if (
-        count > 0 &&
-        !(await confirmChange({
-          title: t("story.confirm.regenerateTitle"),
-          message: t("story.confirm.regenerateBody", { count }),
-          confirmLabel: t("story.confirm.regenerateConfirm"),
-        }))
-      ) {
-        return;
-      }
-    } catch (error) {
-      setProblem(toAppError(error).message);
+    follow();
+    await withComposerFocus(() => session.regenerate(message, answerFrom));
+  }
+
+  async function showVersion(messageId: string) {
+    setVersionsOf(undefined);
+    await runChange(() => engine.showVersion(branch, messageId));
+  }
+
+  async function removeVersion(version: Message, at: number) {
+    const isSure = await confirmDeletion({
+      title: t("story.versions.deleteTitle", { at }),
+      message: t("story.versions.deleteBody"),
+      confirmLabel: t("story.versions.deleteConfirm"),
+    });
+    if (!isSure) {
       return;
     }
-    follow();
-    await withComposerFocus(() => session.regenerate(answerFrom));
+    if ((versions.get(replyOf(version))?.length ?? 0) <= 2) {
+      // Only the one on show is left, which is no list.
+      setVersionsOf(undefined);
+    }
+    await runChange(async () => {
+      if (!(await engine.deleteVersion(branch, version.id))) {
+        setVersionsOf(undefined);
+        setProblem(t("story.versions.elsewhere"));
+      }
+    });
   }
 
   async function mark(useId: string, isRefusal: boolean) {
@@ -479,7 +499,8 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
           <ol className="story-log" role="log" aria-label={t("story.log")}>
             {messages.map((message, index) => (
               <MessageItem
-                key={message.id}
+                // One row for a reply, whichever version it shows, so moving between them keeps the focus.
+                key={replyOf(message)}
                 message={message}
                 author={personOf(message.author)}
                 audience={
@@ -491,7 +512,34 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
                       }
                     : undefined
                 }
-                canRegenerate={canRegenerate && message.id === last.id}
+                isLatest={index === messages.length - 1}
+                canRegenerate={canReply && isReplaceable(message, index)}
+                steps={
+                  index > answeredAt && countVersions(message) > 1 ? (
+                    <VersionSteps
+                      branch={branch}
+                      message={message}
+                      versions={versions.get(replyOf(message))!}
+                      name={personOf(message.author).name}
+                      memoryKey={`${status?.activity} ${status?.unreflectedReplies}`}
+                      isBusy={isReplying}
+                      onShow={(id) => void showVersion(id)}
+                      onOpenAll={() => {
+                        setVersionsOf(replyOf(message));
+                      }}
+                    />
+                  ) : undefined
+                }
+                pastVersions={
+                  index < answeredAt && countVersions(message) > 1
+                    ? {
+                        count: countVersions(message),
+                        onOpen: () => {
+                          setVersionsOf(replyOf(message));
+                        },
+                      }
+                    : undefined
+                }
                 isBusy={isReplying}
                 isPicked={message.id === pickedId}
                 isShown={message.id === shownId}
@@ -651,6 +699,19 @@ export function StoryScreen({ branch, story: opened, characters, persona, initia
         </div>
       </div>
 
+      {openVersions.length > 1 && shownVersion >= 0 ? (
+        <VersionsDialog
+          versions={openVersions}
+          shownId={messages[shownVersion]!.id}
+          personOf={personOf}
+          isBusy={isReplying}
+          onShow={shownVersion > answeredAt ? (id) => void showVersion(id) : undefined}
+          onDelete={(version, at) => void removeVersion(version, at)}
+          onClose={() => {
+            setVersionsOf(undefined);
+          }}
+        />
+      ) : null}
       {isDetailsOpen ? (
         <>
           <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closeDetails} />

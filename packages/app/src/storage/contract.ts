@@ -502,6 +502,80 @@ export function describeStorageContract(name: string, createHarness: () => Promi
         expect(await storage.stories.get("A")).toStrictEqual(story());
       });
 
+      describe("with versions of a reply", () => {
+        // The reply 04 was answered with 05. Written again, it is 06, which nobody answered.
+        const answer = message({ id: "05", parentId: "04" });
+        const again = message({ id: "06", parentId: "02", versionOf: "04" });
+        const line = async (ref = FIRST) => (await storage.messages.list(ref)).map(({ id }) => id).join();
+        const left = async () => (await storage.messages.listAll("A")).map(({ id }) => id).join();
+
+        beforeEach(async () => {
+          await storage.messages.put(answer);
+          await storage.messages.put(again);
+          await storage.memory.add([
+            version({ id: "V5", afterMessageId: "05" }),
+            version({ id: "V6", afterMessageId: "06" }),
+          ]);
+        });
+
+        it("shows the newest until another is chosen, each with its own memory and what followed it", async () => {
+          expect(await line()).toBe("01,02,06");
+          const remembered = async () => (await storage.memory.list(FIRST)).map(({ id }) => id).join();
+          expect(await remembered()).toBe("V1,V6");
+          expect(await storage.branches.show(FIRST, "04")).toBe(true);
+          expect(await line()).toBe("01,02,04,05");
+          expect(await remembered()).toBe("V1,V4,V5");
+          await storage.messages.put(message({ id: "07", parentId: "05" }));
+          expect(await line()).toBe("01,02,04,05,07");
+          await storage.branches.show(FIRST, "06");
+          expect(await line()).toBe("01,02,06");
+        });
+
+        it("keeps showing the one chosen when another is written beside it", async () => {
+          await storage.branches.show(FIRST, "06");
+          await storage.messages.put(message({ id: "07", parentId: "02", versionOf: "04" }));
+          expect(await line()).toBe("01,02,06");
+        });
+
+        it("shows nothing else for a message that is gone, or in a branch that is", async () => {
+          expect(await storage.branches.show(FIRST, "99")).toBe(false);
+          expect(await storage.branches.show(BRANCH, "04")).toBe(false);
+          expect(await line()).toBe("01,02,06");
+          expect(await storage.branches.list("A")).toStrictEqual([]);
+        });
+
+        it("deletes one that is not on show, with what followed it and the memory of both", async () => {
+          expect(await storage.messages.deleteVersion("A", "06")).toBe(false);
+          expect(await storage.messages.deleteVersion("A", "04")).toBe(true);
+          expect(await left()).toBe("01,02,06");
+          expect((await storage.memory.listAll("A")).map(({ id }) => id)).toStrictEqual(["V1", "V6"]);
+        });
+
+        it("deletes none that another branch shows", async () => {
+          await storage.branches.show(FIRST, "04");
+          await storage.branches.split(FIRST, start({ id: "07", splitId: "04" }));
+          await storage.branches.show(FIRST, "06");
+          expect(await storage.messages.deleteVersion("A", "04")).toBe(false);
+          expect(await left()).toBe("01,02,04,05,06");
+        });
+
+        it("deletes a reply with its other versions, but not one another branch shows", async () => {
+          await storage.messages.delete("A", "06");
+          expect(await left()).toBe("01,02");
+          expect(await line()).toBe("01,02");
+          await storage.messages.put(message({ id: "04", parentId: "02" }));
+          await storage.branches.split(FIRST, start({ id: "05", splitId: "04" }));
+          await storage.messages.put(again);
+          await storage.messages.delete("A", "06");
+          expect(await line({ storyId: "A", branchId: "05" })).toBe("01,02,04");
+        });
+
+        it("reads as it stood at one of its messages", async () => {
+          expect(await storage.messages.list({ ...FIRST, upTo: "02" })).toStrictEqual([first, shared]);
+          expect((await storage.memory.list({ ...FIRST, upTo: "02" })).map(({ id }) => id)).toStrictEqual(["V1"]);
+        });
+      });
+
       it("deletes the branches of a story with it", async () => {
         await branchOff();
         await storage.stories.delete("A");

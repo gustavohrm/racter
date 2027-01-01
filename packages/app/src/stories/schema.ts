@@ -228,6 +228,12 @@ export interface BranchRef {
   branchId: string;
 }
 
+/** A branch, or the part of it up to one message, as it read before anything followed. */
+export interface LineRef extends BranchRef {
+  /** Left out, all of it. `null` is before its first message. */
+  upTo?: string | null;
+}
+
 export function firstBranch(storyId: string): BranchRef {
   return { storyId, branchId: FIRST_BRANCH_ID };
 }
@@ -295,6 +301,11 @@ export const MessageSchema = object({
   useId: optional(ID),
 });
 export type Message = Infer<typeof MessageSchema>;
+
+/** What the versions of one reply have in common: the id of the first. */
+export function replyOf({ id, versionOf }: Message): string {
+  return versionOf ?? id;
+}
 
 /** The characters who hear what `author` says now: everyone in the story but the author and who is set aside. */
 export function listListeners(story: Story, author: string): string[] {

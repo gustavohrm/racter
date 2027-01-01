@@ -6,7 +6,7 @@ export const SIMULATION_ERROR_CODES = [
   "simulation.not-found",
   /** There is no failed reply to retry: the latest message is not the user's. */
   "simulation.nothing-to-retry",
-  /** There is no reply to regenerate: the latest message is not a reply to the user. */
+  /** There is no reply to write again: no character has replied since the user's last message. */
   "simulation.nothing-to-regenerate",
   /** The message or correction does not fit what storage keeps, such as a message over its length. */
   "simulation.invalid-input",

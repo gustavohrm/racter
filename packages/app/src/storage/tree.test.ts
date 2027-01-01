@@ -133,3 +133,45 @@ describe("a story with branches", () => {
     expect(used([B])).toEqual(["01", "02", "06", "065", "07"]);
   });
 });
+
+describe("a branch that shows another version of a reply it shares", () => {
+  // Made at 03, right after the reply 02, which another branch wrote. Version 06 of that reply is its own.
+  const shared = [said("01", { parentId: null }), said("02", { parentId: "01" })];
+  const other = said("06", { branchId: "03", parentId: "01", versionOf: "02" });
+  const known = version({ id: "011", afterMessageId: "01", source: "reflect", entryId: "known" });
+  const corrected = version({ id: "04", afterMessageId: "03", source: "user", entryId: "known" });
+  const added = version({ id: "05", afterMessageId: "03", source: "user", entryId: "added" });
+  const madeOf = version({ id: "055", afterMessageId: "03", source: "reflect", entryId: "known" });
+  const memory = [known, corrected, added, madeOf];
+  const held = (latestId: string) => {
+    const record = branch("03", { latestId, splitId: "02" });
+    const path = createTree({ messages: [...shared, other], branches: [branch("first"), record], memory }).path("03");
+    return memory.filter(path.holds).map(({ id }) => id);
+  };
+
+  it("keeps what was corrected at its split when it was known before the reply, and nothing else from there", () => {
+    expect(held("02")).toEqual(["011", "04", "05", "055"]);
+    expect(held("06")).toEqual(["011", "04"]);
+  });
+
+  it("forgets what was corrected at its split when the reply it shared changes", () => {
+    const record = branch("03", { latestId: "06", splitId: "02" });
+    const tree = createTree({ messages: [...shared, other], branches: [branch("first"), record] });
+    expect([...tree.placesFrom("02")].sort()).toEqual(["02", "03"]);
+  });
+});
+
+describe("a branch read up to one of its messages", () => {
+  const tree = createTree({ messages, branches });
+
+  it("holds what came before, and nothing remembered after", () => {
+    const path = tree.path("05", "02");
+    expect(ids(path.messages)).toEqual(["01", "02"]);
+    expect(path.holds(version({ afterMessageId: "02" }))).toBe(true);
+    expect(path.holds(version({ afterMessageId: "06" }))).toBe(false);
+  });
+
+  it("holds no message when nothing came before", () => {
+    expect(tree.path("05", null).messages).toEqual([]);
+  });
+});

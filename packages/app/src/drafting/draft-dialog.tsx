@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useT } from "../i18n";
 import { Avatar } from "../ui/avatar";
 import { ErrorAlert } from "../ui/error-alert";
-import { IconButton } from "../ui/icon-button";
+import { Step } from "../ui/step";
 import { useMediaQuery } from "../ui/use-media-query";
 import { LONGER, SHORTER } from "./draft-prompts";
 import { DraftText, endOf } from "./draft-text";
@@ -390,23 +390,6 @@ function OpenDialog<K extends string>({ draft, title, use, answered, idea, field
         )}
       </div>
     </dialog>
-  );
-}
-
-/** One way through the versions. It keeps the focus at either end, where a disabled button would drop it. */
-function Step({ icon, label, isOff, onClick }: { icon: string; label: string; isOff: boolean; onClick: () => void }) {
-  return (
-    <IconButton
-      icon={icon}
-      label={label}
-      tip=""
-      aria-disabled={isOff}
-      onClick={() => {
-        if (!isOff) {
-          onClick();
-        }
-      }}
-    />
   );
 }
 

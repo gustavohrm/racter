@@ -93,7 +93,7 @@ describe("playing one branch", () => {
     expect(line.at(-2)!.id > ahead.id).toBe(true);
   });
 
-  it("keeps a reply written again on its branch, after the same message", async () => {
+  it("writes a reply again on its branch, after the same message", async () => {
     const { playground, other } = await createBranched();
     await play(playground, other, "Take the boat.");
     const before = await playground.storage.messages.list(other);
@@ -105,7 +105,7 @@ describe("playing one branch", () => {
     const { id, parentId, branchId } = before.at(-1)!;
     const after = await playground.storage.messages.list(other);
     expect(after).toHaveLength(before.length);
-    expect(after.at(-1)).toMatchObject({ id, parentId, branchId, text: "Again." });
+    expect(after.at(-1)).toMatchObject({ versionOf: id, parentId, branchId, text: "Again." });
   });
 
   it("changes its model, its cast, and its time there alone", async () => {
@@ -237,5 +237,40 @@ describe("two tabs writing at once", () => {
       FIRST_BRANCH_ID,
       other.branchId,
     ]);
+  });
+
+  it("is made something of by someone quiet who did not hear the branch's own version of the last reply", async () => {
+    const playground = await createPlayground({ others: [mara()], options: { values: { maxQuietMessages: 1 } } });
+    const shared = await playground.seed(["One.", "Two.", "Three."], "character");
+    const other = await branchOff(playground, shared.at(-1)!.id);
+    await playground.engine.catchUp(STORY);
+    await collect(playground.engine.regenerate(other));
+    const version = (await playground.storage.messages.list(other)).at(-1)!;
+    await playground.engine.correctHeard(other, version.id, []);
+    await playground.engine.whenIdle(other);
+    playground.provider.answer("reflection", { ...remembering("They kept to themselves."), others: [] });
+
+    await collect(playground.engine.send(other, { text: "Mara?", answerFrom: "M" }));
+    await playground.engine.whenIdle(other);
+
+    const { episodes } = await playground.engine.readMemory(other, "M");
+    expect(episodes.map(({ entry }) => entry.text)).toContain("They kept to themselves.");
+  });
+
+  it("is not reflected on for another version of a shared reply, which would not keep it", async () => {
+    const playground = await createPlayground({ others: [mara()], options: { values: { maxQuietMessages: 1 } } });
+    const [first] = await playground.seed(["One.", "Two.", "Three."], "character");
+    await collect(playground.engine.send(STORY, { text: "Mara?", answerFrom: "M" }));
+    await playground.engine.whenIdle(STORY);
+    const maras = (await playground.storage.messages.list(STORY)).at(-1)!;
+    await playground.storage.memory.discardFrom(STORY_ID, first!.id);
+    const other = await branchOff(playground, maras.id);
+    const count = playground.provider.names().length;
+
+    await collect(playground.engine.regenerate(other));
+
+    const names = playground.provider.names().slice(count);
+    expect(names.slice(0, names.indexOf("speak"))).not.toContain("reflection");
+    await playground.engine.whenIdle(other);
   });
 });
