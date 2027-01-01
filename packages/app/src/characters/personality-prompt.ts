@@ -1,5 +1,5 @@
 /**
- * What the model is asked when it drafts a character's personality, as docs/specs/stories.md#characters
+ * What the model is asked when it drafts a character's personality, as docs/specs/characters.md#characters
  * describes. It asks for the profile and nothing else: no content rules, no advice on what to write.
  */
 export const PERSONALITY_INSTRUCTIONS = [

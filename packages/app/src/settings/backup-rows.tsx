@@ -14,7 +14,7 @@ import { SheetRow } from "../ui/sheet";
 type Outcome = { kind: "done" | "problem"; message: string };
 
 /**
- * The rows that export everything and import a file, as docs/specs/stories.md#export-and-import describes.
+ * The rows that export everything and import a file, as docs/specs/backups.md#export-and-import describes.
  *
  * @param props - What to do once an import has written, whether or not it finished.
  */

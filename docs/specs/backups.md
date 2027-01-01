@@ -1,0 +1,37 @@
+---
+status: APPROVED
+last_updated: 2027-01-01
+scope: Keeping stories from being lost: the backup reminder, installing, the notice in Safari, exporting to a file, and importing one.
+---
+
+# Backups
+
+A story exists in one browser and nowhere else. This document owns what lowers the risk of losing it, and the file that is the only copy Racter can read back.
+
+## Keeping stories safe
+
+A story is lost for good when the browser drops it, and nothing warns of that beforehand. Three things lower the risk:
+
+- **A backup reminder:** one line on Home when something was played since the last backup and that was over a week ago, or over a week since the first story when there was none. It offers **Download backup**, and **Later**, which waits another week. Settings can make it monthly or turn it off. Rejected: a reminder on a fixed day whether or not anything was played, which teaches people to dismiss it.
+- **Installing:** Racter can be added to a phone's home screen or a computer's apps, as [Architecture](../architecture.md#installing) describes.
+- **A notice in Safari:** Safari [deletes a site's data](https://webkit.org/tracking-prevention/) after seven days of use without a tap, click, or key press on that site. Apps on the Home Screen are exempt, and keep their data apart from Safari's. So on an iPhone or iPad, Racter says this before the first story, while there is nothing to move. Somebody with stories already is told to back up, install, and then import.
+
+## Export and import
+
+A story exists in one browser, and the browser may drop it. A file is the copy that does not depend on either.
+
+- **One story,** from its menu: the story with all its branches, messages, and memory, and the cast and persona it uses.
+- **Everything,** from Settings: every story, character, persona, and Scenario, the preferences, and the record of what each model did.
+- **Never the key.** A file is made to be moved and shared, and a key in it would be spent by whoever finds it. All exports say that the key is left out, and that the file is not encrypted: anyone who has it can read the histories in it.
+- **A record that cannot be read is left out,** and the export says how many were, so that one damaged message never stands between a player and a copy of the rest. Rejected: refusing to export until everything can be read, since the player can do nothing about it, and a damaged browser is when a copy is needed most.
+- **The file is plain JSON,** with the records as they are stored. Rejected: compressing it, which would save a few megabytes on a file nobody sends often, and could no longer be opened and read without Racter.
+- The vectors that search by meaning uses are left out, and computed again when the story opens, as [Simulation](simulation.md#recall) describes.
+- **Importing** accepts these files, in Settings. The whole file is checked before anything is written, against a size limit and the same schemas as what is stored, and a file that fails says so and changes nothing. A picture must be held in the file itself: one at a web address would tell whoever owns the address when the file is opened. Within the file, ids must be unique, every message, branch, and memory must refer to one that is there, no message may come before itself, and speakers and listeners must belong to the story. Nothing in a file can attach to a story already here. A file from before branches is read [as those stories are](branches.md#stories-from-before-branches).
+- **The size limit is 100 MB,** about 150 stories of 300 messages each, and an export that would pass it makes no file: it says so, and to export the stories one at a time. Rejected: writing it anyway, which leaves the player with a backup that Racter refuses on the day it is needed.
+- **An import never changes or deletes what is already there.** A record identical to one already stored is skipped, so importing the same file twice adds nothing. One that differs, such as an older copy of a story played further since, comes in beside it as a copy, and the player deletes the one they do not want. An imported story keeps the cast and persona it came with. Changing a character alone does not turn a story imported before into another one. A copy gets new ids throughout, in its branches, messages, listeners, Notes, and memory, in the same order, since [a path is read in the order of its ids](branches.md#how-a-story-with-branches-is-read).
+- **What a model did is never copied.** It happened once, so an import adds only what is not there, by its id. A copy would count the same spending twice.
+- **The preferences and the default persona only fill in what is not chosen yet.** Rejected: taking them from the file, since the choice made in this browser is the later one.
+- If the browser runs out of room, completed imports stay. A partial story is never shown. Importing the file again brings in the rest.
+- The notice about where everything is stored offers the export right there.
+
+Rejected: an import that replaces what it finds, which turns restoring an old backup into losing the month since. Rejected: a file encrypted with a password, since a forgotten password loses the backup at the moment it is needed.

@@ -14,27 +14,27 @@ A branch shares everything before the point where it split off. Rejected: **a fu
 
 - **Another version** on a reply writes it again and keeps the old one, by the same character or by another. Arrows under it move between them: "2 of 3".
 - It works on any character's reply since the player's last message, not only the latest. If others had answered that reply, their lines stay with the version they answered, and the round goes on from the new one. If nobody had, the new version ends there.
-- Each version has its own memory. Going back to version 1 brings back what the character felt and remembered after version 1. Moving between versions sends no request, unless the memory of the one chosen was never written. Then the usual [catch-up](simulation.md#memory) runs.
-- A line says what the version changed in how the speaker feels about the player, such as "Mara trusts you a little more". It compares the levels stored before and after, so it costs nothing. It shows in Chat and Write, and not in [Play](modalities.md#play), where it would give away what she hides.
+- Each version has its own memory. Going back to version 1 brings back what the character felt and remembered after version 1. Moving between versions sends no request, unless the memory of the one chosen was never written. Then the usual [catch-up](simulation.md#memory) runs. A reflection that finishes after the player moved to another version or branch still writes, since what it read still happened there.
+- A line says what the version changed in how the speaker feels about the player, such as "Mara trusts you a little more". It compares the levels stored before and after, so it costs nothing. It shows in Chat and Write, and not in [Play](play.md#what-stays-hidden), where it would give away what she hides.
 - **Once the player writes again, the arrows go.** The message's menu then says "3 versions", and opening another one offers **Continue from this one**, which starts a branch. Rejected: arrows on every reply for good, where a stray tap far back makes fifty later messages vanish from the page.
 - Any version but the one on show can be deleted. Nothing limits how many are kept.
 
-Rejected: **writing a reply again replaces it**, as it did when a story was a single line. A worse second take destroyed a better first one.
+Rejected: **writing a reply again replaces it**, which lets a worse second take destroy a better first one.
 
 ## Branches
 
 - **Branch from here** is on every message, the player's own included. The new branch opens at once, and the old one stays as it was. Making one sends no request.
 - A branch's name is suggested from the first thing said in it and can be changed. The story's header names the branch once there is more than one.
-- **Branches**, in the panel beside the story, lists them indented under where each split off, with when each was last played. From there one can be opened, renamed, compared, or deleted.
+- **Branches**, in the [panel beside the story](stories.md#the-panel-beside-the-story), lists them indented under where each split off, with when each was last played. From there one can be opened, renamed, compared, or deleted.
 - **Compare** puts two side by side from where they split: the lines, each character's mood and levels, and the facts and episodes only one side has. It reads what is stored and sends no request.
 - Deleting a branch removes only what no other branch uses, and says how many messages go. A branch uses every version of its replies, not only the ones on show. The last branch goes only with the story.
 - Home and search show one story, not one entry per branch. Opening a story returns to the branch last open.
 
-| Belongs to the whole story                       | Belongs to each branch                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| The title, the persona, and the starting premise | The cast, who is set aside, how they know each other, and the side characters        |
-| Messages and memory from before a split          | Everything said and remembered after it                                              |
-| What it has cost                                 | Notes, pinned memories, the model, and how much the characters talk among themselves |
+| Belongs to the whole story                       | Belongs to each branch                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| The title, the persona, and the starting premise | The cast, who is set aside, how they know each other, and the side characters                                                  |
+| Messages and memory from before a split          | Everything said and remembered after it                                                                                        |
+| What it has cost                                 | How it is told, Notes, pinned memories, the models, how much the characters talk among themselves, and a book's plan and style |
 
 The persona is the story's, since who the player is runs through everything that happened. Playing as somebody else is a new story.
 
@@ -48,7 +48,7 @@ One message can belong to several branches, so correcting it is not the same as 
 - **Try it as a new branch**, beside Save, keeps the original and plays on from the changed text. Later messages do not come along, since they answered something else.
 - **Deleting** a message removes it wherever it appears, with the same warning. The messages after it stay, and a branch that split off at it then splits off at the message before.
 - Correcting who heard a message follows the same rules as editing it.
-- [Pinned memories](stories.md#pinned-memories) survive any of these. Before a message behind a pin is changed or deleted, the pin is shown, to keep, edit, or remove.
+- [Pinned memories](pinned-memories.md) survive any of these. Before a message behind a pin is changed or deleted, the pin is shown, to keep, edit, or remove.
 
 Rejected: **an edit that reaches only the open branch**, which would fix a misspelled name in one branch and leave it wrong in the rest, and would quietly copy the shared past to do it.
 
@@ -73,7 +73,7 @@ Rejected: **converting every story to new records**, in stages, with the old one
 
 [Tests](tests.md) says how coverage is organized. These are the cases that lose or leak a story when they fail:
 
-1. A story with one branch behaves as it did before branches existed.
+1. A story with one branch never shows that branches exist, apart from the ways to make one.
 2. The same message is sent on two branches. Neither character's request, search, summary, or pins holds a word from the other branch. This includes two branches that share their latest message.
 3. Going from version 1 to 2 and back leaves memory equal to what it was, with no request sent.
 4. Editing a message shared by three branches rebuilds only what comes after it on a path through it.

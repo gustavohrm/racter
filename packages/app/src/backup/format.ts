@@ -13,7 +13,7 @@ import {
 } from "../stories/schema";
 
 /*
- * What an exported file holds, as docs/specs/stories.md#export-and-import describes: the records as they are
+ * What an exported file holds, as docs/specs/backups.md#export-and-import describes: the records as they are
  * stored, under the version of the storage format. One story and everything are the same kind of file.
  */
 

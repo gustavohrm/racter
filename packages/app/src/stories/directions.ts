@@ -1,7 +1,7 @@
 import { DIRECTION_EARLIER_MAX, DIRECTIONS_ENDED_MAX, type Direction, type EarlierDirection } from "./schema";
 
 /*
- * How a story's directions change, as docs/specs/stories.md#directions sets it: a new text replaces the old one,
+ * How a story's directions change, as docs/specs/notes.md sets it: a new text replaces the old one,
  * unless the user keeps the old one as no longer true, and one that is removed goes, or is kept the same way.
  */
 
