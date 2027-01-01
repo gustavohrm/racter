@@ -4,7 +4,7 @@ import { createStoryStates } from "./story-states";
 
 describe("story states", () => {
   it("gives everyone who holds a story the same state", () => {
-    const states = createStoryStates(() => ({}));
+    const states = createStoryStates(() => ({}), String);
 
     const first = states.enter("A");
     const second = states.enter("A");
@@ -14,7 +14,7 @@ describe("story states", () => {
   });
 
   it("keeps a story's state while anyone still holds it", () => {
-    const states = createStoryStates(() => ({}));
+    const states = createStoryStates(() => ({}), String);
     const first = states.enter("A");
     states.enter("A");
 
@@ -25,7 +25,7 @@ describe("story states", () => {
   });
 
   it("releases a story's state once the last holder leaves, and starts afresh after", () => {
-    const states = createStoryStates(() => ({}));
+    const states = createStoryStates(() => ({}), String);
     const first = states.enter("A");
 
     states.leave("A");
@@ -36,7 +36,7 @@ describe("story states", () => {
   });
 
   it("ignores a leave from a story nobody holds", () => {
-    const states = createStoryStates(() => ({}));
+    const states = createStoryStates(() => ({}), String);
     states.leave("A");
     const first = states.enter("A");
 

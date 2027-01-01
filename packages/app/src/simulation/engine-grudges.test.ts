@@ -5,6 +5,7 @@ import { character } from "../storage/fixtures";
 import { USER } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import {
+  STORY,
   STORY_ID,
   appraisal,
   collect,
@@ -58,8 +59,8 @@ const decides = (...grudges: GrudgeChange[]) => ({ ...appraisal(), others: [], d
 const reflects = (...grudges: GrudgeChange[]) => ({ ...reflection(), others: [], grudges });
 
 async function play(playground: Playground, said: string | { text: string; answerFrom: string } = "Hello.") {
-  await collect(playground.engine.send(STORY_ID, said));
-  await playground.engine.whenIdle(STORY_ID);
+  await collect(playground.engine.send(STORY, said));
+  await playground.engine.whenIdle(STORY);
 }
 
 const requestsNamed = ({ provider }: Playground, name: RecordedRequest["name"]) =>
@@ -68,9 +69,9 @@ const notesOf = (playground: Playground, name: RecordedRequest["name"]) =>
   requestsNamed(playground, name).at(-1)!.messages.at(-1)!.content;
 
 const grudgesOf = async ({ engine }: Playground, characterId = "C") =>
-  (await engine.readMemory(STORY_ID, characterId)).grudges.map(({ entry }) => entry);
+  (await engine.readMemory(STORY, characterId)).grudges.map(({ entry }) => entry);
 const levelsOf = async ({ engine }: Playground) =>
-  (await engine.readMemory(STORY_ID, "C")).emotions!.entry.relationships[0]!.levels;
+  (await engine.readMemory(STORY, "C")).emotions!.entry.relationships[0]!.levels;
 
 describe("a grudge", () => {
   it("starts from the appraisal, with the episode that affected them the most behind it", async () => {
@@ -86,7 +87,7 @@ describe("a grudge", () => {
 
     await play(playground);
 
-    const { episodes } = await playground.engine.readMemory(STORY_ID, "C");
+    const { episodes } = await playground.engine.readMemory(STORY, "C");
     expect(await grudgesOf(playground)).toEqual([
       grudge({ episodeIds: [episodes.find(({ entry }) => entry.text.includes("read"))!.entryId] }),
     ]);
@@ -207,7 +208,7 @@ describe("a grudge", () => {
 
     await play(playground);
 
-    const reply = (await playground.storage.messages.list(STORY_ID)).at(-1)!;
+    const reply = (await playground.storage.messages.list(STORY)).at(-1)!;
     expect(parseAppraisal(reply.thoughts)?.grudges).toMatchObject([{ isNew: true, text: LETTER, status: "open" }]);
   });
 
@@ -246,10 +247,10 @@ describe("a grudge", () => {
     await playground.seedMemory([grudgeVersion()]);
 
     const entry = grudge({ status: "forgiven" });
-    await playground.engine.correctMemory(STORY_ID, { characterId: "C", entryId: "G", entry });
+    await playground.engine.correctMemory(STORY, { characterId: "C", entryId: "G", entry });
     expect(await grudgesOf(playground)).toEqual([entry]);
 
-    await playground.engine.correctMemory(STORY_ID, { characterId: "C", entryId: "G", isDeleted: true });
+    await playground.engine.correctMemory(STORY, { characterId: "C", entryId: "G", isDeleted: true });
     expect(await grudgesOf(playground)).toEqual([]);
   });
 });
@@ -261,17 +262,17 @@ describe("when the story is changed behind it", () => {
     playground.provider.answer("appraisal", decides(change()), decides(change({ ref: "g1", status: "softened" })));
     await play(playground, "I read it to them.");
     await play(playground, "I am sorry.");
-    return { playground, messages: await playground.storage.messages.list(STORY_ID) };
+    return { playground, messages: await playground.storage.messages.list(STORY) };
   }
 
   it("goes through the same moves when memory is built again", async () => {
     const { playground, messages } = await playTwice();
-    const before = await playground.engine.readMemory(STORY_ID, "C");
+    const before = await playground.engine.readMemory(STORY, "C");
 
-    await playground.engine.editMessage(STORY_ID, messages[0]!.id, "I read it to all of them.");
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.editMessage(STORY, messages[0]!.id, "I read it to all of them.");
+    await playground.engine.whenIdle(STORY);
 
-    const after = await playground.engine.readMemory(STORY_ID, "C");
+    const after = await playground.engine.readMemory(STORY, "C");
     expect(after.grudges.map(({ entryId, entry }) => [entryId, entry])).toEqual(
       before.grudges.map(({ entryId, entry }) => [entryId, entry]),
     );
@@ -286,8 +287,8 @@ describe("when the story is changed behind it", () => {
       reflects(change({ ref: "g1", status: "softened" })),
     );
 
-    await playground.engine.editMessage(STORY_ID, messages[1]!.id, "He says nothing.");
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.editMessage(STORY, messages[1]!.id, "He says nothing.");
+    await playground.engine.whenIdle(STORY);
 
     expect(await grudgesOf(playground)).toEqual([grudge({ text: BOAT, status: "softened" })]);
   });

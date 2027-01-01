@@ -1,11 +1,26 @@
 import { createStore, StoreError, type Store, type StoreDriver } from "@codenhub/store";
 
-import { MemoryVersionSchema } from "../memory/schema";
-import { CharacterSchema, MessageSchema, ModelUseSchema, PersonaSchema, StorySchema } from "../stories/schema";
+import { MemoryVersionSchema, type MemoryVersion } from "../memory/schema";
+import {
+  BranchSchema,
+  CharacterSchema,
+  FIRST_BRANCH_ID,
+  lastBranch,
+  MessageSchema,
+  ModelUseSchema,
+  PersonaSchema,
+  settingsOf,
+  StorySchema,
+  type Branch,
+  type BranchRef,
+  type Message,
+  type Story,
+} from "../stories/schema";
 import { StorageError } from "./errors";
-import { checkId, checkMessage, checkStory, checkVersion } from "./ids";
+import { checkBranch, checkId, checkMessage, checkStory, checkVersion } from "./ids";
 import { FORMAT_VERSION, FormatSchema, SavedKeySchema } from "./schema";
-import type { Storage } from "./types";
+import { createTree } from "./tree";
+import type { BranchStart, Storage } from "./types";
 
 const FORMAT_PREFIX = "meta:";
 const FORMAT_KEY = "format";
@@ -84,8 +99,26 @@ async function listContents<T extends { storyId: string; id: string }>(store: St
 }
 
 async function deleteContents<T>(store: Store<T>) {
-  const keys = await store.keys();
+  await deleteKeys(store, await store.keys());
+}
+
+async function deleteKeys<T>(store: Store<T>, keys: readonly string[]) {
   await Promise.all(keys.map((key) => store.delete(key)));
+}
+
+/** A story as one of its branches plays it. */
+function tell(story: Story, branch: Branch): Story {
+  const { id, personaId, title, scenario, lastBranchId, createdAt, updatedAt } = story;
+  return {
+    id,
+    personaId,
+    title,
+    scenario,
+    ...settingsOf(branch),
+    ...(lastBranchId === undefined ? {} : { lastBranchId }),
+    createdAt,
+    updatedAt,
+  };
 }
 
 /**
@@ -118,7 +151,7 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
    */
   async function checkFormat() {
     const stored = await format.get(FORMAT_KEY);
-    isFormatWritten = stored !== undefined;
+    isFormatWritten = stored?.version === FORMAT_VERSION;
     if (stored && stored.version > FORMAT_VERSION) {
       throw new StorageError("storage.newer-format");
     }
@@ -149,19 +182,212 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     return createStore({ driver, prefix: `memory:${checkId(storyId)}:`, schema: MemoryVersionSchema });
   }
 
+  /** A story's own branches, under `branch:<storyId>:`. */
+  function branches(storyId: string) {
+    return createStore({ driver, prefix: `branch:${checkId(storyId)}:`, schema: BranchSchema });
+  }
+
+  /** The first before the others, whose ids sort in the order they were made. */
+  async function listBranches(storyId: string): Promise<Branch[]> {
+    const kept = await listContents(branches(storyId), storyId);
+    return [...kept.filter(({ id }) => id === FIRST_BRANCH_ID), ...kept.filter(({ id }) => id !== FIRST_BRANCH_ID)];
+  }
+
+  /** Everybody who plays in each story, in any of its branches. */
+  async function listCasts(): Promise<{ id: string; cast: Set<string> }[]> {
+    const all = createStore({ driver, prefix: "branch:", schema: BranchSchema });
+    const [listed, { entries }] = await Promise.all([listRecords(stories), all.entries({ skipInvalid: true })]);
+    return listed.map(({ id, cast }) => {
+      const own = entries.flatMap(([key, branch]) => (key.startsWith(`${id}:`) ? branch.cast : []));
+      return { id, cast: new Set([...cast, ...own].map(({ characterId }) => characterId)) };
+    });
+  }
+
   async function deleteStory(id: string) {
     // Hide the story first. A failed cleanup can leave orphans but never a visible, incomplete story.
     await stories.delete(checkId(id));
-    await Promise.all([deleteContents(messages(id)), deleteContents(memory(id))]);
+    await Promise.all([deleteContents(branches(id)), deleteContents(messages(id)), deleteContents(memory(id))]);
+  }
+
+  /** A story's messages in place, with its memory when what it follows matters. */
+  async function readTree(storyId: string, versions?: readonly MemoryVersion[]) {
+    const [read, kept] = await Promise.all([
+      readContents(messages(storyId), storyId),
+      listContents(branches(storyId), storyId),
+    ]);
+    const records = { messages: read.records, unreadable: read.unreadable, branches: kept, memory: versions };
+    return { ...records, tree: createTree(records) };
   }
 
   async function discardFrom(storyId: string, messageId: string) {
     checkId(messageId);
     const store = memory(storyId);
     const versions = await listContents(store, storyId);
-    await Promise.all(
-      versions.filter((version) => version.afterMessageId >= messageId).map((version) => store.delete(version.id)),
+    const places = (await readTree(storyId, versions)).tree.placesFrom(messageId);
+    await deleteKeys(
+      store,
+      versions.filter(({ afterMessageId }) => places.has(afterMessageId)).map(({ id }) => id),
     );
+  }
+
+  async function deleteMessage(storyId: string, messageId: string) {
+    // Memory goes first: a failure in between leaves memory behind the messages, which the next reply's
+    // catch-up repairs (docs/specs/simulation.md), never memory of a message that no longer exists.
+    await discardFrom(storyId, messageId);
+    const { messages: listed, branches: kept, tree } = await readTree(storyId);
+    const before = tree.before(messageId);
+    // Then whatever names it, and last the message itself, so nothing is ever left without the ones before it.
+    await Promise.all(
+      listed
+        .filter(({ parentId }) => parentId === messageId)
+        .map(({ id }) =>
+          messages(storyId).update(id, (current) => current && { ...current, parentId: before ?? null }),
+        ),
+    );
+    await Promise.all(
+      kept
+        .filter(({ latestId, splitId }) => latestId === messageId || splitId === messageId)
+        .map(({ id }) =>
+          branches(storyId).update(
+            id,
+            (current) =>
+              current && {
+                ...current,
+                latestId: current.latestId === messageId ? before : current.latestId,
+                splitId: current.splitId === messageId ? before : current.splitId,
+              },
+          ),
+        ),
+    );
+    await messages(storyId).delete(messageId);
+  }
+
+  async function putMessage(message: Message) {
+    checkMessage(message);
+    const { storyId, id, parentId, branchId = FIRST_BRANCH_ID } = message;
+    await messages(storyId).set(id, message);
+    // The message goes first: reading a branch follows the messages newer than the one it names as its latest.
+    const store = branches(storyId);
+    const isNext = (branch: Branch | undefined) => branch !== undefined && (branch.latestId ?? null) === parentId;
+    if (isNext(await store.get(branchId))) {
+      await store.update(branchId, (branch) => (branch && isNext(branch) ? { ...branch, latestId: id } : branch));
+    }
+  }
+
+  async function getBranchStory({ storyId, branchId }: BranchRef): Promise<Story | undefined> {
+    const [story, kept] = await Promise.all([getRecord(stories, storyId), listContents(branches(storyId), storyId)]);
+    const branch = kept.find(({ id }) => id === branchId);
+    if (!story || (!branch && (branchId !== FIRST_BRANCH_ID || kept.length > 0))) {
+      return undefined;
+    }
+    return branch ? tell(story, branch) : story;
+  }
+
+  async function putBranchStory({ storyId, branchId }: BranchRef, story: Story) {
+    checkStory(story);
+    const [stored, known] = await Promise.all([stories.get(checkId(storyId)), getBranchStory({ storyId, branchId })]);
+    if (stored && !known) {
+      // Another tab deleted the branch while this one played it.
+      return;
+    }
+    const isPlayed = !stored || story.updatedAt > stored.updatedAt;
+    await branches(storyId).update(
+      checkId(branchId),
+      (branch) =>
+        branch && {
+          id: branch.id,
+          storyId,
+          name: branch.name,
+          latestId: branch.latestId,
+          splitId: branch.splitId,
+          through: branch.through,
+          ...settingsOf(story),
+          createdAt: branch.createdAt,
+          playedAt: isPlayed ? story.updatedAt : branch.playedAt,
+        },
+    );
+    await stories.set(storyId, { ...story, lastBranchId: branchId === FIRST_BRANCH_ID ? undefined : branchId });
+  }
+
+  async function split(ref: BranchRef, start: BranchStart): Promise<Branch | undefined> {
+    const { storyId, branchId } = ref;
+    const [from, { tree, branches: kept }] = await Promise.all([getBranchStory(ref), readTree(storyId)]);
+    if (!from) {
+      return undefined;
+    }
+    const line = tree.path(branchId).messages;
+    const at = line.findIndex(({ id }) => id === start.splitId);
+    if (at < 0) {
+      return undefined;
+    }
+    const next = line[at + 1]?.id;
+    const source = kept.find(({ id }) => id === branchId);
+    const starts = source && branchId !== FIRST_BRANCH_ID ? [...source.through, branchId] : [];
+    const branch: Branch = {
+      id: start.id,
+      storyId,
+      name: start.name,
+      latestId: start.splitId,
+      splitId: start.splitId,
+      // Those the path reaches before the split, whose corrections are part of what the new branch remembers.
+      through: starts.filter((id) => next === undefined || id < next),
+      ...settingsOf(start.settings),
+      createdAt: start.createdAt,
+      playedAt: start.createdAt,
+    };
+    checkBranch(branch);
+    if (kept.length === 0) {
+      const first: Branch = {
+        id: FIRST_BRANCH_ID,
+        storyId,
+        name: "",
+        latestId: line.at(-1)?.id,
+        through: [],
+        ...settingsOf(from),
+        createdAt: from.createdAt,
+        playedAt: from.updatedAt,
+      };
+      // First, since a story with any branch kept is one whose first was deleted, unless it is among them.
+      await branches(storyId).set(first.id, first);
+    }
+    await branches(storyId).set(branch.id, branch);
+    return branch;
+  }
+
+  async function deleteBranch({ storyId, branchId }: BranchRef): Promise<boolean> {
+    const store = branches(storyId);
+    const [versions, { messages: listed, unreadable, branches: kept }, { unreadable: unknown }] = await Promise.all([
+      listContents(memory(storyId), storyId),
+      readTree(storyId),
+      readContents(store, storyId),
+    ]);
+    const others = kept.filter(({ id }) => id !== checkId(branchId));
+    if (others.length === 0) {
+      return false;
+    }
+    const story = await stories.get(storyId);
+    const next = others.reduce((latest, branch) => (branch.playedAt > latest.playedAt ? branch : latest));
+    if (story && lastBranch(story).branchId === branchId) {
+      // First, so the story never opens on a branch that is gone.
+      await putBranchStory({ storyId, branchId: next.id }, tell(story, next));
+    }
+    const starts = new Set(others.flatMap(({ id, through }) => [id, ...through]));
+    if (!starts.has(branchId) && unknown.length === 0) {
+      // Before the branch itself: nothing else says that what was remembered right after its split is its own.
+      await deleteKeys(
+        memory(storyId),
+        versions.filter(({ afterMessageId }) => afterMessageId === branchId).map(({ id }) => id),
+      );
+    }
+    await store.delete(branchId);
+    const used = createTree({ messages: listed, unreadable, branches: others }).used(unknown);
+    const unused = new Set(listed.map(({ id }) => id).filter((id) => !used.has(id)));
+    await deleteKeys(
+      memory(storyId),
+      versions.filter(({ afterMessageId }) => unused.has(afterMessageId)).map(({ id }) => id),
+    );
+    await deleteKeys(messages(storyId), [...unused]);
+    return true;
   }
 
   return {
@@ -175,10 +401,8 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       },
       async delete(id) {
         checkId(id);
-        const played = (await listRecords(stories)).filter(({ cast }) =>
-          cast.some(({ characterId }) => characterId === id),
-        );
-        const shared = played.filter(({ cast }) => cast.length > 1);
+        const played = (await listCasts()).filter(({ cast }) => cast.has(id));
+        const shared = played.filter(({ cast }) => cast.size > 1);
         if (shared.length > 0) {
           return { status: "in-use", storyIds: shared.map((story) => story.id).sort(compareText) };
         }
@@ -233,33 +457,43 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
       delete: deleteStory,
       listUnreadable: () => listUnreadable(stories),
     }),
+    branches: checked<Storage["branches"]>({
+      list: listBranches,
+      getStory: getBranchStory,
+      putStory: putBranchStory,
+      split,
+      async put(branch) {
+        checkBranch(branch);
+        await branches(branch.storyId).set(branch.id, branch);
+      },
+      delete: deleteBranch,
+      async listUnreadable(storyId) {
+        return (await readContents(branches(storyId), storyId)).unreadable;
+      },
+    }),
     messages: checked<Storage["messages"]>({
-      async list(storyId) {
-        return listContents(messages(storyId), storyId);
+      async list({ storyId, branchId }) {
+        return (await readTree(storyId)).tree.path(branchId).messages;
       },
-      async put(message) {
-        checkMessage(message);
-        await messages(message.storyId).set(message.id, message);
-      },
-      async delete(storyId, messageId) {
-        // Memory goes first: a failure in between leaves memory behind the messages, which the next reply's
-        // catch-up repairs (docs/specs/simulation.md), never memory of a message that no longer exists.
-        await discardFrom(storyId, checkId(messageId));
-        await messages(storyId).delete(messageId);
-      },
+      listAll: (storyId) => listContents(messages(storyId), storyId),
+      put: putMessage,
+      delete: deleteMessage,
       async listUnreadable(storyId) {
         return (await readContents(messages(storyId), storyId)).unreadable;
       },
     }),
     memory: checked<Storage["memory"]>({
-      async list(storyId, characterId) {
+      async list({ storyId, branchId }, characterId) {
         const versions = await listContents(memory(storyId), storyId);
-        if (characterId === undefined) {
-          return versions;
+        const path = (await readTree(storyId, versions)).tree.path(branchId);
+        if (characterId !== undefined) {
+          checkId(characterId);
         }
-        checkId(characterId);
-        return versions.filter((version) => version.characterId === characterId);
+        return versions.filter(
+          (version) => (characterId === undefined || version.characterId === characterId) && path.holds(version),
+        );
       },
+      listAll: (storyId) => listContents(memory(storyId), storyId),
       async add(versions) {
         versions.forEach(checkVersion);
         await Promise.all(versions.map((version) => memory(version.storyId).set(version.id, version)));

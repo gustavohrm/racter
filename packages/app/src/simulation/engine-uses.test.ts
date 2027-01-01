@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ModelUse } from "../stories/schema";
 import {
+  STORY,
   STORY_ID,
   TEST_MODEL,
   appraisal,
@@ -40,21 +41,21 @@ describe("what a story records of its model", () => {
     const playground = await createPricedPlayground();
     playground.provider.stream({ chunks: ["Hm."], cost: REPLY_COST });
 
-    const events = await collect(playground.engine.send(STORY_ID, "Hello."));
-    await playground.engine.whenIdle(STORY_ID);
+    const events = await collect(playground.engine.send(STORY, "Hello."));
+    await playground.engine.whenIdle(STORY);
 
     expect(await usesOf(playground)).toEqual([{ ...REPLY, cost: APPRAISAL_COST + REPLY_COST }]);
     const { message } = lastEvent(events) as { message: { useId?: string } };
     const [use] = await playground.storage.uses.list();
     expect(use?.id).toBeDefined();
     expect(message.useId).toBe(use?.id);
-    expect((await playground.storage.messages.list(STORY_ID)).at(-1)?.useId).toBe(use?.id);
+    expect((await playground.storage.messages.list(STORY)).at(-1)?.useId).toBe(use?.id);
   });
 
   it("has recorded it by the time the reply is reported done", async () => {
     const playground = await createPricedPlayground();
     let atDone: ModelUse[] = [];
-    for await (const event of playground.engine.send(STORY_ID, "Hello.")) {
+    for await (const event of playground.engine.send(STORY, "Hello.")) {
       if (event.type === "done") {
         atDone = await playground.storage.uses.list();
       }
@@ -65,8 +66,8 @@ describe("what a story records of its model", () => {
   it("leaves the cost out when the provider reports none", async () => {
     const playground = await createPlayground();
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
-    await playground.engine.whenIdle(STORY_ID);
+    await collect(playground.engine.send(STORY, "Hello."));
+    await playground.engine.whenIdle(STORY);
 
     const uses = await usesOf(playground);
     expect(uses).toEqual([REPLY]);
@@ -77,8 +78,8 @@ describe("what a story records of its model", () => {
     const playground = await createPricedPlayground();
     playground.provider.answer("reflection", { value: reflection(), cost: REFLECTION_COST });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
-    await playground.engine.whenIdle(STORY_ID);
+    await collect(playground.engine.send(STORY, "Hello."));
+    await playground.engine.whenIdle(STORY);
 
     expect(await usesOf(playground)).toEqual([
       { ...REPLY, cost: APPRAISAL_COST },
@@ -90,7 +91,7 @@ describe("what a story records of its model", () => {
     const playground = await createPlayground();
     playground.provider.stream({ chunks: ["He leans"], finishReason: "content-filter" });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     expect(await usesOf(playground)).toEqual([{ ...REPLY, refusal: "provider" }]);
   });
@@ -99,7 +100,7 @@ describe("what a story records of its model", () => {
     const playground = await createPricedPlayground();
     playground.provider.stream({ chunks: [], failure: { kind: "invalid-request", at: 0, isBlocked: true } });
     let atFailure: ModelUse[] = [];
-    for await (const event of playground.engine.send(STORY_ID, "Hello.")) {
+    for await (const event of playground.engine.send(STORY, "Hello.")) {
       if (event.type === "failed") {
         atFailure = await playground.storage.uses.list();
       }
@@ -113,7 +114,7 @@ describe("what a story records of its model", () => {
     const playground = await createPricedPlayground();
     playground.provider.stream({ chunks: [], failure: { kind: "unavailable", at: 0 } });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     expect(await usesOf(playground)).toEqual([{ ...REPLY, kind: "unanswered", cost: APPRAISAL_COST }]);
   });
@@ -122,7 +123,7 @@ describe("what a story records of its model", () => {
     const playground = await createPlayground();
     playground.provider.stream({ chunks: [], failure: { kind: "unavailable", at: 0 } });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     expect(await usesOf(playground)).toEqual([]);
   });
@@ -131,7 +132,7 @@ describe("what a story records of its model", () => {
     const playground = await createPricedPlayground();
     playground.provider.stream({ chunks: ["One.", "Two."] });
 
-    for await (const event of playground.engine.send(STORY_ID, "Hello.")) {
+    for await (const event of playground.engine.send(STORY, "Hello.")) {
       if (event.type === "text") {
         break;
       }
@@ -142,8 +143,8 @@ describe("what a story records of its model", () => {
 
   it("records a reply written again as another one, and moves the message to it", async () => {
     const playground = await createPlayground();
-    const first = lastEvent(await collect(playground.engine.send(STORY_ID, "Hello."))) as { message: { id: string } };
-    const second = lastEvent(await collect(playground.engine.regenerate(STORY_ID))) as {
+    const first = lastEvent(await collect(playground.engine.send(STORY, "Hello."))) as { message: { id: string } };
+    const second = lastEvent(await collect(playground.engine.regenerate(STORY))) as {
       message: { id: string; useId?: string };
     };
 
@@ -162,10 +163,10 @@ describe("what a story records of its model", () => {
     };
     const tab = playground.openTab({ storage: failing });
 
-    const last = lastEvent(await collect(tab.engine.send(STORY_ID, "Hello.")));
+    const last = lastEvent(await collect(tab.engine.send(STORY, "Hello.")));
 
     expect(last).toMatchObject({ type: "done", message: { text: "Hm." } });
-    expect((await playground.storage.messages.list(STORY_ID)).at(-1)?.text).toBe("Hm.");
+    expect((await playground.storage.messages.list(STORY)).at(-1)?.text).toBe("Hm.");
     expect(warn.mock.calls).toEqual([["What the model did was not recorded", "store.write_failed"]]);
     warn.mockRestore();
   });

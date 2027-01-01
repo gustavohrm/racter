@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toAppError } from "../errors";
 import { useServices } from "../services";
 import type { ReplyEvent, StoryStatus, ThinkingStep } from "../simulation";
-import type { Message } from "../stories/schema";
+import type { BranchRef, Message } from "../stories/schema";
 
 /** What is happening before the words come: nothing yet, who speaks being worked out, or a character thinking. */
 export type ReplyStep = "start" | "turn" | ThinkingStep;
@@ -59,7 +59,7 @@ function withMessage(messages: Message[], message: Message): Message[] {
 }
 
 /**
- * Plays one story through the engine: sends messages, streams replies, and keeps what the screen shows, the
+ * Plays one branch of a story through the engine: sends messages, streams replies, and keeps what the screen shows, the
  * messages, the round on its way, the failure, and the memory status, in step with storage.
  *
  * @remarks
@@ -67,10 +67,10 @@ function withMessage(messages: Message[], message: Message): Message[] {
  * screen shows is what a reload would show. Leaving the screen stops a round on its way, as the stop button
  * would, rather than billing the user for text nobody is reading.
  *
- * @param storyId - The story to play.
+ * @param branch - The branch to play, the same object for as long as it is.
  * @param initialMessages - The messages read when the story opened.
  */
-export function useStorySession(storyId: string, initialMessages: Message[]): StorySession {
+export function useStorySession(branch: BranchRef, initialMessages: Message[]): StorySession {
   const { engine, storage } = useServices();
   const [messages, setMessages] = useState(initialMessages);
   const [reply, setReply] = useState<ReplyInProgress | undefined>(undefined);
@@ -79,7 +79,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
   const [status, setStatus] = useState<StoryStatus | undefined>(undefined);
   const controller = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => engine.subscribe(storyId, setStatus), [engine, storyId]);
+  useEffect(() => engine.subscribe(branch, setStatus), [engine, branch]);
 
   useEffect(
     () => () => {
@@ -89,8 +89,8 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
   );
 
   const reload = useCallback(async () => {
-    setMessages(await storage.messages.list(storyId));
-  }, [storage, storyId]);
+    setMessages(await storage.messages.list(branch));
+  }, [storage, branch]);
 
   const play = useCallback(
     async (
@@ -166,7 +166,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
       }
       try {
         // The messages and the end of the round change in one render, so a reply never shows twice.
-        const saved = await storage.messages.list(storyId);
+        const saved = await storage.messages.list(branch);
         if (isCurrent()) {
           setMessages(saved);
         }
@@ -178,7 +178,7 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
         setReply(undefined);
       }
     },
-    [storage, storyId],
+    [storage, branch],
   );
 
   return {
@@ -189,14 +189,14 @@ export function useStorySession(storyId: string, initialMessages: Message[]): St
     isCutShort,
     status,
     send: (said, onUnsent) =>
-      play((signal) => engine.send(storyId, said, signal), { characterId: said.answerFrom, onUnsent }),
-    retry: () => play((signal) => engine.retry(storyId, signal)),
-    carryOn: (answerFrom) => play((signal) => engine.carryOn(storyId, signal, answerFrom), { characterId: answerFrom }),
+      play((signal) => engine.send(branch, said, signal), { characterId: said.answerFrom, onUnsent }),
+    retry: () => play((signal) => engine.retry(branch, signal)),
+    carryOn: (answerFrom) => play((signal) => engine.carryOn(branch, signal, answerFrom), { characterId: answerFrom }),
     regenerate: (answerFrom) => {
       const characterId = answerFrom ?? messages.at(-1)?.author;
       // The new reply takes the old one's place, so the screen stops showing it now; storage settles it at the end.
       setMessages((current) => current.slice(0, -1));
-      return play((signal) => engine.regenerate(storyId, signal, answerFrom), { characterId, canRetry: false });
+      return play((signal) => engine.regenerate(branch, signal, answerFrom), { characterId, canRetry: false });
     },
     stop() {
       controller.current?.abort();

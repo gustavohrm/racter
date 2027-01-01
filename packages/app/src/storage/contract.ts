@@ -1,8 +1,8 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
-import type { Story } from "../stories/schema";
+import { firstBranch, type Story } from "../stories/schema";
 import { character, message, modelUse, persona, savedKey, scene, story, version } from "./fixtures";
-import type { SavedKey, Storage } from "./types";
+import type { BranchStart, SavedKey, Storage } from "./types";
 
 interface StorageHarness {
   storage: Storage;
@@ -136,11 +136,11 @@ export function describeStorageContract(name: string, createHarness: () => Promi
 
     it("lists copies of messages including their thoughts", async () => {
       await storage.messages.put(message());
-      const [found] = await storage.messages.list("A");
+      const [found] = await storage.messages.list(firstBranch("A"));
       expect(found).toStrictEqual(message());
       assert(found?.thoughts);
       found.thoughts.recalled.push("Changed");
-      expect(await storage.messages.list("A")).toStrictEqual([message()]);
+      expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([message()]);
     });
 
     it("lists only the story's messages, oldest first with ties by id", async () => {
@@ -149,24 +149,24 @@ export function describeStorageContract(name: string, createHarness: () => Promi
       await Promise.all(
         [last, message(), first, message({ storyId: "AB" })].map((record) => storage.messages.put(record)),
       );
-      expect(await storage.messages.list("A")).toStrictEqual([first, message(), last]);
-      expect(await storage.messages.list("AB")).toStrictEqual([message({ storyId: "AB" })]);
+      expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([first, message(), last]);
+      expect(await storage.messages.list(firstBranch("AB"))).toStrictEqual([message({ storyId: "AB" })]);
     });
 
     it("replaces a message with the same id in the same story", async () => {
       const replacement = message({ text: "The light is back." });
       await storage.messages.put(message());
       await storage.messages.put(replacement);
-      expect(await storage.messages.list("A")).toStrictEqual([replacement]);
+      expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([replacement]);
     });
 
     it("lists copies of memory versions including their embeddings", async () => {
       await storage.memory.add([version()]);
-      const [found] = await storage.memory.list("A");
+      const [found] = await storage.memory.list(firstBranch("A"));
       expect(found).toStrictEqual(version());
       assert(found?.embedding);
       found.embedding.vector[0] = 0;
-      expect(await storage.memory.list("A")).toStrictEqual([version()]);
+      expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([version()]);
     });
 
     it("keeps earlier versions of the same entry in id order across mixed-story batches", async () => {
@@ -175,8 +175,8 @@ export function describeStorageContract(name: string, createHarness: () => Promi
       const other = version({ storyId: "AB" });
       await storage.memory.add([first]);
       await storage.memory.add([last, other, version()]);
-      expect(await storage.memory.list("A")).toStrictEqual([first, version(), last]);
-      expect(await storage.memory.list("AB")).toStrictEqual([other]);
+      expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([first, version(), last]);
+      expect(await storage.memory.list(firstBranch("AB"))).toStrictEqual([other]);
     });
 
     async function putStory(record: Story) {
@@ -188,7 +188,10 @@ export function describeStorageContract(name: string, createHarness: () => Promi
     }
 
     async function expectContents(storyId: string) {
-      const [messages, versions] = await Promise.all([storage.messages.list(storyId), storage.memory.list(storyId)]);
+      const [messages, versions] = await Promise.all([
+        storage.messages.list(firstBranch(storyId)),
+        storage.memory.list(firstBranch(storyId)),
+      ]);
       expect(messages).toStrictEqual([message({ storyId })]);
       expect(versions).toStrictEqual([version({ storyId })]);
     }
@@ -196,8 +199,8 @@ export function describeStorageContract(name: string, createHarness: () => Promi
     async function expectDeleted(storyId: string) {
       const [record, messages, versions] = await Promise.all([
         storage.stories.get(storyId),
-        storage.messages.list(storyId),
-        storage.memory.list(storyId),
+        storage.messages.list(firstBranch(storyId)),
+        storage.memory.list(firstBranch(storyId)),
       ]);
       expect(record).toBeUndefined();
       expect(messages).toStrictEqual([]);
@@ -247,9 +250,9 @@ export function describeStorageContract(name: string, createHarness: () => Promi
       const his = version({ id: "V2", characterId: "D" });
       const herScene = scene({ id: "V3" });
       await storage.memory.add([herScene, his, hers]);
-      expect(await storage.memory.list("A", "C")).toStrictEqual([hers, herScene]);
-      expect(await storage.memory.list("A", "D")).toStrictEqual([his]);
-      expect(await storage.memory.list("A")).toStrictEqual([hers, his, herScene]);
+      expect(await storage.memory.list(firstBranch("A"), "C")).toStrictEqual([hers, herScene]);
+      expect(await storage.memory.list(firstBranch("A"), "D")).toStrictEqual([his]);
+      expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([hers, his, herScene]);
     });
 
     it("reports nothing unreadable among records it wrote itself", async () => {
@@ -284,17 +287,226 @@ export function describeStorageContract(name: string, createHarness: () => Promi
 
       it("deletes just the selected message and discards memory from that message on", async () => {
         await storage.messages.delete("A", "02");
-        expect(await storage.messages.list("A")).toStrictEqual([before, after]);
-        expect(await storage.memory.list("A")).toStrictEqual([kept]);
+        expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([before, after]);
+        expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([kept]);
         await storage.messages.delete("A", "02");
         await expectContents("AB");
       });
 
       it("discards memory from the boundary inclusive without touching any message", async () => {
         await storage.memory.discardFrom("A", "02");
-        expect(await storage.memory.list("A")).toStrictEqual([kept]);
-        expect(await storage.messages.list("A")).toStrictEqual([before, message(), after]);
+        expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([kept]);
+        expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([before, message(), after]);
         await expectContents("AB");
+      });
+    });
+
+    describe("branches", () => {
+      const FIRST = firstBranch("A");
+      const BRANCH = { storyId: "A", branchId: "03" };
+      const first = message({ id: "01", parentId: null });
+      const shared = message({ id: "02", parentId: "01" });
+      const later = message({ id: "04", parentId: "02" });
+      const own = message({ id: "05", parentId: "02", branchId: "03" });
+      const both = version({ id: "V1", afterMessageId: "01" });
+      const hers = version({ id: "V4", afterMessageId: "04" });
+      const other = version({ id: "V5", afterMessageId: "05" });
+      const atSplit = version({ id: "035", afterMessageId: "03", source: "user" });
+
+      const start = (overrides: Partial<BranchStart> = {}): BranchStart => ({
+        id: "03",
+        name: "The other way",
+        splitId: "02",
+        settings: story({ modelId: "test/other" }),
+        createdAt: 9,
+        ...overrides,
+      });
+
+      beforeEach(async () => {
+        await storage.stories.put(story());
+        await storage.messages.put(first);
+        await storage.messages.put(shared);
+        await storage.messages.put(later);
+        await storage.memory.add([both, hers]);
+      });
+
+      async function branchOff() {
+        const made = await storage.branches.split(FIRST, start());
+        await storage.messages.put(own);
+        await storage.memory.add([atSplit, other]);
+        return made;
+      }
+
+      it("keeps none for a story that never branched, which plays as its own record says", async () => {
+        expect(await storage.branches.list("A")).toStrictEqual([]);
+        expect(await storage.branches.getStory(FIRST)).toStrictEqual(story());
+        expect(await storage.branches.getStory(BRANCH)).toBeUndefined();
+        expect(await storage.branches.getStory(firstBranch("AB"))).toBeUndefined();
+      });
+
+      it("splits one off that shares the messages and memory up to there, and nothing after", async () => {
+        const made = await branchOff();
+        expect(made).toMatchObject({ id: "03", name: "The other way", splitId: "02", through: [], createdAt: 9 });
+        expect(await storage.messages.list(FIRST)).toStrictEqual([first, shared, later]);
+        expect(await storage.messages.list(BRANCH)).toStrictEqual([first, shared, own]);
+        expect(await storage.messages.listAll("A")).toStrictEqual([first, shared, later, own]);
+        expect(await storage.memory.list(FIRST)).toStrictEqual([both, hers]);
+        expect(await storage.memory.list(BRANCH)).toStrictEqual([atSplit, both, other]);
+        expect(await storage.memory.list(BRANCH, "D")).toStrictEqual([]);
+        expect(await storage.memory.listAll("A")).toStrictEqual([atSplit, both, hers, other]);
+      });
+
+      it("keeps the latest message of each as they are played", async () => {
+        await branchOff();
+        const latest = async () => (await storage.branches.list("A")).map(({ id, latestId }) => [id, latestId]);
+        expect(await latest()).toStrictEqual([
+          ["first", "04"],
+          ["03", "05"],
+        ]);
+        await storage.messages.put(message({ id: "06", parentId: "04" }));
+        await storage.messages.put({ ...shared, text: "Corrected" });
+        expect(await latest()).toStrictEqual([
+          ["first", "06"],
+          ["03", "05"],
+        ]);
+      });
+
+      it("splits nothing off at a message the branch does not hold, or from one that does not exist", async () => {
+        expect(await storage.branches.split(FIRST, start({ splitId: "09" }))).toBeUndefined();
+        expect(await storage.branches.split(BRANCH, start())).toBeUndefined();
+        expect(await storage.branches.split(firstBranch("AB"), start())).toBeUndefined();
+        expect(await storage.branches.list("A")).toStrictEqual([]);
+      });
+
+      it("remembers which branches one runs through, and only those before its split", async () => {
+        await branchOff();
+        await storage.branches.split(BRANCH, start({ id: "07", splitId: "05" }));
+        await storage.branches.split(BRANCH, start({ id: "08", splitId: "02" }));
+        await storage.branches.split(BRANCH, start({ id: "09", splitId: "01" }));
+        const through = (await storage.branches.list("A")).map((branch) => [branch.id, branch.through]);
+        expect(through).toStrictEqual([
+          ["first", []],
+          ["03", []],
+          ["07", ["03"]],
+          ["08", ["03"]],
+          ["09", []],
+        ]);
+        expect(await storage.memory.list({ storyId: "A", branchId: "07" })).toStrictEqual([atSplit, both, other]);
+        expect(await storage.memory.list({ storyId: "A", branchId: "08" })).toStrictEqual([atSplit, both]);
+        expect(await storage.memory.list({ storyId: "A", branchId: "09" })).toStrictEqual([both]);
+      });
+
+      it("keeps how each is played apart, and what belongs to the story in all", async () => {
+        await branchOff();
+        const played = story({ title: "Undertow", modelId: "test/new", sideCharacters: "A gull", updatedAt: 10 });
+        await storage.branches.putStory(BRANCH, played);
+        expect(await storage.branches.getStory(BRANCH)).toStrictEqual({ ...played, lastBranchId: "03" });
+        expect(await storage.branches.getStory(FIRST)).toStrictEqual(
+          story({ title: "Undertow", lastBranchId: "03", updatedAt: 10 }),
+        );
+        expect(await storage.stories.list()).toStrictEqual([{ ...played, lastBranchId: "03" }]);
+      });
+
+      it("forgets what is left out of how one is played, and that it was played only when it was", async () => {
+        await branchOff();
+        await storage.branches.putStory(BRANCH, story({ relations: "Sisters", updatedAt: 10 }));
+        await storage.branches.putStory(BRANCH, story({ title: "Undertow", updatedAt: 10 }));
+        await storage.branches.putStory(FIRST, story({ title: "Landfall", updatedAt: 10 }));
+        const kept = await storage.branches.list("A");
+        expect(kept.map(({ id, playedAt, relations }) => [id, playedAt, relations])).toStrictEqual([
+          ["first", 3, undefined],
+          ["03", 10, undefined],
+        ]);
+      });
+
+      it("opens the story on its first branch again once that is the one played", async () => {
+        await branchOff();
+        await storage.branches.putStory(BRANCH, story({ updatedAt: 10 }));
+        await storage.branches.putStory(FIRST, story({ updatedAt: 11 }));
+        expect(await storage.stories.get("A")).toStrictEqual(story({ updatedAt: 11 }));
+      });
+
+      it("returns a copy of a branch, and replaces one with the same id", async () => {
+        await branchOff();
+        const [found] = await storage.branches.list("A");
+        assert(found);
+        await storage.branches.put({ ...found, name: "Renamed" });
+        found.cast.pop();
+        expect((await storage.branches.list("A"))[0]).toMatchObject({ name: "Renamed", cast: story().cast });
+        expect(await storage.branches.listUnreadable("A")).toStrictEqual([]);
+      });
+
+      it("deletes a message from every branch that holds it, with the memory after it in each", async () => {
+        await branchOff();
+        await storage.messages.delete("A", "02");
+        expect(await storage.messages.list(FIRST)).toStrictEqual([first, { ...later, parentId: "01" }]);
+        expect(await storage.messages.list(BRANCH)).toStrictEqual([first, { ...own, parentId: "01" }]);
+        expect(await storage.memory.listAll("A")).toStrictEqual([both]);
+        expect((await storage.branches.list("A"))[1]?.splitId).toBe("01");
+        await storage.messages.delete("A", "01");
+        expect(await storage.messages.list(BRANCH)).toStrictEqual([{ ...own, parentId: null }]);
+        await storage.messages.put(message({ id: "06", parentId: "05", branchId: "03" }));
+        await storage.messages.delete("A", "06");
+        expect((await storage.branches.list("A"))[1]?.latestId).toBe("05");
+      });
+
+      it("discards the memory after a message in the branches that hold it, and in no other", async () => {
+        await branchOff();
+        await storage.memory.discardFrom("A", "04");
+        expect(await storage.memory.listAll("A")).toStrictEqual([atSplit, both, other]);
+        await storage.memory.discardFrom("A", "02");
+        expect(await storage.memory.listAll("A")).toStrictEqual([both]);
+      });
+
+      it("deletes a branch with only what no other uses", async () => {
+        await branchOff();
+        expect(await storage.branches.delete(BRANCH)).toBe(true);
+        expect(await storage.branches.getStory(BRANCH)).toBeUndefined();
+        expect(await storage.messages.listAll("A")).toStrictEqual([first, shared, later]);
+        expect(await storage.memory.listAll("A")).toStrictEqual([both, hers]);
+        expect(await storage.branches.delete(FIRST)).toBe(false);
+        expect(await storage.messages.list(FIRST)).toStrictEqual([first, shared, later]);
+      });
+
+      it("deletes the first branch, and opens the story on the one played last of the others", async () => {
+        await branchOff();
+        await storage.branches.split(FIRST, start({ id: "06", createdAt: 8 }));
+        expect(await storage.branches.delete(FIRST)).toBe(true);
+        expect(await storage.messages.listAll("A")).toStrictEqual([first, shared, own]);
+        expect(await storage.memory.list(BRANCH)).toStrictEqual([atSplit, both, other]);
+        expect(await storage.stories.get("A")).toStrictEqual(story({ modelId: "test/other", lastBranchId: "03" }));
+        expect(await storage.branches.getStory(FIRST)).toBeUndefined();
+      });
+
+      it("keeps what was remembered at a branch's split while one made from it is left", async () => {
+        await branchOff();
+        await storage.branches.split(BRANCH, start({ id: "07", splitId: "05" }));
+        await storage.branches.delete(BRANCH);
+        expect(await storage.memory.list({ storyId: "A", branchId: "07" })).toStrictEqual([atSplit, both, other]);
+      });
+
+      it("saves nothing for a branch deleted while it was played", async () => {
+        await branchOff();
+        await storage.branches.delete(BRANCH);
+        await storage.branches.putStory(BRANCH, story({ title: "Undertow", updatedAt: 10 }));
+        expect(await storage.stories.get("A")).toStrictEqual(story());
+      });
+
+      it("refuses to delete a character only one branch shares with others, and goes with one alone in all", async () => {
+        const pair = [{ characterId: "C" }, { characterId: "D" }];
+        await storage.branches.split(FIRST, start({ settings: story({ cast: pair }) }));
+        await Promise.all([storage.characters.put(character()), storage.characters.put(character({ id: "D" }))]);
+        expect(await storage.characters.delete("D")).toStrictEqual({ status: "in-use", storyIds: ["A"] });
+        await storage.branches.delete(BRANCH);
+        expect(await storage.characters.delete("D")).toStrictEqual({ status: "deleted" });
+        expect(await storage.stories.get("A")).toStrictEqual(story());
+      });
+
+      it("deletes the branches of a story with it", async () => {
+        await branchOff();
+        await storage.stories.delete("A");
+        expect(await storage.branches.list("A")).toStrictEqual([]);
+        await expectDeleted("A");
       });
     });
 

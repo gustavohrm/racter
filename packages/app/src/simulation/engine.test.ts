@@ -4,10 +4,11 @@ import { ProviderError } from "../ai/types";
 import { createFakeEmbedder } from "../memory/fake";
 import type { MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError } from "../memory/types";
-import { USER } from "../stories/schema";
+import { USER, firstBranch } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import { SimulationError } from "./errors";
 import {
+  STORY,
   STORY_ID,
   TEST_MODEL,
   appraisal,
@@ -24,13 +25,13 @@ import { parseAppraisal } from "./pipeline";
 const FAILED_ANSWER = { raw: "not an answer" };
 
 async function play(playground: Playground, text: string) {
-  const events = await collect(playground.engine.send(STORY_ID, text));
-  await playground.engine.whenIdle(STORY_ID);
+  const events = await collect(playground.engine.send(STORY, text));
+  await playground.engine.whenIdle(STORY);
   return events;
 }
 
 async function reflectVersions(playground: Playground): Promise<MemoryVersion[]> {
-  return (await playground.storage.memory.list(STORY_ID)).filter(({ source }) => source === "reflect");
+  return (await playground.storage.memory.list(STORY)).filter(({ source }) => source === "reflect");
 }
 
 function requestsNamed(playground: Playground, name: RecordedRequest["name"]): RecordedRequest[] {
@@ -46,7 +47,7 @@ describe("a reply", () => {
     const playground = await createPlayground();
     playground.provider.stream({ chunks: ["Who", " goes there?"] });
 
-    const events = await collect(playground.engine.send(STORY_ID, "Hello, keeper."));
+    const events = await collect(playground.engine.send(STORY, "Hello, keeper."));
 
     expect(events.map(({ type }) => type)).toEqual([
       "sent",
@@ -62,7 +63,7 @@ describe("a reply", () => {
       "appraise",
       "check",
     ]);
-    const messages = await playground.storage.messages.list(STORY_ID);
+    const messages = await playground.storage.messages.list(STORY);
     expect(messages.map(({ author, heardBy, text }) => [author, heardBy, text])).toEqual([
       [USER, ["C"], "Hello, keeper."],
       ["C", [], "Who goes there?"],
@@ -73,7 +74,7 @@ describe("a reply", () => {
   it("keeps the appraisal and what was recalled in the reply's thoughts", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
-    await playground.engine.correctMemory(STORY_ID, {
+    await playground.engine.correctMemory(STORY, {
       characterId: "C",
       entry: { kind: "fact", text: "The lamp is broken." },
     });
@@ -90,7 +91,7 @@ describe("a reply", () => {
   it("recalls what the latest message asks, though no query the model wrote finds it", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
-    await playground.engine.correctMemory(STORY_ID, {
+    await playground.engine.correctMemory(STORY, {
       characterId: "C",
       entry: { kind: "fact", text: "The bell is named Saint Agnes." },
     });
@@ -117,33 +118,33 @@ describe("a reply", () => {
     const playground = await createPlayground();
     playground.provider.answer("appraisal", FAILED_ANSWER);
 
-    const events = await collect(playground.engine.send(STORY_ID, "Hello."));
+    const events = await collect(playground.engine.send(STORY, "Hello."));
 
     const failed = lastEvent(events);
     expect(failed.type).toBe("failed");
     expect(failed.type === "failed" && failed.error).toBeInstanceOf(ProviderError);
     expect(failed.type === "failed" && (failed.error as ProviderError).kind).toBe("invalid-output");
-    expect((await playground.storage.messages.list(STORY_ID)).map(({ text }) => text)).toEqual(["Hello."]);
+    expect((await playground.storage.messages.list(STORY)).map(({ text }) => text)).toEqual(["Hello."]);
     expect(playground.provider.names()).not.toContain("speak");
   });
 
   it("replies to the user's message again on retry", async () => {
     const playground = await createPlayground();
     playground.provider.answer("appraisal", FAILED_ANSWER);
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
     playground.provider.stream({ chunks: ["Evening."] });
 
-    const done = lastEvent(await collect(playground.engine.retry(STORY_ID)));
+    const done = lastEvent(await collect(playground.engine.retry(STORY)));
 
     expect(done.type).toBe("done");
-    expect((await playground.storage.messages.list(STORY_ID)).map(({ text }) => text)).toEqual(["Hello.", "Evening."]);
+    expect((await playground.storage.messages.list(STORY)).map(({ text }) => text)).toEqual(["Hello.", "Evening."]);
   });
 
   it("refuses a retry when the latest message is not the user's", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
 
-    const failed = lastEvent(await collect(playground.engine.retry(STORY_ID)));
+    const failed = lastEvent(await collect(playground.engine.retry(STORY)));
 
     expect(failed.type === "failed" && failed.error).toEqual(new SimulationError("simulation.nothing-to-retry"));
   });
@@ -154,7 +155,7 @@ describe("a reply", () => {
     const controller = new AbortController();
     const events = [];
 
-    for await (const event of playground.engine.send(STORY_ID, "Hello.", controller.signal)) {
+    for await (const event of playground.engine.send(STORY, "Hello.", controller.signal)) {
       events.push(event);
       if (event.type === "text") {
         controller.abort();
@@ -163,28 +164,28 @@ describe("a reply", () => {
 
     const done = lastEvent(events);
     expect(done.type === "done" && done.message).toMatchObject({ text: "Wait", isStopped: true });
-    expect((await playground.storage.messages.list(STORY_ID)).at(-1)).toMatchObject({ isStopped: true });
+    expect((await playground.storage.messages.list(STORY)).at(-1)).toMatchObject({ isStopped: true });
   });
 
   it("saves nothing but the user's message when stopped before the reply starts", async () => {
     const playground = await createPlayground();
     const held = playground.provider.hold("appraisal");
     const controller = new AbortController();
-    const reply = collect(playground.engine.send(STORY_ID, "Hello.", controller.signal));
+    const reply = collect(playground.engine.send(STORY, "Hello.", controller.signal));
     await held.reached;
 
     controller.abort();
     const done = lastEvent(await reply);
 
     expect(done).toEqual({ type: "done", message: undefined, isMemoryBehind: false });
-    expect((await playground.storage.messages.list(STORY_ID)).map(({ author }) => author)).toEqual(["user"]);
+    expect((await playground.storage.messages.list(STORY)).map(({ author }) => author)).toEqual(["user"]);
   });
 
   it("saves a reply the provider's filter ended, marked filtered", async () => {
     const playground = await createPlayground();
     playground.provider.stream({ chunks: ["Some"], finishReason: "content-filter" });
 
-    const done = lastEvent(await collect(playground.engine.send(STORY_ID, "Hello.")));
+    const done = lastEvent(await collect(playground.engine.send(STORY, "Hello.")));
 
     expect(done.type === "done" && done.message).toMatchObject({ text: "Some", isFiltered: true });
   });
@@ -192,17 +193,17 @@ describe("a reply", () => {
   it("refuses a message longer than a story keeps, saving nothing", async () => {
     const playground = await createPlayground();
 
-    const failed = lastEvent(await collect(playground.engine.send(STORY_ID, "x".repeat(100_001))));
+    const failed = lastEvent(await collect(playground.engine.send(STORY, "x".repeat(100_001))));
 
     expect(failed.type === "failed" && failed.error).toEqual(new SimulationError("simulation.invalid-input"));
-    expect(await playground.storage.messages.list(STORY_ID)).toEqual([]);
+    expect(await playground.storage.messages.list(STORY)).toEqual([]);
   });
 
   it("fails without story text in the error when the story no longer exists", async () => {
     const playground = await createPlayground();
     await playground.storage.stories.delete(STORY_ID);
 
-    const failed = lastEvent(await collect(playground.engine.send("A", "A secret plan.")));
+    const failed = lastEvent(await collect(playground.engine.send(firstBranch("A"), "A secret plan.")));
 
     expect(failed.type === "failed" && failed.error.message).not.toContain("secret");
     expect(failed.type === "failed" && failed.error).toEqual(new SimulationError("simulation.story-missing"));
@@ -233,7 +234,7 @@ describe("Appraise", () => {
   it("is offered the tools that read the story when the model supports them", async () => {
     const playground = await createPlayground();
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     expect(requestsNamed(playground, "appraisal")[0]!.toolNames).toEqual([
       "search_messages",
@@ -245,7 +246,7 @@ describe("Appraise", () => {
   it("is offered no tools when the run turns them off", async () => {
     const playground = await createPlayground({ options: PIPELINE_VERSIONS["without-tools"] });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     expect(requestsNamed(playground, "appraisal")[0]!.toolNames).toEqual([]);
   });
@@ -255,7 +256,7 @@ describe("Speak", () => {
   it("repeats the character's voice and limits right before the reply", async () => {
     const playground = await createPlayground();
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     const task = lastContent(requestsNamed(playground, "speak")[0]!).split("## Task").at(-1)!;
     expect(task).toContain("Quiet");
@@ -265,7 +266,7 @@ describe("Speak", () => {
   it("does not repeat them when the run turns that off", async () => {
     const playground = await createPlayground({ options: PIPELINE_VERSIONS["without-repeated-voice"] });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     const task = lastContent(requestsNamed(playground, "speak")[0]!).split("## Task").at(-1)!;
     expect(task).not.toContain("Stays near the light");
@@ -318,7 +319,7 @@ describe("prompts", () => {
   it("set up the roleplay in the system message, and keep the persona as the user's", async () => {
     const playground = await createPlayground();
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     const { instructions } = playground.provider.requests[0]!;
     expect(instructions).toMatch(/^This is a roleplay\. You play Keeper\. The user plays Sailor\./);
@@ -330,12 +331,12 @@ describe("the baseline", () => {
   it("replies in one request with memory in the prompt", async () => {
     const playground = await createPlayground({ options: PIPELINE_VERSIONS.baseline });
     await playground.seed(["Welcome."], "character");
-    await playground.engine.correctMemory(STORY_ID, {
+    await playground.engine.correctMemory(STORY, {
       characterId: "C",
       entry: { kind: "fact", text: "The lamp is broken." },
     });
 
-    await collect(playground.engine.send(STORY_ID, "Is the lamp lit?"));
+    await collect(playground.engine.send(STORY, "Is the lamp lit?"));
 
     expect(playground.provider.names()).toEqual(["speak"]);
     expect(lastContent(playground.provider.requests[0]!)).toContain("The lamp is broken.");
@@ -345,7 +346,7 @@ describe("the baseline", () => {
     for (const entry of entries) {
       // Each correction is one version, written in order.
       // oxlint-disable-next-line no-await-in-loop
-      await playground.engine.correctMemory(STORY_ID, { characterId: "C", entry });
+      await playground.engine.correctMemory(STORY, { characterId: "C", entry });
     }
   }
 
@@ -365,7 +366,7 @@ describe("the baseline", () => {
     });
     await playground.seed(["Welcome."], "character");
     await remember(playground, entries);
-    await collect(playground.engine.send(STORY_ID, "Is the lamp lit?"));
+    await collect(playground.engine.send(STORY, "Is the lamp lit?"));
     return lastContent(playground.provider.requests[0]!);
   }
 
@@ -473,7 +474,7 @@ describe("Reflect", () => {
     const versions = await reflectVersions(playground);
     expect(versions.map(({ entry }) => entry.kind).sort()).toEqual(["emotions", "episode", "scene"]);
     expect(versions.every(({ afterMessageId }) => afterMessageId === replyId)).toBe(true);
-    const memory = await playground.engine.readMemory(STORY_ID, "C");
+    const memory = await playground.engine.readMemory(STORY, "C");
     expect(memory.episodes[0]!.entry).toMatchObject({ importance: 4, intensity: 2 });
     expect(memory.episodes[0]!.entry.messageIds).toHaveLength(2);
   });
@@ -487,7 +488,7 @@ describe("Reflect", () => {
 
     await play(playground, "Hello.");
 
-    const [episode] = (await playground.engine.readMemory(STORY_ID, "C")).episodes;
+    const [episode] = (await playground.engine.readMemory(STORY, "C")).episodes;
     expect(episode!.version.embedding?.model).toBe(playground.embedder.model);
     expect(episode!.version.embedding?.vector).toHaveLength(playground.embedder.dimensions);
   });
@@ -503,7 +504,7 @@ describe("Reflect", () => {
     const facts = (await reflectVersions(playground)).filter(({ entry }) => entry.kind === "fact");
     expect(facts).toHaveLength(2);
     expect(new Set(facts.map(({ entryId }) => entryId)).size).toBe(1);
-    expect((await playground.engine.readMemory(STORY_ID, "C")).facts.map(({ entry }) => entry.text)).toEqual([
+    expect((await playground.engine.readMemory(STORY, "C")).facts.map(({ entry }) => entry.text)).toEqual([
       "The lamp is mended.",
     ]);
   });
@@ -518,7 +519,7 @@ describe("Reflect", () => {
     await play(playground, "I lied to you.");
 
     // The character's temperament is trust 1, affection 0, tension -1.
-    expect((await playground.engine.readMemory(STORY_ID, "C")).emotions?.entry).toMatchObject({
+    expect((await playground.engine.readMemory(STORY, "C")).emotions?.entry).toMatchObject({
       mood: "Hurt",
       relationships: [{ person: USER, levels: { trust: 0, affection: 1, tension: -1 } }],
     });
@@ -543,7 +544,7 @@ describe("Reflect", () => {
       expect(requestsNamed(playground, "beliefs")).toHaveLength(reply < 5 ? 0 : 1);
     }
 
-    const memory = await playground.engine.readMemory(STORY_ID, "C");
+    const memory = await playground.engine.readMemory(STORY, "C");
     const cited = memory.beliefs[0]!.entry.episodeIds;
     expect(cited).toEqual([memory.episodes[0]!.entryId, memory.episodes[4]!.entryId]);
   });
@@ -555,7 +556,7 @@ describe("Reflect", () => {
     await play(playground, "And then?");
 
     expect(requestsNamed(playground, "summary")).toHaveLength(1);
-    const { summary } = await playground.engine.readMemory(STORY_ID, "C");
+    const { summary } = await playground.engine.readMemory(STORY, "C");
     // Half the budget holds the latest two short messages and seven long ones, so six go to the summary.
     expect(summary?.entry.throughMessageId).toBe(seeded[5]!.id);
   });
@@ -573,12 +574,12 @@ describe("Reflect", () => {
     await play(playground, "And then?");
 
     expect(requestsNamed(playground, "summary")).toHaveLength(1);
-    expect(await playground.engine.getStatus(STORY_ID)).toMatchObject({
+    expect(await playground.engine.getStatus(STORY)).toMatchObject({
       unreflectedReplies: 0,
       isMemoryBehind: false,
       isSummaryFailing: true,
     });
-    const memory = await playground.engine.readMemory(STORY_ID, "C");
+    const memory = await playground.engine.readMemory(STORY, "C");
     expect(memory.summary).toBeUndefined();
     expect(memory.episodes.map(({ entry }) => entry.text)).toContain("Asked what came next.");
 
@@ -591,21 +592,21 @@ describe("Reflect", () => {
     await play(playground, "Message 5.");
 
     expect(requestsNamed(playground, "summary")).toHaveLength(2);
-    expect((await playground.engine.readMemory(STORY_ID, "C")).summary).toBeDefined();
-    expect((await playground.engine.getStatus(STORY_ID)).isSummaryFailing).toBe(false);
+    expect((await playground.engine.readMemory(STORY, "C")).summary).toBeDefined();
+    expect((await playground.engine.getStatus(STORY)).isSummaryFailing).toBe(false);
   });
 
   it("writes nothing when the story changed while it ran", async () => {
     const playground = await createPlayground();
     const held = playground.provider.hold("reflection");
-    const events = await collect(playground.engine.send(STORY_ID, "Hello."));
+    const events = await collect(playground.engine.send(STORY, "Hello."));
     await held.reached;
     const done = lastEvent(events);
     const reply = done.type === "done" ? done.message! : undefined;
 
     await playground.storage.messages.put({ ...reply!, text: "Changed elsewhere." });
     held.release();
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.whenIdle(STORY);
 
     expect(await reflectVersions(playground)).toEqual([]);
   });
@@ -615,10 +616,10 @@ describe("the queue", () => {
   it("makes a reply wait for the reflection that is running", async () => {
     const playground = await createPlayground();
     const held = playground.provider.hold("reflection");
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
     await held.reached;
 
-    const second = collect(playground.engine.send(STORY_ID, "Again."));
+    const second = collect(playground.engine.send(STORY, "Again."));
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(playground.provider.names().filter((name) => name === "recall")).toHaveLength(1);
     held.release();
@@ -659,10 +660,10 @@ describe("the queue", () => {
     const playground = await createPlayground();
     playground.provider.answer("reflection", FAILED_ANSWER);
     await play(playground, "Hello.");
-    expect(await playground.engine.getStatus(STORY_ID)).toMatchObject({ unreflectedReplies: 1, isMemoryBehind: true });
+    expect(await playground.engine.getStatus(STORY)).toMatchObject({ unreflectedReplies: 1, isMemoryBehind: true });
     playground.provider.answer("reflection", FAILED_ANSWER);
 
-    const events = await collect(playground.engine.send(STORY_ID, "Again."));
+    const events = await collect(playground.engine.send(STORY, "Again."));
 
     expect(events.some((event) => event.type === "thinking" && event.step === "catch-up")).toBe(true);
     const done = lastEvent(events);
@@ -673,11 +674,11 @@ describe("the queue", () => {
   it("tells subscribers when memory falls behind and when it catches up", async () => {
     const playground = await createPlayground();
     const statuses: boolean[] = [];
-    playground.engine.subscribe(STORY_ID, ({ isMemoryBehind }) => statuses.push(isMemoryBehind));
+    playground.engine.subscribe(STORY, ({ isMemoryBehind }) => statuses.push(isMemoryBehind));
     playground.provider.answer("reflection", FAILED_ANSWER);
     await play(playground, "Hello.");
 
-    await playground.engine.catchUp(STORY_ID);
+    await playground.engine.catchUp(STORY);
 
     expect(statuses).toContain(true);
     expect(statuses.at(-1)).toBe(false);
@@ -688,7 +689,7 @@ describe("changing the story", () => {
   async function twoReplies(playground: Playground) {
     await play(playground, "One.");
     await play(playground, "Two.");
-    return playground.storage.messages.list(STORY_ID);
+    return playground.storage.messages.list(STORY);
   }
 
   it("counts the replies an edit would reflect again", async () => {
@@ -696,10 +697,10 @@ describe("changing the story", () => {
     const [, firstReply, secondMessage] = await twoReplies(playground);
 
     await expect(
-      playground.engine.countReflectionsAfter(STORY_ID, { kind: "edit", messageId: firstReply!.id }),
+      playground.engine.countReflectionsAfter(STORY, { kind: "edit", messageId: firstReply!.id }),
     ).resolves.toBe(2);
     await expect(
-      playground.engine.countReflectionsAfter(STORY_ID, { kind: "delete", messageId: secondMessage!.id }),
+      playground.engine.countReflectionsAfter(STORY, { kind: "delete", messageId: secondMessage!.id }),
     ).resolves.toBe(1);
   });
 
@@ -708,15 +709,15 @@ describe("changing the story", () => {
     const [, firstReply] = await twoReplies(playground);
     const before = requestsNamed(playground, "reflection").length;
 
-    await playground.engine.editMessage(STORY_ID, firstReply!.id, "Edited reply.");
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.editMessage(STORY, firstReply!.id, "Edited reply.");
+    await playground.engine.whenIdle(STORY);
 
     const reflections = requestsNamed(playground, "reflection").slice(before);
     expect(reflections).toHaveLength(2);
     expect(reflections[0]!.messages.at(-2)!.content).toBe("Edited reply.");
     const versions = await reflectVersions(playground);
     expect(versions.filter(({ entry }) => entry.kind === "emotions")).toHaveLength(2);
-    expect((await playground.engine.getStatus(STORY_ID)).unreflectedReplies).toBe(0);
+    expect((await playground.engine.getStatus(STORY)).unreflectedReplies).toBe(0);
   });
 
   it("discards memory from a deleted message on, and reflects again over the replies after it", async () => {
@@ -724,8 +725,8 @@ describe("changing the story", () => {
     const [, , secondMessage] = await twoReplies(playground);
     const before = requestsNamed(playground, "reflection").length;
 
-    await playground.engine.deleteMessage(STORY_ID, secondMessage!.id);
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.deleteMessage(STORY, secondMessage!.id);
+    await playground.engine.whenIdle(STORY);
 
     expect(requestsNamed(playground, "reflection").length - before).toBe(1);
     expect((await reflectVersions(playground)).filter(({ entry }) => entry.kind === "emotions")).toHaveLength(2);
@@ -734,12 +735,12 @@ describe("changing the story", () => {
   it("cancels the reflection that is running when a message is edited", async () => {
     const playground = await createPlayground();
     const held = playground.provider.hold("reflection");
-    const events = await collect(playground.engine.send(STORY_ID, "Hello."));
+    const events = await collect(playground.engine.send(STORY, "Hello."));
     await held.reached;
     const done = lastEvent(events);
 
-    await playground.engine.editMessage(STORY_ID, done.type === "done" ? done.message!.id : "", "Edited.");
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.editMessage(STORY, done.type === "done" ? done.message!.id : "", "Edited.");
+    await playground.engine.whenIdle(STORY);
 
     const reflections = requestsNamed(playground, "reflection");
     expect(reflections).toHaveLength(2);
@@ -752,10 +753,10 @@ describe("changing the story", () => {
     playground.provider.stream({ chunks: ["First."] }, { chunks: ["Second."] });
     await play(playground, "Hello.");
 
-    const done = lastEvent(await collect(playground.engine.regenerate(STORY_ID)));
-    await playground.engine.whenIdle(STORY_ID);
+    const done = lastEvent(await collect(playground.engine.regenerate(STORY)));
+    await playground.engine.whenIdle(STORY);
 
-    const messages = await playground.storage.messages.list(STORY_ID);
+    const messages = await playground.storage.messages.list(STORY);
     expect(messages.map(({ text }) => text)).toEqual(["Hello.", "Second."]);
     expect(done.type === "done" && done.message?.id).toBe(messages[1]!.id);
     const versions = await reflectVersions(playground);
@@ -765,7 +766,7 @@ describe("changing the story", () => {
   it("fails an edit of a message the story does not have", async () => {
     const playground = await createPlayground();
 
-    await expect(playground.engine.editMessage(STORY_ID, "missing", "Text.")).rejects.toEqual(
+    await expect(playground.engine.editMessage(STORY, "missing", "Text.")).rejects.toEqual(
       new SimulationError("simulation.not-found"),
     );
   });
@@ -775,16 +776,16 @@ describe("corrections and vectors", () => {
   it("writes a user's correction as a version from the user, after the latest message", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
-    const latest = (await playground.storage.messages.list(STORY_ID)).at(-1)!;
+    const latest = (await playground.storage.messages.list(STORY)).at(-1)!;
 
-    const written = await playground.engine.correctMemory(STORY_ID, {
+    const written = await playground.engine.correctMemory(STORY, {
       characterId: "C",
       entry: { kind: "fact", text: "The keeper has a sister." },
     });
 
     expect(written).toMatchObject({ source: "user", afterMessageId: latest.id });
     expect(written.embedding?.model).toBe(playground.embedder.model);
-    expect((await playground.engine.readMemory(STORY_ID, "C")).facts.map(({ entry }) => entry.text)).toContain(
+    expect((await playground.engine.readMemory(STORY, "C")).facts.map(({ entry }) => entry.text)).toContain(
       "The keeper has a sister.",
     );
   });
@@ -792,14 +793,14 @@ describe("corrections and vectors", () => {
   it("removes an entry the user deletes", async () => {
     const playground = await createPlayground();
     await play(playground, "Hello.");
-    const { entryId } = await playground.engine.correctMemory(STORY_ID, {
+    const { entryId } = await playground.engine.correctMemory(STORY, {
       characterId: "C",
       entry: { kind: "fact", text: "The keeper has a sister." },
     });
 
-    await playground.engine.correctMemory(STORY_ID, { characterId: "C", entryId, isDeleted: true });
+    await playground.engine.correctMemory(STORY, { characterId: "C", entryId, isDeleted: true });
 
-    expect((await playground.engine.readMemory(STORY_ID, "C")).facts).toEqual([]);
+    expect((await playground.engine.readMemory(STORY, "C")).facts).toEqual([]);
   });
 
   it("refuses a correction storage would not keep, naming the field but not the value", async () => {
@@ -808,7 +809,7 @@ describe("corrections and vectors", () => {
 
     let refused: unknown;
     try {
-      await playground.engine.correctMemory(STORY_ID, {
+      await playground.engine.correctMemory(STORY, {
         characterId: "C",
         entry: { kind: "fact", text: "x".repeat(2001) },
       });
@@ -832,12 +833,12 @@ describe("corrections and vectors", () => {
     const events = await play(playground, "Remember me?");
 
     expect(lastEvent(events).type).toBe("done");
-    expect((await playground.engine.readMemory(STORY_ID, "C")).episodes[0]!.version.embedding).toBeUndefined();
-    expect((await playground.engine.getStatus(STORY_ID)).isEmbedderFailing).toBe(true);
-    await expect(playground.engine.reembed(STORY_ID)).rejects.toBeInstanceOf(EmbedderError);
+    expect((await playground.engine.readMemory(STORY, "C")).episodes[0]!.version.embedding).toBeUndefined();
+    expect((await playground.engine.getStatus(STORY)).isEmbedderFailing).toBe(true);
+    await expect(playground.engine.reembed(STORY)).rejects.toBeInstanceOf(EmbedderError);
   });
 
-  it("computes missing vectors on re-embed as new versions of the same entries", async () => {
+  it("computes missing vectors on re-embed, in the versions that are there", async () => {
     const playground = await createPlayground();
     const [reply] = await playground.seed(["Reply."], "character");
     await playground.seedMemory([
@@ -854,12 +855,12 @@ describe("corrections and vectors", () => {
       },
     ]);
 
-    await expect(playground.engine.reembed(STORY_ID)).resolves.toBe(1);
+    const [before] = await playground.storage.memory.list(STORY);
 
-    const versions = await playground.storage.memory.list(STORY_ID);
-    expect(versions).toHaveLength(2);
-    expect(versions[1]).toMatchObject({ entryId: "e1", afterMessageId: reply!.id, source: "reflect" });
-    expect(versions[1]!.embedding?.model).toBe(playground.embedder.model);
-    await expect(playground.engine.reembed(STORY_ID)).resolves.toBe(0);
+    await expect(playground.engine.reembed(STORY)).resolves.toBe(1);
+
+    const versions = await playground.storage.memory.list(STORY);
+    expect(versions).toEqual([{ ...before, embedding: expect.objectContaining({ model: playground.embedder.model }) }]);
+    await expect(playground.engine.reembed(STORY)).resolves.toBe(0);
   });
 });

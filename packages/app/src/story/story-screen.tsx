@@ -9,7 +9,7 @@ import type { StoryChange } from "../simulation";
 import { listActive } from "../stories/cast";
 import { createPeople } from "../stories/people";
 import { USER } from "../stories/schema";
-import type { Character, Message, Persona, Story } from "../stories/schema";
+import type { BranchRef, Character, Message, Persona, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
 import { Ambient } from "../ui/ambient";
 import { Avatar } from "../ui/avatar";
@@ -53,6 +53,9 @@ const THINKING_LABELS = {
 } as const satisfies Record<ReplyStep, string>;
 
 export interface StoryScreenProps {
+  /** The branch being played, the same object for as long as it is. */
+  branch: BranchRef;
+  /** The story as that branch has it. */
   story: Story;
   /** Every character there is: the cast is among them, but for one deleted after the story began. */
   characters: readonly Character[];
@@ -70,12 +73,12 @@ export interface StoryScreenProps {
  * story left behind by a failed reflection mends itself without the user asking. Everything that changes
  * messages goes through the engine, which rebuilds the memory the change affects.
  */
-export function StoryScreen({ story: opened, characters, persona, initialMessages }: StoryScreenProps) {
+export function StoryScreen({ branch, story: opened, characters, persona, initialMessages }: StoryScreenProps) {
   const t = useT();
   const { engine, storage } = useServices();
   const [story, setStory] = useState(opened);
   const { modelId } = story;
-  const session = useStorySession(story.id, initialMessages);
+  const session = useStorySession(branch, initialMessages);
   const { messages, reply, failure, failureCode, status } = session;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("now");
@@ -153,7 +156,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     };
   };
   const modelSwitch = useModelSwitch({
-    storyId: story.id,
+    branch,
     modelId,
     onSwitched: (id) => {
       setStory((current) => ({ ...current, modelId: id }));
@@ -191,12 +194,12 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     background.current = own;
     void (async () => {
       try {
-        await engine.reembed(story.id, own.signal);
+        await engine.reembed(branch, own.signal);
       } catch {
         // The status shows an embedder that fails; the catch-up below does not need it.
       }
       try {
-        await engine.catchUp(story.id, own.signal);
+        await engine.catchUp(branch, own.signal);
       } catch {
         // A failure shows as memory that is still behind, with a button to try again.
       }
@@ -204,7 +207,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     return () => {
       own.abort();
     };
-  }, [engine, story.id]);
+  }, [engine, branch]);
 
   // Focus moves into the panel when it opens, and back to the button that opened it when it closes.
   const wasOpen = useRef(false);
@@ -273,7 +276,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   async function change(update: (current: Story) => StoryChange): Promise<boolean> {
     setProblem(undefined);
     try {
-      const changed = await engine.updateStory(story.id, update);
+      const changed = await engine.updateStory(branch, update);
       setStory(changed);
       setDetailsNotice(t("story.details.saved"));
       return true;
@@ -294,7 +297,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   }
 
   async function edit(message: Message, text: string): Promise<boolean> {
-    const count = await engine.countReflectionsAfter(story.id, { kind: "edit", messageId: message.id });
+    const count = await engine.countReflectionsAfter(branch, { kind: "edit", messageId: message.id });
     if (
       count > 0 &&
       !(await confirmChange({
@@ -307,7 +310,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     }
     let isKept = false;
     await runChange(async () => {
-      await engine.editMessage(story.id, message.id, text);
+      await engine.editMessage(branch, message.id, text);
       isKept = true;
     });
     return isKept;
@@ -316,7 +319,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   async function remove(message: Message) {
     setProblem(undefined);
     try {
-      const count = await engine.countReflectionsAfter(story.id, { kind: "delete", messageId: message.id });
+      const count = await engine.countReflectionsAfter(branch, { kind: "delete", messageId: message.id });
       if (
         !(await confirmDeletion({
           title: t("story.confirm.deleteTitle"),
@@ -332,7 +335,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     }
     await withComposerFocus(() =>
       runChange(async () => {
-        await engine.deleteMessage(story.id, message.id);
+        await engine.deleteMessage(branch, message.id);
       }),
     );
   }
@@ -340,7 +343,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   async function correctHeard(message: Message, heardBy: string[]): Promise<boolean> {
     let isKept = false;
     await runChange(async () => {
-      const count = await engine.countReflectionsAfter(story.id, { kind: "heard", messageId: message.id });
+      const count = await engine.countReflectionsAfter(branch, { kind: "heard", messageId: message.id });
       if (
         count > 0 &&
         !(await confirmChange({
@@ -351,7 +354,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
       ) {
         return;
       }
-      await engine.correctHeard(story.id, message.id, heardBy);
+      await engine.correctHeard(branch, message.id, heardBy);
       isKept = true;
     });
     return isKept;
@@ -360,7 +363,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
   async function regenerate(message: Message, answerFrom?: string) {
     setProblem(undefined);
     try {
-      const count = await engine.countReflectionsAfter(story.id, { kind: "regenerate", messageId: message.id });
+      const count = await engine.countReflectionsAfter(branch, { kind: "regenerate", messageId: message.id });
       if (
         count > 0 &&
         !(await confirmChange({
@@ -411,7 +414,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
     setProblem(undefined);
     setIsCatchingUp(true);
     try {
-      await engine.catchUp(story.id, background.current?.signal);
+      await engine.catchUp(branch, background.current?.signal);
     } catch (error) {
       if (background.current?.signal.aborted !== true) {
         setProblem(toAppError(error).message);
@@ -658,6 +661,7 @@ export function StoryScreen({ story: opened, characters, persona, initialMessage
             </div>
             {isShared ? <CastPicker people={cast} value={insideId} onChange={setInsideId} /> : null}
             <DetailsPanel
+              branch={branch}
               story={story}
               characterId={insideId}
               characters={characters}

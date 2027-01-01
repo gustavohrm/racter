@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { createPreferences } from "../preferences";
 import { createStoreStorage } from "../storage";
-import { character, message, modelUse, persona, savedKey, scene, story, version } from "../storage/fixtures";
-import { USER } from "../stories/schema";
+import { branch, character, message, modelUse, persona, savedKey, scene, story, version } from "../storage/fixtures";
+import { FORMAT_VERSION } from "../storage/schema";
+import { USER, firstBranch } from "../stories/schema";
 import { exportEverything, exportStory } from "./export-backup";
 import type { Backup } from "./format";
 import { importBackup } from "./import-backup";
@@ -84,8 +85,9 @@ async function readAll({ storage, preferences }: Browser) {
     stories: await Promise.all(
       stories.map(async (one) => ({
         story: one,
-        messages: await storage.messages.list(one.id),
-        memory: (await storage.memory.list(one.id)).map(({ embedding: _, ...rest }) => rest),
+        branches: await storage.branches.list(one.id),
+        messages: await storage.messages.listAll(one.id),
+        memory: (await storage.memory.listAll(one.id)).map(({ embedding: _, ...rest }) => rest),
       })),
     ),
     characters: await storage.characters.list(),
@@ -225,7 +227,7 @@ describe("reading a file", () => {
   });
 
   it("refuses a file from a newer Racter, whatever else is in it", async () => {
-    await expect(readBackup(fileOf({ app: "racter", version: 2, sagas: [] }))).rejects.toMatchObject({
+    await expect(readBackup(fileOf({ app: "racter", version: FORMAT_VERSION + 1, sagas: [] }))).rejects.toMatchObject({
       code: "backup.newer-format",
     });
   });
@@ -243,6 +245,12 @@ describe("reading a file", () => {
     ["an id storage refuses, inside a message", (file) => ((file.stories[0]!.messages[0]!.author = "a:b"), file)],
     ["two characters with one id", (file) => (file.characters.push(file.characters[0]!), file)],
     ["two messages with one id", (file) => (file.stories[0]!.messages.push(file.stories[0]!.messages[0]!), file)],
+    ["a branch of another story", (file) => ((file.stories[0]!.branches = [branch({ storyId: "B" })]), file)],
+    ["two branches with one id", (file) => ((file.stories[0]!.branches = [branch(), branch()]), file)],
+    ["an id storage refuses, inside a branch", (file) => ((file.stories[0]!.branches = [branch({ id: "a:b" })]), file)],
+    ["a message that follows itself", (file) => ((file.stories[0]!.messages[1]!.parentId = "02"), file)],
+    ["a message before the one it follows", (file) => ((file.stories[0]!.messages[0]!.parentId = "02"), file)],
+    ["a branch before its split point", (file) => ((file.stories[0]!.branches = [branch({ splitId: "04" })]), file)],
     ["a picture at an address", (file) => ((file.characters[0]!.picture = "https://example.com/a.png"), file)],
     [
       "a drawing, which can hold code",
@@ -294,6 +302,117 @@ describe("importing beside what is there", () => {
     expect(await readRaw(browser)).toEqual(before);
   });
 
+  describe("with branches", () => {
+    /** The story of `populate`, which from its first message on also goes another way, with the diver alone. */
+    async function addBranch({ storage }: Browser) {
+      const settings = {
+        ...(await storage.stories.get("A"))!,
+        cast: [{ characterId: "D" }],
+        directions: [{ id: "S", text: "Snow.", characterId: "D" }],
+        updatedAt: 8,
+      };
+      await storage.branches.split(firstBranch("A"), {
+        id: "03",
+        name: "Alone",
+        splitId: "01",
+        settings,
+        createdAt: 7,
+      });
+      const reply = message({ id: "04", parentId: "01", branchId: "03", author: "D", text: "Only me." });
+      await storage.messages.put(reply);
+      await storage.memory.add([version({ id: "V6", characterId: "D", afterMessageId: "04" })]);
+    }
+
+    it("brings every branch to another browser, with what each remembers and how it is played", async () => {
+      const from = createBrowser();
+      const to = createBrowser();
+      await populate(from);
+      await addBranch(from);
+
+      await importBackup(to, await backupOf(from));
+
+      expect(await readAll(to)).toEqual(await readAll(from));
+      const read = async ({ storage }: Browser, branchId: string) => {
+        const ref = { storyId: "A", branchId };
+        const [messages, memory] = await Promise.all([storage.messages.list(ref), storage.memory.list(ref)]);
+        return { messages, memory: memory.map(({ id }) => id) };
+      };
+      expect(await read(to, "first")).toEqual(await read(from, "first"));
+      expect(await read(to, "03")).toEqual(await read(from, "03"));
+    });
+
+    it("holds who plays in any branch when it is of one story", async () => {
+      const browser = createBrowser();
+      await populate(browser);
+      await addBranch(browser);
+      await browser.storage.characters.put(character({ id: "E", name: "Newcomer" }));
+      await browser.storage.characters.put(character({ id: "F", name: "Stranger" }));
+      const [, alone] = await browser.storage.branches.list("A");
+      await browser.storage.branches.put({ ...alone!, cast: [{ characterId: "D" }, { characterId: "E" }] });
+
+      const { file } = await exportStory(browser.storage, "A");
+
+      expect((await readBackup(file)).characters.map(({ id }) => id).sort()).toEqual(["C", "D", "E"]);
+    });
+
+    it("skips one that is there already, and brings in beside it one whose branch went further", async () => {
+      const browser = createBrowser();
+      await populate(browser);
+      await addBranch(browser);
+      const backup = await backupOf(browser);
+
+      await expect(importBackup(browser, backup)).resolves.toMatchObject({ stories: 0, copies: 0 });
+      await browser.storage.branches.put({ ...(await browser.storage.branches.list("A"))[1]!, name: "Gone" });
+      await expect(importBackup(browser, backup)).resolves.toMatchObject({ stories: 1, copies: 1 });
+      expect(await browser.storage.branches.list("new-001")).toEqual(
+        backup.stories[0]!.branches!.map((one) => ({ ...one, storyId: "new-001" })),
+      );
+    });
+
+    it("points each branch at the copies of its cast", async () => {
+      const from = createBrowser();
+      const to = createBrowser();
+      await populate(from);
+      await addBranch(from);
+      await to.storage.characters.put(character({ id: "D", name: "Somebody else" }));
+
+      await importBackup(to, await backupOf(from));
+
+      const [, alone] = await to.storage.branches.list("A");
+      expect(alone).toMatchObject({
+        cast: [{ characterId: "new-001" }],
+        directions: [{ id: "S", text: "Snow.", characterId: "new-001" }],
+      });
+    });
+
+    it("leaves out a branch and a message that cannot be read, and is still accepted", async () => {
+      const browser = createBrowser();
+      await populate(browser);
+      await addBranch(browser);
+      await browser.driver.set("branch:A:03", "{}");
+      await browser.driver.set("message:A:01", "{}");
+
+      const { file, leftOut } = await exportStory(browser.storage, "A");
+      const to = createBrowser();
+      await importBackup(to, await readBackup(file));
+
+      expect(leftOut).toBe(2);
+      expect((await to.storage.messages.list(firstBranch("A"))).map(({ id }) => id)).toEqual(["02"]);
+    });
+  });
+
+  it("reads a file from before branches existed", async () => {
+    const from = createBrowser();
+    const to = createBrowser();
+    await populate(from);
+    const file = await parse((await exportEverything(from)).file);
+    delete file.stories[0]!.branches;
+
+    await importBackup(to, await readBackup(fileOf({ ...file, version: 1 })));
+
+    expect(await readAll(to)).toEqual(await readAll(from));
+  });
+
   it("adds nothing when the story only had its vectors computed again since", async () => {
     const from = createBrowser();
     const to = createBrowser();
@@ -323,6 +442,7 @@ describe("importing beside what is there", () => {
     expect(after.stories[0]).toEqual(before.stories[0]);
     expect(after.stories[1]).toEqual({
       story: { ...backup.stories[0]!.story, id: "new-001" },
+      branches: [],
       messages: backup.stories[0]!.messages.map((one) => ({ ...one, storyId: "new-001" })),
       memory: backup.stories[0]!.memory.map((one) => ({ ...one, storyId: "new-001" })),
     });
@@ -395,7 +515,7 @@ describe("importing beside what is there", () => {
 
     await importBackup(to, await backupOf(from));
 
-    expect((await to.storage.messages.list("A")).map(({ id }) => id)).toEqual(["01", "02"]);
+    expect((await to.storage.messages.listAll("A")).map(({ id }) => id)).toEqual(["01", "02"]);
   });
 
   it("keeps the preferences and the default persona already chosen", async () => {
