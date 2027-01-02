@@ -137,6 +137,20 @@
   gap: 1.25rem;
   padding: 0.25rem 1rem 1.25rem;
 }
+.install {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.install > ol {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 1.25rem;
+  list-style: decimal;
+}
 .sheet-foot {
   display: flex;
   gap: 0.5rem;

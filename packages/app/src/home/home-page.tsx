@@ -20,6 +20,7 @@ import { saveFile } from "../ui/save-file";
 import { UnreadableNotice } from "../unreadable/unreadable-notice";
 import { BackupReminder } from "./backup-reminder";
 import { FirstSteps } from "./first-steps";
+import { InstallNotice } from "./install-notice";
 import { StoryCard } from "./story-card";
 
 interface HomeData {
@@ -128,6 +129,9 @@ export function HomePage() {
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
       {data.status === "loading" ? <Loading /> : null}
       <UnreadableNotice kind="stories" />
+      {data.status === "ready" ? (
+        <InstallNotice hasSomething={stories.length > 0 || data.value.characters.length > 0} />
+      ) : null}
       {data.status === "ready" && data.value.isBackupDue && stories.length > 0 ? (
         <BackupReminder lastBackupAt={data.value.lastBackupAt} />
       ) : null}
