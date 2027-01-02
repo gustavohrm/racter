@@ -7,7 +7,7 @@ import { EmbedderError, type Embedder } from "../memory/types";
 import { RELATIONSHIP_LEVELS, USER, type Message, type Relationship } from "../stories/schema";
 import { MAX_ENTRIES_SHOWN, type SimulationValues } from "./constants";
 import { applyEmotionProposal, createInitialEmotions, type Emotions } from "./emotions";
-import { foldMemory, type CurrentMemory } from "./fold";
+import { foldMemory, type CurrentMemory, type Pin } from "./fold";
 import { applyGrudgeMoves, listKnownGrudges, resolveGrudges, type HeldGrudge } from "./grudges";
 import { findPerson, isSameName, type StoryCast } from "./people";
 import { findOthers, listChanges, parseAppraisal, type RelationshipChange } from "./pipeline";
@@ -64,6 +64,8 @@ export interface ReflectionInput {
   place?: string;
   /** The character's memory as it stands before this reflection. */
   versions: readonly MemoryVersion[];
+  /** What the user pinned of it, which a reflection neither changes nor writes again. */
+  pins: readonly Pin[];
   values: SimulationValues;
   /** False for the ablation without bounded emotions. */
   isBounded: boolean;
@@ -290,14 +292,13 @@ function createVersionWriter(
  */
 
 function writeFacts(
-  memory: CurrentMemory,
+  known: Set<string>,
   factRefs: Map<string, CurrentMemory["facts"][number]>,
   answer: Pick<Reflection, "facts">,
   limit: number,
   writer: VersionWriter,
   ids: IdSource,
 ) {
-  const known = new Set(memory.facts.map(({ entry }) => entry.text));
   let added = 0;
   for (const { ref, text: proposed } of answer.facts) {
     const text = clip(proposed.trim(), STORED_TEXT);
@@ -406,7 +407,10 @@ export async function workOutReflection(
     ...createInitialEmotions(cast.character.personality),
   };
   const exchange = listExchange(messages, cast.character.id, findReflectedThrough(versions));
-  const factRefs = refsFor("F", selectRevisable(memory.facts, exchange, MAX_ENTRIES_SHOWN));
+  const pinnedIds = new Set(input.pins.map(({ entryId }) => entryId));
+  const pinned = input.pins.map(({ entry }) => entry.text);
+  const revisable = memory.facts.filter(({ entryId }) => !pinnedIds.has(entryId));
+  const factRefs = refsFor("F", selectRevisable(revisable, exchange, MAX_ENTRIES_SHOWN));
   const intentionRefs = refsFor(
     "I",
     selectRevisable(
@@ -420,6 +424,7 @@ export async function workOutReflection(
 
   const reflect = async () => {
     const { reference, task } = writeReflectTask(cast, {
+      pinned,
       facts: referenced(factRefs),
       intentions: referenced(intentionRefs),
       limits: values,
@@ -484,7 +489,9 @@ export async function workOutReflection(
     writer.write(SINGLE_ENTRY_IDS.scene, scene);
   }
   const episodeMessageIds = exchange.map(({ id }) => id).slice(-STORED_IDS);
-  const episodes = answer.episodes.filter(({ text }) => text.trim()).slice(0, values.maxNewEpisodes);
+  const episodes = answer.episodes
+    .filter(({ text }) => text.trim() && !pinned.includes(text.trim()))
+    .slice(0, values.maxNewEpisodes);
   const written = episodes.map(({ text, importance, intensity }) => ({
     importance,
     intensity,
@@ -500,7 +507,8 @@ export async function workOutReflection(
       intensity,
     });
   }
-  writeFacts(memory, factRefs, answer, values.maxNewFacts, writer, deps.ids);
+  const known = new Set([...memory.facts.map(({ entry }) => entry.text), ...pinned]);
+  writeFacts(known, factRefs, answer, values.maxNewFacts, writer, deps.ids);
   writeIntentions(cast, intentionRefs, answer, values.maxNewIntentions, writer, deps.ids);
   // The change Speak was told about, kept in the reply's thoughts. An edited reply, whose thoughts the edit
   // dropped, an imported one, one from a run without Appraise, and what a quiet character heard have none, and

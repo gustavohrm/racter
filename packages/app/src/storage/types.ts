@@ -164,7 +164,10 @@ export interface MessageRecords {
   listUnreadable(storyId: string): Promise<string[]>;
 }
 
-/** The memory versions of each story. Versions are added, and only their vectors are ever written again. */
+/**
+ * The memory versions of each story. Versions are added. Only their vectors are ever written again, and what names a
+ * message that is deleted.
+ */
 export interface MemoryRecords {
   /**
    * What is remembered in the branch, by version id: what was written after its messages, without what another
@@ -177,7 +180,10 @@ export interface MemoryRecords {
   listAll(storyId: string): Promise<MemoryVersion[]>;
   /** Adds versions, which may belong to different stories. */
   add(versions: readonly MemoryVersion[]): Promise<void>;
-  /** Discards every version written after the given message or a later one, on any path through it. */
+  /**
+   * Discards every version written after the given message or a later one, on any path through it, except the user's
+   * own of an entry that is pinned in a branch, or was before that message.
+   */
   discardFrom(storyId: string, messageId: string): Promise<void>;
   /** The ids of the story's versions that are stored and cannot be read, which the list leaves out, in order. */
   listUnreadable(storyId: string): Promise<string[]>;

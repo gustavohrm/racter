@@ -7,6 +7,9 @@
 /** The share of the model's context window the recent messages may fill. */
 export const RECENT_MESSAGES_CONTEXT_SHARE = 0.25;
 
+/** The share of the context window kept for what a reply brings in on its way, when what is pinned is measured. */
+export const CONTEXT_RESERVE_SHARE = 0.25;
+
 /** How many characters count as one token when the recent messages are measured. */
 export const CHARACTERS_PER_TOKEN = 4;
 

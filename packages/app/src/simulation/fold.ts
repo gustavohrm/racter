@@ -1,4 +1,5 @@
 import { orderVersions } from "../memory/order";
+import { isPinned } from "../memory/pins";
 import {
   SINGLE_ENTRY_IDS,
   type Embedding,
@@ -156,6 +157,13 @@ function trackFactHistory(
     known.earlier.push({ ...known.value, untilMessageId: version.afterMessageId });
   }
   known.value = { text: entry.text, embedding: version.embedding };
+}
+
+export type Pin = CurrentFact | CurrentEntry<"episode">;
+
+/** What the user pinned, which goes with every reply: the facts, then the episodes. */
+export function listPins(memory: CurrentMemory): Pin[] {
+  return [...memory.facts, ...memory.episodes].filter(({ entry }) => isPinned(entry));
 }
 
 /** The entries Recall searches: episodes, facts, and beliefs. */

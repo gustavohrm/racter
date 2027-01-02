@@ -48,7 +48,7 @@ One message can belong to several branches, so correcting it is not the same as 
 - **Try it as a new branch**, beside Save, keeps the original and plays on from the changed text. Later messages do not come along, since they answered something else.
 - **Deleting** a message removes it wherever it appears, with the same warning. The messages after it stay, and a branch that split off at it then splits off at the message before.
 - Correcting who heard a message follows the same rules as editing it.
-- [Pinned memories](pinned-memories.md) survive any of these. Before a message behind a pin is changed or deleted, the pin is shown, to keep, edit, or remove.
+- [Pinned memories](pinned-memories.md) survive any of these. Before a message behind a pin is changed or deleted, the pin is shown, to keep, edit, or delete.
 
 Rejected: **an edit that reaches only the open branch**, which would fix a misspelled name in one branch and leave it wrong in the rest, and would quietly copy the shared past to do it.
 

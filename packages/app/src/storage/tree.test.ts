@@ -157,6 +157,33 @@ describe("a branch that shows another version of a reply it shares", () => {
     expect(held("06")).toEqual(["011", "04"]);
   });
 
+  it("keeps what was pinned at its split, and what was done to it since, unless it came from the reply", () => {
+    const pinned = (id: string, entryId: string, messageIds?: string[]) =>
+      version({
+        ...remembered(id, "03"),
+        entryId,
+        entry: { kind: "fact", text: "Pinned.", isPinned: true, ...(messageIds ? { messageIds } : {}) },
+      });
+    const memory = [
+      pinned("031", "written"),
+      pinned("032", "heard", ["01"]),
+      pinned("033", "said", ["01", "02"]),
+      version({ ...remembered("034", "03"), entryId: "written" }),
+      version({ ...remembered("035", "03"), entryId: "said" }),
+    ];
+    const messages = [
+      said("01", { parentId: null }),
+      said("02", { parentId: "01" }),
+      said("06", { parentId: "01", branchId: "03", versionOf: "02" }),
+    ];
+    const { holds } = createTree({
+      messages,
+      memory,
+      branches: [branch("03", { splitId: "02", latestId: "06" })],
+    }).path("03");
+    expect(memory.filter(holds).map(({ id }) => id)).toEqual(["031", "032", "034"]);
+  });
+
   it("forgets what was corrected at its split when the reply it shared changes", () => {
     const record = branch("03", { latestId: "06", splitId: "02" });
     const tree = createTree({ messages: [...shared, other], branches: [branch("first"), record] });

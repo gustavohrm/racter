@@ -7,7 +7,7 @@ import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { countUses, labelOf, markRefusal, ModelButton, useModels, useModelUses } from "../models";
 import { useServices } from "../services";
-import type { BranchPoint, StoryChange } from "../simulation";
+import type { BranchPoint, MemoryProposal, PinnedMemory, Remembering, StoryChange } from "../simulation";
 import { listActive } from "../stories/cast";
 import { createPeople } from "../stories/people";
 import { FIRST_BRANCH_ID, replyOf, USER } from "../stories/schema";
@@ -23,6 +23,8 @@ import { IconButton } from "../ui/icon-button";
 import { Link } from "../ui/link";
 import { useMediaQuery } from "../ui/use-media-query";
 import { UnreadableNotice } from "../unreadable/unreadable-notice";
+import { AffectedPinsDialog } from "./affected-pins-dialog";
+import type { AffectedPinsDialogProps, PinChoice } from "./affected-pins-dialog";
 import { clearArrival, leaveArrival, readArrival } from "./arrival";
 import type { Arrival } from "./arrival";
 import { nameBranch, pathOf } from "./branch-tree";
@@ -38,6 +40,7 @@ import { MessageItem } from "./message-item";
 import type { MessageRefusal } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
 import { PresentDialog } from "./present-dialog";
+import { RememberDialog } from "./remember-dialog";
 import { VersionsDialog, VersionSteps } from "./reply-versions";
 import { StoryOpening } from "./story-opening";
 import { useFollowBottom } from "./use-follow-bottom";
@@ -55,6 +58,9 @@ const MODEL_FAILURES: ReadonlySet<string | undefined> = new Set([
 
 /** The failures whose message sends the user to Settings, which a phone shows no way to from a story. */
 const KEY_FAILURES: ReadonlySet<string | undefined> = new Set(["provider.auth", NO_KEY_CODE]);
+
+/** What is pinned keeps a reply from fitting the model, which changing either mends. */
+const PINS_FAILURE = "simulation.pins-too-long";
 
 const THINKING_LABELS = {
   start: "story.thinking.starting",
@@ -102,7 +108,7 @@ export function StoryScreen({
   const [story, setStory] = useState(opened);
   const { modelId } = story;
   const session = useStorySession(branch, initial);
-  const { messages, all, versions, reply, failure, failureCode, status } = session;
+  const { messages, all, versions, reply, failure, failureCode, failedCharacterId, status } = session;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [branches, setBranches] = useState(found);
@@ -114,6 +120,19 @@ export function StoryScreen({
   const [comparedId, setComparedId] = useState<string | undefined>(undefined);
   /** The characters nothing says were there where a branch is about to start, and what waits for the answer. */
   const [unsure, setUnsure] = useState<{ ids: string[]; answer: (present?: string[]) => void } | undefined>(undefined);
+  /** What is about to be pinned from a message, for the player to settle. */
+  const [remembering, setRemembering] = useState<
+    { messageId: string; proposals: MemoryProposal[]; opener: HTMLButtonElement } | undefined
+  >(undefined);
+  /** The message last pinned from, and for whom, until that may have changed. */
+  const [remembered, setRemembered] = useState<{ messageId: string; characterIds: string[] } | undefined>(undefined);
+  /** The pins a change to a message waits for an answer about. */
+  const [affected, setAffected] = useState<
+    | (Pick<AffectedPinsDialogProps, "pins" | "title" | "message" | "confirmLabel" | "isDeletion"> & {
+        answer: (choices?: PinChoice[]) => void;
+      })
+    | undefined
+  >(undefined);
   const isStarting = useRef(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("now");
   /** Whether a new direction is being written in the details. */
@@ -326,6 +345,19 @@ export function StoryScreen({
     }
   }
 
+  /** Opens what a character remembers, or turns the details that show already to it. */
+  function openMemory(characterId: string, opener: HTMLButtonElement) {
+    setInsideId(characterId);
+    setDetailsTab("memory");
+    if (panel === "details") {
+      panelHeading.current?.focus();
+      return;
+    }
+    panelOpener.current = opener;
+    setIsDirecting(false);
+    setPanel("details");
+  }
+
   const withComposerFocus = useCallback(async (work: () => Promise<void>) => {
     const hadFocus = composer.current?.hasFocus() ?? false;
     await work();
@@ -362,11 +394,70 @@ export function StoryScreen({
 
   async function runChange(work: () => Promise<void>) {
     setProblem(undefined);
+    setRemembered(undefined);
     try {
       await work();
       await session.reload();
     } catch (error) {
       setProblem(toAppError(error).message);
+    }
+  }
+
+  async function askWhatToRemember({ id: messageId }: Message, opener: HTMLButtonElement) {
+    setProblem(undefined);
+    try {
+      setRemembering({ messageId, proposals: await engine.proposeMemories(branch, messageId), opener });
+    } catch (error) {
+      setProblem(toAppError(error).message);
+    }
+  }
+
+  async function remember(messageId: string, memories: Remembering["memories"]) {
+    await engine.remember(branch, { messageId, memories });
+    setRemembering(undefined);
+    await runChange(async () => {});
+    setRemembered({ messageId, characterIds: memories.map(({ characterId }) => characterId) });
+    setDetailsNotice(t("story.details.pinned"));
+  }
+
+  /**
+   * Asks before a message changes or goes: with what was pinned from it, when something was, or else only when the
+   * change costs or reaches something.
+   *
+   * @returns What becomes of each pin, or `undefined` when the player backed out.
+   */
+  async function confirmFor(
+    pins: readonly PinnedMemory[],
+    asked: Pick<AffectedPinsDialogProps, "title" | "message" | "confirmLabel"> & {
+      isDeletion?: boolean;
+      isNeeded: boolean;
+    },
+  ): Promise<PinChoice[] | undefined> {
+    const { title, message, confirmLabel, isDeletion = false, isNeeded } = asked;
+    if (pins.length > 0) {
+      const choices = await new Promise<PinChoice[] | undefined>((answer) => {
+        setAffected({ pins, title, message, confirmLabel, isDeletion, answer });
+      });
+      setAffected(undefined);
+      return choices;
+    }
+    const confirm = isDeletion ? confirmDeletion : confirmChange;
+    return !isNeeded || (await confirm({ title, message, confirmLabel })) ? [] : undefined;
+  }
+
+  /** Changes the pins as the player chose, which comes before the message does: what is left stands on its own. */
+  async function settlePins(choices: readonly PinChoice[]) {
+    for (const { pin, text } of choices) {
+      const { characterId, entryId, entry } = pin;
+      if (text === entry.text) {
+        continue;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- one that fails keeps the rest, and the message, as they are.
+      await engine.correctMemory(branch, {
+        characterId,
+        entryId,
+        ...(text === undefined ? { isDeleted: true } : { entry: { ...entry, text } }),
+      });
     }
   }
 
@@ -498,22 +589,23 @@ export function StoryScreen({
   }
 
   async function edit(message: Message, text: string): Promise<boolean> {
-    const [count, holders] = await Promise.all([
+    const [count, holders, pins] = await Promise.all([
       engine.countReflectionsAfter(branch, { kind: "edit", messageId: message.id }),
       countHolders(message),
+      engine.listPinsFrom(branch, message.id),
     ]);
-    if (
-      (count > 0 || holders > 1) &&
-      !(await confirmChange({
-        title: t("story.confirm.editTitle"),
-        message: sayCost(holders, count > 0 ? t("story.confirm.editBody", { count }) : undefined),
-        confirmLabel: t("story.confirm.editConfirm"),
-      }))
-    ) {
+    const choices = await confirmFor(pins, {
+      title: t("story.confirm.editTitle"),
+      message: sayCost(holders, count > 0 ? t("story.confirm.editBody", { count }) : undefined),
+      confirmLabel: t("story.confirm.editConfirm"),
+      isNeeded: count > 0 || holders > 1,
+    });
+    if (!choices) {
       return false;
     }
     let isKept = false;
     await runChange(async () => {
+      await settlePins(choices);
       await engine.editMessage(branch, message.id, text);
       isKept = true;
     });
@@ -522,32 +614,35 @@ export function StoryScreen({
 
   async function remove(message: Message) {
     setProblem(undefined);
+    let choices: PinChoice[] | undefined;
     try {
-      const [count, holders] = await Promise.all([
+      const [count, holders, pins] = await Promise.all([
         engine.countReflectionsAfter(branch, { kind: "delete", messageId: message.id }),
         countHolders(message),
+        engine.listPinsFrom(branch, message.id),
       ]);
-      if (
-        !(await confirmDeletion({
-          title: t("story.confirm.deleteTitle"),
-          message: [
-            ...(holders > 1
-              ? [t("story.confirm.deleteShared", { count: holders }), t("story.confirm.othersLater")]
-              : []),
-            ...(countVersions(message) > 1 ? [t("story.confirm.deleteVersions")] : []),
-            count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
-          ].join(" "),
-          confirmLabel: t("story.confirm.deleteConfirm"),
-        }))
-      ) {
-        return;
-      }
+      choices = await confirmFor(pins, {
+        title: t("story.confirm.deleteTitle"),
+        message: [
+          ...(holders > 1 ? [t("story.confirm.deleteShared", { count: holders }), t("story.confirm.othersLater")] : []),
+          ...(countVersions(message) > 1 ? [t("story.confirm.deleteVersions")] : []),
+          count > 0 ? t("story.confirm.deleteBody", { count }) : t("story.confirm.deleteAloneBody"),
+        ].join(" "),
+        confirmLabel: t("story.confirm.deleteConfirm"),
+        isDeletion: true,
+        isNeeded: true,
+      });
     } catch (error) {
       setProblem(toAppError(error).message);
       return;
     }
+    if (!choices) {
+      return;
+    }
+    const settled = choices;
     await withComposerFocus(() =>
       runChange(async () => {
+        await settlePins(settled);
         await engine.deleteMessage(branch, message.id);
       }),
     );
@@ -556,20 +651,24 @@ export function StoryScreen({
   async function correctHeard(message: Message, heardBy: string[]): Promise<boolean> {
     let isKept = false;
     await runChange(async () => {
-      const [count, holders] = await Promise.all([
+      const [count, holders, pins] = await Promise.all([
         engine.countReflectionsAfter(branch, { kind: "heard", messageId: message.id }),
         countHolders(message),
+        engine.listPinsFrom(branch, message.id),
       ]);
-      if (
-        (count > 0 || holders > 1) &&
-        !(await confirmChange({
-          title: t("story.confirm.heardTitle"),
-          message: sayCost(holders, count > 0 ? t("story.confirm.heardBody", { count }) : undefined),
-          confirmLabel: t("story.confirm.heardConfirm"),
-        }))
-      ) {
+      // Whoever heard it still, or said it, has it pinned for the same reason as before.
+      const isLost = ({ characterId }: PinnedMemory) =>
+        characterId !== message.author && !heardBy.includes(characterId);
+      const choices = await confirmFor(pins.filter(isLost), {
+        title: t("story.confirm.heardTitle"),
+        message: sayCost(holders, count > 0 ? t("story.confirm.heardBody", { count }) : undefined),
+        confirmLabel: t("story.confirm.heardConfirm"),
+        isNeeded: count > 0 || holders > 1,
+      });
+      if (!choices) {
         return;
       }
+      await settlePins(choices);
       await engine.correctHeard(branch, message.id, heardBy);
       isKept = true;
     });
@@ -682,11 +781,23 @@ export function StoryScreen({
     },
   };
   const openSettings = { label: t("failure.settings"), to: "/settings" };
-  const failureAction = MODEL_FAILURES.has(failureCode)
-    ? pickModel
+  const openPins = {
+    label: t("story.remember.openMemory", { name: failedCharacterId ? personOf(failedCharacterId).name : "" }),
+    onClick: (opener: HTMLButtonElement) => {
+      if (failedCharacterId) {
+        openMemory(failedCharacterId, opener);
+      }
+    },
+  };
+  const failureActions = MODEL_FAILURES.has(failureCode)
+    ? [pickModel]
     : KEY_FAILURES.has(failureCode)
-      ? openSettings
-      : undefined;
+      ? [openSettings]
+      : failureCode === PINS_FAILURE
+        ? failedCharacterId
+          ? [openPins, pickModel]
+          : [pickModel]
+        : [];
   const showBranches =
     panel === "branches" ? null : (
       <button
@@ -826,6 +937,21 @@ export function StoryScreen({
                 onTryBranch={(text) => startBranch({ messageId: message.id, text })}
                 onRegenerate={(answerFrom) => regenerate(message, answerFrom)}
                 answerers={active.filter(({ id }) => id !== message.author)}
+                onRemember={
+                  castIds.some((id) => message.author === id || message.heardBy.includes(id))
+                    ? (opener) => void askWhatToRemember(message, opener)
+                    : undefined
+                }
+                remembered={
+                  remembered?.messageId === message.id
+                    ? {
+                        names: remembered.characterIds.map((id) => personOf(id).name),
+                        onShow: (opener) => {
+                          openMemory(remembered.characterIds[0]!, opener);
+                        },
+                      }
+                    : undefined
+                }
                 refusal={refusalOf(message)}
               />
             ))}
@@ -876,7 +1002,7 @@ export function StoryScreen({
             <ErrorAlert
               message={failure}
               onRetry={needsRetry ? () => void session.retry() : undefined}
-              action={failureAction}
+              actions={failureActions}
             />
           ) : null}
           {!failure && needsRetry ? (
@@ -993,6 +1119,30 @@ export function StoryScreen({
           }}
         />
       ) : null}
+      {remembering ? (
+        <RememberDialog
+          proposals={remembering.proposals}
+          personOf={personOf}
+          onRemember={(memories) => remember(remembering.messageId, memories)}
+          onOpenMemory={(id) => {
+            setRemembering(undefined);
+            openMemory(id, remembering.opener);
+          }}
+          onClose={() => {
+            setRemembering(undefined);
+          }}
+        />
+      ) : null}
+      {affected ? (
+        <AffectedPinsDialog
+          {...affected}
+          personOf={personOf}
+          onConfirm={affected.answer}
+          onClose={() => {
+            affected.answer();
+          }}
+        />
+      ) : null}
       {playing && compared ? (
         <CompareBranches
           branches={[
@@ -1062,7 +1212,8 @@ export function StoryScreen({
               tab={detailsTab}
               onTabChange={setDetailsTab}
               onChanged={(done) => {
-                setDetailsNotice(t(done === "saved" ? "story.details.saved" : "story.details.deleted"));
+                setRemembered(undefined);
+                setDetailsNotice(t(`story.details.${done}`));
               }}
               onShowMessage={(messageId) => {
                 // On a narrow screen the details cover the story, so they make way for it.

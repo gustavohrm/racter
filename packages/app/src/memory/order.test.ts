@@ -30,6 +30,18 @@ describe("orderVersions", () => {
     expect(versions.map(({ id }) => id)).toEqual(["V2", "V1"]);
   });
 
+  it("leaves out what a reflection says of an entry the user pinned, until they unpin or delete it", () => {
+    const first = fact("V1", "The lamp is lit.", { afterMessageId: "01" });
+    const pin = (id: string, overrides: Partial<MemoryVersion> = {}) =>
+      fact(id, "", { source: "user", entry: { kind: "fact", text: "The lamp is red.", isPinned: true }, ...overrides });
+    const later = fact("V3", "The lamp is out.", { afterMessageId: "04" });
+    const other = fact("V4", "The lamp is out.", { afterMessageId: "04", characterId: "M" });
+    expect(ids([first, pin("V2"), later, other])).toEqual(["V1", "V2", "V4"]);
+    expect(ids([first, pin("V2"), fact("V25", "Red.", { source: "user" }), later])).toEqual(["V1", "V2", "V25", "V3"]);
+    expect(ids([first, pin("V2"), pin("V25", { isDeleted: true }), later])).toEqual(["V1", "V2", "V25", "V3"]);
+    expect(ids([pin("V2", { afterMessageId: "05" }), later])).toEqual(["V3", "V2"]);
+  });
+
   // Before branches, an entry was returned to an earlier value by writing that value again under its old message.
   it("keeps an entry an older Racter returned to an earlier value at that value", () => {
     const versions = [

@@ -898,6 +898,10 @@
   box-shadow: none;
   color: var(--color-background);
 }
+.chip:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
 @media (pointer: coarse) {
   .chip {
     min-height: 2.75rem;

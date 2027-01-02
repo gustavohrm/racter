@@ -7,6 +7,7 @@ import type { ProviderErrorKind } from "../ai/types";
 import { BACKUP_ERROR_CODES, BACKUP_MAX_BYTES } from "../backup";
 import type { BackupErrorCode } from "../backup";
 import { t } from "../i18n";
+import { PINS_MAX } from "../memory/pins";
 import { SIMULATION_ERROR_CODES } from "../simulation/errors";
 import type { SimulationErrorCode } from "../simulation/errors";
 import { STORAGE_ERROR_CODES } from "../storage/errors";
@@ -64,6 +65,8 @@ const SIMULATION_FAILURES: Record<SimulationErrorCode, () => string> = {
   "simulation.nothing-to-retry": () => t("errors.simulation.nothingToRetry"),
   "simulation.nothing-to-regenerate": () => t("errors.simulation.nothingToRegenerate"),
   "simulation.invalid-input": () => t("errors.simulation.invalidInput"),
+  "simulation.too-many-pins": () => t("errors.simulation.tooManyPins", { limit: PINS_MAX }),
+  "simulation.pins-too-long": () => t("errors.simulation.pinsTooLong"),
 };
 
 /**

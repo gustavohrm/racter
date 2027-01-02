@@ -1,3 +1,5 @@
+import { entryKey } from "../memory/order";
+import { isPinned } from "../memory/pins";
 import type { MemoryVersion } from "../memory/schema";
 import { FIRST_BRANCH_ID, replyOf, type Branch, type Message } from "../stories/schema";
 
@@ -11,7 +13,8 @@ import { FIRST_BRANCH_ID, replyOf, type Branch, type Message } from "../stories/
  * it, and to no other that shares the message.
  *
  * A branch that splits off at a reply can show another version of it, and then no longer runs through the split.
- * Of what was remembered right after the split, it keeps what corrects something known before that reply.
+ * Of what was remembered right after the split, it keeps what corrects something known before that reply, and what
+ * the user pinned there, unless that came from a message the branch no longer shows.
  *
  * What cannot be read must not take the rest with it. A message that is missing still has its place, so the
  * messages before it are found and the memory written after it is kept.
@@ -119,12 +122,15 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
       return splitId !== undefined && !lineIds.has(splitId);
     };
     const left = new Set(starts.filter(isOffLine));
-    const known = new Set(left.size > 0 ? memory.filter((one) => lineIds.has(one.afterMessageId)).map(entryOf) : []);
+    const isKnown = ({ afterMessageId, entry }: MemoryVersion) =>
+      lineIds.has(afterMessageId) ||
+      (left.has(afterMessageId) && isPinned(entry) && (entry.messageIds ?? []).every((id) => lineIds.has(id)));
+    const known = new Set(left.size > 0 ? memory.filter(isKnown).map(entryKey) : []);
     return {
       messages: line.flatMap(({ message }) => message ?? []),
       holds(version) {
         const { id, afterMessageId, source, characterId } = version;
-        if (left.has(afterMessageId) && !(source === "user" && known.has(entryOf(version)))) {
+        if (left.has(afterMessageId) && !(source === "user" && known.has(entryKey(version)))) {
           return false;
         }
         // What was corrected before the story's first message names a place no message and no branch has.
@@ -187,10 +193,6 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
       return messages.filter((message) => !found.has(message.id) && !replies.has(replyOf(message))).map(({ id }) => id);
     },
   };
-}
-
-function entryOf({ characterId, entryId }: MemoryVersion): string {
-  return `${characterId}:${entryId}`;
 }
 
 /** Works out the message before each one, in order, those that cannot be read among them. */

@@ -388,6 +388,20 @@ describe("the baseline", () => {
     expect(notes).not.toContain(text);
   });
 
+  it("counts what is pinned, which always goes, against the notes' budget, and has it once", async () => {
+    const pinned = [fact("p".repeat(700)), episode("q".repeat(700))].map((entry) => ({ ...entry, isPinned: true }));
+    const text = "f".repeat(200);
+
+    const notes = await baselineNotes(1_500, [fact(text), ...pinned]);
+
+    expect(notes).not.toContain(text);
+    for (const held of [notes, await baselineNotes(16_000, pinned)]) {
+      for (const pin of pinned) {
+        expect(held.split(pin.text)).toHaveLength(2);
+      }
+    }
+  });
+
   it("puts every episode and fact in the notes when they fit, not only the latest", async () => {
     const episodes = Array.from({ length: 13 }, (_, index) => episode(`Episode ${index + 1}.`));
     const facts = Array.from({ length: 41 }, (_, index) => fact(`Fact ${index + 1}.`));

@@ -2,8 +2,8 @@ import { useState } from "react";
 
 import { useT } from "../i18n";
 import type { Person } from "../stories/people";
-import { Avatar } from "../ui/avatar";
 import { Modal } from "../ui/modal";
+import { PeopleChips } from "./people-chips";
 
 /** Asks who was there already at the point a branch starts from, for a story that does not say. */
 export function PresentDialog({
@@ -29,22 +29,7 @@ export function PresentDialog({
       >
         <fieldset>
           <legend>{t("story.branches.present.body")}</legend>
-          <div className="chips">
-            {people.map(({ id, name, picture, hue }) => (
-              <label key={id} className="chip">
-                <input
-                  type="checkbox"
-                  className="cover-input"
-                  checked={chosen.includes(id)}
-                  onChange={(event) => {
-                    setChosen(event.target.checked ? [...chosen, id] : chosen.filter((known) => known !== id));
-                  }}
-                />
-                <Avatar picture={picture} hue={hue} name={name} size="xs" />
-                <span className="wrap-anywhere">{name}</span>
-              </label>
-            ))}
-          </div>
+          <PeopleChips people={people} chosen={chosen} onChange={setChosen} />
         </fieldset>
         <div className="cluster">
           <button type="submit" className="btn primary">
