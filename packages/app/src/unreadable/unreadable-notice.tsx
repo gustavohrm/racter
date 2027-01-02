@@ -71,8 +71,8 @@ export function UnreadableNotice({ kind, storyId }: UnreadableNoticeProps) {
     <>
       <ErrorAlert
         message={t(`unreadable.${kind}`, { count })}
-        action={
-          kind === "stories" ? { label: t("unreadable.delete.button"), onClick: () => void removeStories() } : undefined
+        actions={
+          kind === "stories" ? [{ label: t("unreadable.delete.button"), onClick: () => void removeStories() }] : []
         }
       />
       {problem ? <ErrorAlert message={problem} /> : null}

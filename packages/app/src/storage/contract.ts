@@ -1,5 +1,8 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
+import { listLatest } from "../memory/order";
+import { isPinInForce } from "../memory/pins";
+import type { MemoryVersion } from "../memory/schema";
 import { firstBranch, type Story } from "../stories/schema";
 import { character, message, modelUse, persona, savedKey, scene, story, version } from "./fixtures";
 import type { BranchStart, SavedKey, Storage } from "./types";
@@ -293,6 +296,59 @@ export function describeStorageContract(name: string, createHarness: () => Promi
         await expectContents("AB");
       });
 
+      const pinned = (id: string, overrides: Partial<MemoryVersion> = {}) =>
+        version({
+          id,
+          entryId: "promise",
+          source: "user",
+          entry: { kind: "fact", text: "She promised.", isPinned: true, messageIds: ["02", "03"] },
+          ...overrides,
+        });
+      const unpinned: MemoryVersion["entry"] = { kind: "fact", text: "She promised." };
+
+      it("keeps what the user pinned, as they wrote it", async () => {
+        const worked = version({ id: "V4", entryId: "promise", entry: unpinned });
+        const edited = pinned("V6", { afterMessageId: "03" });
+        await storage.memory.add([worked, pinned("V5"), edited]);
+        await storage.memory.discardFrom("A", "02");
+        expect(await storage.memory.listAll("A")).toStrictEqual([kept, pinned("V5"), edited]);
+      });
+
+      it("keeps what the user unpinned or deleted that way when it was pinned before, and else discards it", async () => {
+        const from = pinned("V4", { afterMessageId: "01" });
+        const freed = version({ ...pinned("V5"), entry: unpinned });
+        const pinnedHere = pinned("V6", { entryId: "other" });
+        const deleted = pinned("V7", { entryId: "other", isDeleted: true });
+        await storage.memory.add([from, freed, pinnedHere, deleted]);
+        await storage.memory.discardFrom("A", "02");
+        expect(await storage.memory.listAll("A")).toStrictEqual([kept, from, freed]);
+      });
+
+      it("gives what was pinned at a deleted message the place before it, and no longer names the message", async () => {
+        await storage.memory.add([pinned("V4"), pinned("V5", { entryId: "later", afterMessageId: "03" })]);
+        await storage.messages.delete("A", "02");
+        const without = (entry: MemoryVersion["entry"], messageIds: string[]) =>
+          ({ ...entry, messageIds }) as MemoryVersion["entry"];
+        expect(await storage.memory.listAll("A")).toStrictEqual([
+          kept,
+          { ...pinned("V4", { afterMessageId: "01" }), entry: without(pinned("V4").entry, ["03"]) },
+          {
+            ...pinned("V5", { entryId: "later", afterMessageId: "03" }),
+            entry: without(pinned("V5").entry, ["03"]),
+          },
+        ]);
+        await storage.messages.delete("A", "01");
+        await storage.messages.delete("A", "03");
+        const places = (await storage.memory.list(firstBranch("A"))).map(({ id, afterMessageId }) => [
+          id,
+          afterMessageId < "01",
+        ]);
+        expect(places).toEqual([
+          ["V4", true],
+          ["V5", true],
+        ]);
+      });
+
       it("discards memory from the boundary inclusive without touching any message", async () => {
         await storage.memory.discardFrom("A", "02");
         expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([kept]);
@@ -476,6 +532,48 @@ export function describeStorageContract(name: string, createHarness: () => Promi
         expect(await storage.memory.listAll("A")).toStrictEqual([atSplit, both, other]);
         await storage.memory.discardFrom("A", "02");
         expect(await storage.memory.listAll("A")).toStrictEqual([both]);
+      });
+
+      describe("with what the user pinned", () => {
+        const pin = (id: string, afterMessageId: string, overrides: Partial<MemoryVersion> = {}) =>
+          version({
+            id,
+            afterMessageId,
+            entryId: "promise",
+            source: "user",
+            entry: { kind: "fact", text: "She promised.", isPinned: true },
+            ...overrides,
+          });
+        const pinsIn = async (ref: typeof FIRST) =>
+          listLatest(await storage.memory.list(ref))
+            .filter(isPinInForce)
+            .map(({ entry }) => "text" in entry && entry.text);
+
+        it("keeps it in the branches that had it, and brings it to no other, when a message is deleted", async () => {
+          await storage.memory.add([pin("025", "04")]);
+          await branchOff();
+          await storage.memory.add([
+            pin("06", "05", { entryId: "other", entry: { kind: "fact", text: "She left.", isPinned: true } }),
+          ]);
+          await storage.messages.delete("A", "04");
+          expect(await pinsIn(FIRST)).toEqual(["She promised."]);
+          expect(await pinsIn(BRANCH)).toEqual(["She left."]);
+          await storage.messages.delete("A", "05");
+          expect(await pinsIn(BRANCH)).toEqual(["She left."]);
+          await storage.messages.delete("A", "02");
+          await storage.messages.delete("A", "01");
+          expect(await pinsIn(FIRST)).toEqual(["She promised."]);
+          expect(await pinsIn(BRANCH)).toEqual(["She left."]);
+        });
+
+        it("leaves a branch with the value it had when the one pinned after its split moves before it", async () => {
+          const earlier = pin("015", "01", { entry: { kind: "fact", text: "She swore.", isPinned: true } });
+          await storage.memory.add([earlier, pin("025", "04")]);
+          await branchOff();
+          await storage.messages.delete("A", "04");
+          expect(await pinsIn(FIRST)).toEqual(["She promised."]);
+          expect(await pinsIn(BRANCH)).toEqual(["She swore."]);
+        });
       });
 
       it("renames a branch and nothing else, and only one that is kept", async () => {

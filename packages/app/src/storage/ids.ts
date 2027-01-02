@@ -48,8 +48,8 @@ export function checkVersion(version: MemoryVersion): void {
   const { entry } = version;
   if (entry.kind === "summary") {
     checkId(entry.throughMessageId);
-  } else if (entry.kind === "episode") {
-    entry.messageIds.forEach(checkId);
+  } else if (entry.kind === "episode" || entry.kind === "fact") {
+    entry.messageIds?.forEach(checkId);
   } else if (entry.kind === "belief") {
     entry.episodeIds.forEach(checkId);
   }

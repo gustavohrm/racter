@@ -496,6 +496,27 @@ export const en = {
       by: "Heard by {names}",
       nobody: "Nobody else heard this",
     },
+    remember: {
+      title: "Remember this",
+      who: "Who remembers it",
+      what: "{count, plural, one {What {names} remembers} other {What {names} remember}}",
+      already:
+        "{count, plural, one {{names} has this pinned already. Saving changes the words.} other {{names} have this pinned already. Saving changes the words.}}",
+      full: "{name} already has {max} pinned memories, the most allowed. Unpin one of them first.",
+      openMemory: "Open {name}'s memory",
+      hint: "From the next reply on it is in front of them every time, and nothing that happens in the story overwrites it.",
+      confirm: "Remember",
+      done: "Pinned for {names}.",
+      show: "Show it in memory",
+    },
+    affected: {
+      changed:
+        "{count, plural, one {This memory is pinned and came from the message.} other {These memories are pinned and came from the message.}} What you keep stays as it reads here, whatever the message says.",
+      deleted:
+        "{count, plural, one {This memory is pinned and came from the message.} other {These memories are pinned and came from the message.}} What you keep stays as it reads here, with the message gone.",
+      keep: "Keep it",
+      gone: "{name} will no longer remember this.",
+    },
     thinking: {
       catchUp: "Catching up on what happened.",
       recall: "Remembering.",
@@ -595,6 +616,20 @@ export const en = {
       present: "Present",
       edit: "Edit",
       editEntry: "Edit {label}",
+      pin: "Remember this",
+      pinEntry: "Remember this: {label}",
+      unpin: "Unpin",
+      unpinEntry: "Unpin: {label}",
+      pinnedMark: "Pinned",
+      pinnedCount: "{count} of {max} pinned. Each goes with every reply {name} gives.",
+      pinned: "Pinned. It goes with every reply from the next one on.",
+      unpinned: "Unpinned. It is remembered like the rest.",
+      addFact: "Add a fact",
+      fact: "Fact",
+      whoKnows: "Who knows it",
+      addFactHint: "It is pinned, so it goes with every reply they give.",
+      addFactConfirm: "Add fact",
+      addFactFull: "{name} already has {max} pinned memories, the most allowed. Unpin one to add a fact.",
       deleteEntry: "Delete {label}",
       save: "Save",
       cancel: "Cancel",
@@ -1011,6 +1046,9 @@ export const en = {
       nothingToRegenerate: "There is no reply to write again: you have written since.",
       invalidInput:
         "That does not fit what Racter keeps, such as a message over 100,000 characters or a memory entry that is too long. Shorten it, then try again.",
+      tooManyPins: "A character keeps at most {limit} pinned memories. Unpin one of theirs first.",
+      pinsTooLong:
+        "What this character never forgets does not fit this model beside the story. Shorten or unpin some of it, or pick a model that reads more at once.",
     },
   },
 } as const;

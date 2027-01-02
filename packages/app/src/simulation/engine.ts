@@ -4,7 +4,15 @@ import { formatPath } from "@codenhub/validation";
 import { ProviderError, type ModelInfo, type TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
 import { orderVersions } from "../memory/order";
-import { MemoryEntrySchema, SINGLE_ENTRY_IDS, type MemoryEntry, type MemoryVersion } from "../memory/schema";
+import { isPinned, PINS_MAX, withPin, type PinnableEntry } from "../memory/pins";
+import {
+  ENTRY_IDS_MAX,
+  MemoryEntrySchema,
+  SINGLE_ENTRY_IDS,
+  START,
+  type MemoryEntry,
+  type MemoryVersion,
+} from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
 import { createUseMeter, type UseMeter } from "../models/use-meter";
 import { StorageError } from "../storage/errors";
@@ -32,7 +40,7 @@ import { listUnsure, settingsAtSplit, type SplitLines } from "./branching";
 import { ONCE_ROUND_MESSAGES, STARTING_VALUES, SUMMARY_RETRY_REPLIES, type SimulationValues } from "./constants";
 import { createInitialEmotions, feelingsToward } from "./emotions";
 import { SimulationError } from "./errors";
-import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
+import { foldMemory, listPins, listSearchableEntries, type CurrentEntry, type CurrentMemory } from "./fold";
 import { abortion, createLock, type Lock, type LockMode, type Release } from "./lock";
 import { castOf, type StoryCast, type StoryPeople } from "./people";
 import {
@@ -46,9 +54,10 @@ import {
 } from "./pipeline";
 import { usableEmbedding } from "./recall";
 import { embedVersions, toStoredEmbedding, workOutReflection, type ReflectionResult } from "./reflect";
-import { memoryAtReply, planReflectionWrites } from "./reflection-writes";
+import { memoryAtReply, pinsAtReply, planReflectionWrites } from "./reflection-writes";
 import {
   findReflectedThrough,
+  listExchange,
   listHeard,
   listOwnVersions,
   listReplies,
@@ -56,6 +65,8 @@ import {
   listUnreflectedReplies,
 } from "./replies";
 import { createStoryStates } from "./story-states";
+import { createTermIndex } from "./text-search";
+import { clip } from "./tools";
 import {
   findLatestScene,
   guessSpeaker,
@@ -131,6 +142,31 @@ export type MemoryCorrection = { characterId: string } & (
   /** Removes the entry. */
   | { entryId: string; isDeleted: true }
 );
+
+/** What a character would remember of a message, for the user to read before it is pinned. */
+export interface MemoryProposal {
+  characterId: string;
+  /** What their memory says of it, or, when it says nothing, who said what. */
+  text: string;
+  /** Whether that memory is pinned already. */
+  isPinned: boolean;
+  /** Whether they have as many pinned as they can, and this would be one more. */
+  isFull: boolean;
+}
+
+/** What characters are to remember for good, each in the words given. */
+export interface Remembering {
+  /** The message it is from, which each of them heard or said. Left out, each text is a fact the user adds. */
+  messageId?: string;
+  memories: readonly { characterId: string; text: string }[];
+}
+
+/** A pinned memory, and whose it is. */
+export interface PinnedMemory {
+  characterId: string;
+  entryId: string;
+  entry: PinnableEntry;
+}
 
 /** A change to the story that rebuilds memory from one message on. */
 export interface MessageChange {
@@ -312,9 +348,27 @@ export interface StoryEngine {
    * for every version of them.
    *
    * @throws {@link SimulationError} `simulation.invalid-input` for an entry storage would not keep, naming the
-   * field, and `simulation.not-found` to delete an entry that does not exist, or for a character not in the cast.
+   * field, `simulation.not-found` to delete an entry that does not exist, or for a character not in the cast, and
+   * `simulation.too-many-pins` for an entry to pin when the character has as many as they can.
    */
   correctMemory(ref: BranchRef, correction: MemoryCorrection, signal?: AbortSignal): Promise<MemoryVersion>;
+  /**
+   * What each character who heard or said a message would remember of it, in the order of the cast.
+   *
+   * @throws {@link SimulationError} `simulation.not-found` when the branch does not hold that message.
+   */
+  proposeMemories(ref: BranchRef, messageId: string, signal?: AbortSignal): Promise<MemoryProposal[]>;
+  /**
+   * Pins a memory for each character named, in the words given, all of them or none. From a message, it is the
+   * episode {@link proposeMemories} finds, or a new one.
+   *
+   * @throws {@link SimulationError} `simulation.invalid-input` for an empty text, one storage would not keep, or a
+   * character who did not hear the message, `simulation.not-found` for a message the branch does not hold or a
+   * character not in the cast, and `simulation.too-many-pins` when one has as many as they can.
+   */
+  remember(ref: BranchRef, remembering: Remembering, signal?: AbortSignal): Promise<void>;
+  /** The memories of the branch's cast that are pinned and came from a message, which a change to it may affect. */
+  listPinsFrom(ref: BranchRef, messageId: string, signal?: AbortSignal): Promise<PinnedMemory[]>;
   /**
    * Computes the vectors of entries whose vector is missing or from another model; the story screen calls it
    * when a story opens.
@@ -445,6 +499,10 @@ interface TurnRequest {
 type ModelListing = { ok: true; models: ModelInfo[] } | { ok: false; error: unknown };
 
 const MAX_MESSAGE_TEXT = 100_000;
+/** How much of a message a new memory of it is proposed with, for the user to shorten or rewrite. */
+const PROPOSED_TEXT = 500;
+/** An episode the user has a character remember, before they say more about it. */
+const NEW_EPISODE = { importance: 3, intensity: 3 };
 /** Re-embedding sends this many texts per request, so the worker's memory stays bounded on a long story. */
 const REEMBED_BATCH = 32;
 
@@ -526,19 +584,88 @@ function findSinceUser(messages: readonly Message[], isIt: (message: Message) =>
 /**
  * The message a correction of an entry belongs after: the latest, or the one before the replies that can still be
  * written again, when it was known before them and they say nothing of it, so that it holds for every version.
+ * What the user pins without a message it came from is known before them too, since no reply told it.
  */
 function findCorrectedPlace(
   messages: readonly Message[],
-  { own, entryId, characterId }: { own: readonly MemoryVersion[]; entryId: string; characterId: string },
+  { own, characterId, entryId, entry, isDeleted }: Correction & { own: readonly MemoryVersion[] },
 ): string | undefined {
-  const known = own.filter((version) => version.entryId === entryId).map(({ afterMessageId }) => afterMessageId);
+  const isPinning = isPinned(entry) && !isDeleted;
+  const known = [
+    ...own.filter((version) => version.entryId === entryId).map(({ afterMessageId }) => afterMessageId),
+    ...(isPinning ? (entry.messageIds ?? []) : []),
+  ];
   const through = findReflectedThrough(own) ?? "";
   const isSettled = ({ id, author }: Message) =>
     author === USER ||
     known.some((place) => id <= place) ||
-    // What a reply still to be reflected on does to the entry is not known, and must not undo the correction.
-    (author === characterId && id > through);
-  return (known.length > 0 ? (messages.findLast(isSettled) ?? messages[0]) : messages.at(-1))?.id;
+    // What a reply still to be reflected on does to the entry is not known, and must not undo the correction. It
+    // cannot undo a pin.
+    (!isPinning && author === characterId && id > through);
+  if (messages.length === 0 || (known.length === 0 && !isPinning)) {
+    return messages.at(-1)?.id;
+  }
+  return messages.findLast(isSettled)?.id ?? START;
+}
+
+/** One entry as a correction leaves it. */
+interface Correction {
+  characterId: string;
+  entryId: string;
+  entry: MemoryEntry;
+  isDeleted: boolean;
+}
+
+/** What is corrected, as the branch stands while nothing else can write to it. */
+interface Correcting {
+  messages: readonly Message[];
+  /** What a character of the cast remembers; any other is refused. */
+  recall(characterId: string): { own: MemoryVersion[]; memory: CurrentMemory };
+}
+
+/** Checks an entry against what storage keeps. */
+function checkEntry(entry: MemoryEntry): MemoryEntry {
+  const checked = MemoryEntrySchema(entry);
+  if (!checked.ok) {
+    throw new SimulationError("simulation.invalid-input", {
+      field: formatPath(checked.error.issues[0]?.path ?? []),
+    });
+  }
+  return checked.value;
+}
+
+function listEntries(memory: CurrentMemory): Pick<CurrentEntry, "entryId" | "entry">[] {
+  const { scene, summary, emotions, episodes, facts, beliefs, intentions, grudges } = memory;
+  const singles = [scene, summary, emotions].filter((entry) => entry !== undefined);
+  return [...singles, ...episodes, ...facts, ...beliefs, ...intentions, ...grudges];
+}
+
+/** The entry, with the messages a reflection learned it from when it is a fact being pinned, which its pin names. */
+function withSources(
+  { characterId, entryId, entry }: Correction,
+  { messages, own }: { messages: readonly Message[]; own: readonly MemoryVersion[] },
+): MemoryEntry {
+  if (entry.kind !== "fact" || !isPinned(entry) || entry.messageIds) {
+    return entry;
+  }
+  const learned = orderVersions(own).findLast((version) => version.entryId === entryId && version.source === "reflect");
+  if (!learned) {
+    return entry;
+  }
+  const heard = listHeard(messages, characterId).filter(({ id }) => id <= learned.afterMessageId);
+  const before = memoryBefore(own, learned.afterMessageId);
+  const exchange = listExchange(heard, characterId, findReflectedThrough(before)).slice(-ENTRY_IDS_MAX);
+  return exchange.length > 0 ? { ...entry, messageIds: exchange.map(({ id }) => id) } : entry;
+}
+
+/** The episode a character keeps of a message, by its words, or the one the user had them remember it as. */
+function findEpisodeOf({ id, text }: Message, { episodes }: CurrentMemory): CurrentEntry<"episode"> | undefined {
+  const from = episodes.filter(({ entry }) => entry.messageIds.includes(id));
+  const scores = createTermIndex(from.map(({ entry }) => entry.text)).score(text);
+  const best = Math.max(0, ...scores);
+  return best > 0
+    ? from[scores.indexOf(best)]
+    : from.find(({ entry }) => isPinned(entry) && entry.messageIds.length === 1);
 }
 
 /** Whether a character who has others around heard more than they can carry without reflecting on it. */
@@ -1058,6 +1185,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
         model ??= await resolveModel(cast.story.modelId, signal);
         meter ??= createUseMeter({ provider, storage, ids, now }, { modelId: model.id, storyId });
         const replyNumber = listReplies(read, characterId).length;
+        const sharedSince = findSharedSince(branches, reply.id);
         // Each reflection reads the memory the one before it wrote, so they run in turn.
         // oxlint-disable-next-line no-await-in-loop
         const result = await workOutReflection(
@@ -1066,7 +1194,8 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
             cast,
             model,
             messages: read,
-            versions: memoryAtReply(versions, reply.id, findSharedSince(branches, reply.id)),
+            versions: memoryAtReply(versions, reply.id, sharedSince),
+            pins: pinsAtReply(versions, reply.id, sharedSince),
             values: settings.values,
             isBounded: settings.steps.boundedEmotions,
             shouldSummarise: isSummaryDue(state, characterId, replyNumber),
@@ -1243,6 +1372,7 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
           isQuiet: true,
           place,
           versions: memoryAtReply(versions, place),
+          pins: pinsAtReply(versions, place),
           values: settings.values,
           isBounded: settings.steps.boundedEmotions,
           shouldSummarise: isSummaryDue(state, characterId, replyNumber),
@@ -1712,6 +1842,80 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     return ids(made.reduce((latest, { id }) => (id > latest ? id : latest), ""));
   }
 
+  /**
+   * Writes what the user corrected, all of it or nothing, with nothing else reading or writing the story meanwhile.
+   * `plan` works it out from the branch as it then stands.
+   */
+  async function correct(
+    ref: BranchRef,
+    signal: AbortSignal | undefined,
+    plan: (correcting: Correcting) => Correction[],
+  ): Promise<MemoryVersion[]> {
+    return inStory(ref, async (state) => {
+      try {
+        return await holding(state, signal, async () => {
+          const [story, messages, versions] = await Promise.all([
+            storage.branches.getStory(ref),
+            storage.messages.list(ref),
+            storage.memory.list(ref),
+            followBranches(ref.storyId),
+          ]);
+          if (!story) {
+            throw new SimulationError("simulation.story-missing");
+          }
+          const recall = (characterId: string) => {
+            if (!story.cast.some((member) => member.characterId === characterId)) {
+              throw new SimulationError("simulation.not-found");
+            }
+            const own = listOwnVersions(versions, characterId);
+            return { own, memory: foldMemory(own) };
+          };
+          signal?.throwIfAborted();
+          const pins = new Map<string, Set<string>>();
+          const written = plan({ messages, recall }).map((correction): MemoryVersion => {
+            const { characterId, entryId, isDeleted } = correction;
+            const { own, memory } = recall(characterId);
+            const entry = withSources(correction, { messages, own });
+            if (isPinned(entry) && !isDeleted) {
+              const pinned = pins.get(characterId) ?? new Set(listPins(memory).map((pin) => pin.entryId));
+              if (!pinned.has(entryId) && pinned.size >= PINS_MAX) {
+                throw new SimulationError("simulation.too-many-pins");
+              }
+              pins.set(characterId, pinned.add(entryId));
+            }
+            const placeId = findCorrectedPlace(messages, { ...correction, entry, own });
+            const id = ids();
+            // Until a branch has a message of its own, the latest is one other branches share, and its own id stands
+            // for the place after it. Before a story's first message, the version's own id stands for "after no
+            // message": ids sort in the order they are made, so it sorts before every message written later, and no
+            // change to one discards it.
+            const afterMessageId =
+              ref.branchId !== FIRST_BRANCH_ID && (placeId ?? "") < ref.branchId ? ref.branchId : (placeId ?? id);
+            return {
+              id,
+              storyId: ref.storyId,
+              characterId,
+              entryId,
+              afterMessageId,
+              source: "user",
+              createdAt: now(),
+              entry,
+              ...(isDeleted ? { isDeleted: true } : {}),
+            };
+          });
+          const kept = written.filter(({ isDeleted }) => !isDeleted);
+          if (kept.length > 0) {
+            setEmbedderFailing(state, await embedVersions(embedder, kept, signal));
+          }
+          await storage.memory.add(written);
+          return written;
+        });
+      } finally {
+        await refresh(state);
+      }
+    });
+  }
+
   return {
     send(ref, said, signal) {
       const { text, answerFrom } = typeof said === "string" ? { text: said } : said;
@@ -1967,89 +2171,90 @@ export function createStoryEngine(dependencies: StoryEngineDependencies): StoryE
     },
 
     async correctMemory(ref, correction, signal) {
-      return inStory(ref, async (state) => {
-        try {
-          return await holding(state, signal, async () => {
-            const [story, messages, versions] = await Promise.all([
-              storage.branches.getStory(ref),
-              storage.messages.list(ref),
-              storage.memory.list(ref),
-              followBranches(ref.storyId),
-            ]);
-            if (!story) {
-              throw new SimulationError("simulation.story-missing");
-            }
-            const { characterId } = correction;
-            if (!story.cast.some((member) => member.characterId === characterId)) {
-              throw new SimulationError("simulation.not-found");
-            }
-            signal?.throwIfAborted();
-            const id = ids();
-            let entryId: string;
-            let entry: MemoryEntry;
-            let isDeleted = false;
-            if ("isDeleted" in correction) {
-              const memory = foldMemory(listOwnVersions(versions, characterId));
-              const current = [
-                memory.scene,
-                memory.summary,
-                memory.emotions,
-                ...memory.episodes,
-                ...memory.facts,
-                ...memory.beliefs,
-                ...memory.intentions,
-                ...memory.grudges,
-              ].find((item) => item?.entryId === correction.entryId);
-              if (!current) {
-                throw new SimulationError("simulation.not-found");
-              }
-              ({ entryId, entry } = current);
-              isDeleted = true;
-            } else {
-              const checked = MemoryEntrySchema(correction.entry);
-              if (!checked.ok) {
-                throw new SimulationError("simulation.invalid-input", {
-                  field: formatPath(checked.error.issues[0]?.path ?? []),
-                });
-              }
-              entry = checked.value;
-              entryId =
-                entry.kind in SINGLE_ENTRY_IDS
-                  ? SINGLE_ENTRY_IDS[entry.kind as keyof typeof SINGLE_ENTRY_IDS]
-                  : (correction.entryId ?? ids());
-            }
-            const placeId = findCorrectedPlace(messages, {
-              own: listOwnVersions(versions, characterId),
-              entryId,
-              characterId,
-            });
-            // Until a branch has a message of its own, the latest is one other branches share, and its own id stands
-            // for the place after it. Before a story's first message, the version's own id stands for "after no
-            // message": ids sort in the order they are made, so it sorts before every message written later, and no
-            // change to one discards it.
-            const afterMessageId =
-              ref.branchId !== FIRST_BRANCH_ID && (placeId ?? "") < ref.branchId ? ref.branchId : (placeId ?? id);
-            const version: MemoryVersion = {
-              id,
-              storyId: ref.storyId,
-              characterId,
-              entryId,
-              afterMessageId,
-              source: "user",
-              createdAt: now(),
-              entry,
-              ...(isDeleted ? { isDeleted: true } : {}),
-            };
-            if (!isDeleted) {
-              setEmbedderFailing(state, await embedVersions(embedder, [version], signal));
-            }
-            await storage.memory.add([version]);
-            return version;
-          });
-        } finally {
-          await refresh(state);
+      const [version] = await correct(ref, signal, ({ recall }) => {
+        const { characterId } = correction;
+        const { memory } = recall(characterId);
+        if ("isDeleted" in correction) {
+          const current = listEntries(memory).find(({ entryId }) => entryId === correction.entryId);
+          if (!current) {
+            throw new SimulationError("simulation.not-found");
+          }
+          return [{ characterId, entryId: current.entryId, entry: current.entry, isDeleted: true }];
         }
+        const entry = checkEntry(correction.entry);
+        const entryId =
+          entry.kind in SINGLE_ENTRY_IDS
+            ? SINGLE_ENTRY_IDS[entry.kind as keyof typeof SINGLE_ENTRY_IDS]
+            : (correction.entryId ?? ids());
+        return [{ characterId, entryId, entry, isDeleted: false }];
       });
+      return version!;
+    },
+
+    async proposeMemories(ref, messageId, signal) {
+      signal?.throwIfAborted();
+      const [{ story, persona, characters }, messages, versions] = await Promise.all([
+        loadPeople(ref),
+        storage.messages.list(ref),
+        storage.memory.list(ref),
+      ]);
+      const message = messages.find(({ id }) => id === messageId);
+      if (!message) {
+        throw new SimulationError("simulation.not-found");
+      }
+      const author = message.author === USER ? persona.name : characters.get(message.author)?.name;
+      const said = clip(author ? `${author}: ${message.text}` : message.text, PROPOSED_TEXT);
+      return story.cast
+        .filter(({ characterId }) => hasHeard(message, characterId))
+        .map(({ characterId }) => {
+          const memory = foldMemory(listOwnVersions(versions, characterId));
+          const episode = findEpisodeOf(message, memory)?.entry;
+          const isAlready = episode !== undefined && isPinned(episode);
+          return {
+            characterId,
+            text: episode?.text ?? said,
+            isPinned: isAlready,
+            isFull: !isAlready && listPins(memory).length >= PINS_MAX,
+          };
+        });
+    },
+
+    async remember(ref, { messageId, memories }, signal) {
+      await correct(ref, signal, ({ messages, recall }) => {
+        const message = messages.find(({ id }) => id === messageId);
+        if (messageId !== undefined && !message) {
+          throw new SimulationError("simulation.not-found");
+        }
+        return memories.map(({ characterId, text: written }) => {
+          const { memory } = recall(characterId);
+          const text = written.trim();
+          if (!text || (message && !hasHeard(message, characterId))) {
+            throw new SimulationError("simulation.invalid-input", { field: text ? "characterId" : "text" });
+          }
+          const known = message
+            ? findEpisodeOf(message, memory)
+            : memory.facts.find(({ entry }) => entry.text === text);
+          const entry: PinnableEntry = message
+            ? { ...NEW_EPISODE, messageIds: [message.id], ...known?.entry, kind: "episode", text }
+            : { ...known?.entry, kind: "fact", text };
+          return {
+            characterId,
+            entryId: known?.entryId ?? ids(),
+            entry: checkEntry(withPin(entry, true)),
+            isDeleted: false,
+          };
+        });
+      });
+    },
+
+    async listPinsFrom(ref, messageId, signal) {
+      signal?.throwIfAborted();
+      const [story, versions] = await Promise.all([storage.branches.getStory(ref), storage.memory.list(ref)]);
+      return (story?.cast ?? []).flatMap(({ characterId }) =>
+        listPins(foldMemory(listOwnVersions(versions, characterId)))
+          .filter(({ entry }) => entry.messageIds?.includes(messageId))
+          .map(({ entryId, entry }) => ({ characterId, entryId, entry })),
+      );
     },
 
     async reembed(ref, signal) {

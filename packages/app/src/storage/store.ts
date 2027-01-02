@@ -1,6 +1,8 @@
 import { createStore, StoreError, type Store, type StoreDriver } from "@codenhub/store";
 
-import { MemoryVersionSchema, type MemoryVersion } from "../memory/schema";
+import { entryKey, listLatest } from "../memory/order";
+import { isPinInForce, isPinnable } from "../memory/pins";
+import { MemoryVersionSchema, START, type MemoryEntry, type MemoryVersion } from "../memory/schema";
 import {
   BranchSchema,
   CharacterSchema,
@@ -224,11 +226,63 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     checkId(messageId);
     const store = memory(storyId);
     const versions = await listContents(store, storyId);
-    const places = (await readTree(storyId, versions)).tree.placesFrom(messageId);
+    const { tree, branches: kept } = await readTree(storyId, versions);
+    const places = tree.placesFrom(messageId);
+    const isDiscarded = ({ afterMessageId }: MemoryVersion) => places.has(afterMessageId);
+    // What the user pinned stands on its own once the messages behind it change. An entry pinned before this message
+    // keeps what they did to it since too, so what they unpinned or deleted does not come back.
+    const branchIds = kept.length > 0 ? kept.map(({ id }) => id) : [FIRST_BRANCH_ID];
+    const inForce = branchIds.flatMap((id) => listLatest(versions.filter(tree.path(id).holds)));
+    const before = versions.filter((version) => !isDiscarded(version));
+    const pinned = new Set([...inForce, ...before].filter(isPinInForce).map(entryKey));
     await deleteKeys(
       store,
-      versions.filter(({ afterMessageId }) => places.has(afterMessageId)).map(({ id }) => id),
+      versions
+        .filter((version) => isDiscarded(version) && !(version.source === "user" && pinned.has(entryKey(version))))
+        .map(({ id }) => id),
     );
+  }
+
+  /** Gives the memory kept at a message about to be deleted another place, and has no pin name it any more. */
+  async function detachMemory(storyId: string, messageId: string) {
+    const store = memory(storyId);
+    const versions = await listContents(store, storyId);
+    const { messages: listed, branches: kept, tree } = await readTree(storyId, versions);
+    const branchId = listed.find(({ id }) => id === messageId)?.branchId ?? FIRST_BRANCH_ID;
+    const before = tree.before(messageId) ?? START;
+    // A branch's first message comes after one that others share, where the branch's own id stands for its place.
+    const place = branchId !== FIRST_BRANCH_ID && before < branchId ? branchId : before;
+    const moving = versions.filter(({ afterMessageId }) => afterMessageId === messageId);
+    const instead = new Map<string, MemoryVersion>();
+    for (const version of moving) {
+      const moved = { ...version, afterMessageId: place };
+      for (const { id, through } of kept) {
+        const path = tree.path(id);
+        const start = [...through, id].find((own) => own > place);
+        if (!start || path.holds(version) || !path.holds(moved)) {
+          continue;
+        }
+        // This branch shares the new place and not the message, so it says at its own start what it knew instead.
+        const known = versions.filter(
+          (other) => entryKey(other) === entryKey(version) && other.afterMessageId < start && path.holds(other),
+        );
+        const stated = { ...(listLatest(known)[0] ?? { ...version, isDeleted: true }), afterMessageId: start };
+        instead.set(`${version.id}-${start}`, { ...stated, id: `${version.id}-${start}` });
+      }
+    }
+    await Promise.all([...instead.values()].map((version) => store.set(version.id, version)));
+    const changed = versions.flatMap((version) => {
+      const { entry, afterMessageId } = version;
+      const isMoving = afterMessageId === messageId;
+      const names = isPinnable(entry) && entry.messageIds?.includes(messageId);
+      if (!isMoving && !names) {
+        return [];
+      }
+      const messageIds = names ? entry.messageIds?.filter((id) => id !== messageId) : undefined;
+      const detached = names ? ({ ...entry, messageIds } as MemoryEntry) : entry;
+      return [{ ...version, afterMessageId: isMoving ? place : afterMessageId, entry: detached }];
+    });
+    await Promise.all(changed.map((version) => store.set(version.id, version)));
   }
 
   /** Deletes messages no branch shows, given in order, each after whatever follows it, with their memory. */
@@ -260,6 +314,7 @@ export function createStoreStorage({ driver: given }: { driver: StoreDriver }): 
     // Memory goes first: a failure in between leaves memory behind the messages, which the next reply's
     // catch-up repairs (docs/specs/simulation.md), never memory of a message that no longer exists.
     await discardFrom(storyId, messageId);
+    await detachMemory(storyId, messageId);
     const { messages: listed, branches: kept, tree } = await readTree(storyId);
     const before = tree.before(messageId);
     if ((await readContents(branches(storyId), storyId)).unreadable.length === 0) {

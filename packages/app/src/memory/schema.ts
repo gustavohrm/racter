@@ -15,7 +15,8 @@ import { CAST_MAX, ID, RelationshipSchema } from "../stories/schema";
 
 /*
  * A story's memory, as docs/specs/simulation.md#memory describes it: entries of several kinds, each stored as
- * versions that are added, and only their vectors are ever written again. ./order.ts says which is the latest.
+ * versions that are added. Only their vectors, and the message a deleted one leaves behind, are ever written again.
+ * ./order.ts says which is the latest.
  * Each kind below is one variant of `MemoryEntrySchema`, which adds the `kind` property that tells them apart.
  */
 
@@ -24,11 +25,18 @@ export const SHORT_TEXT_MAX = 2000;
 export const SUMMARY_TEXT_MAX = 20_000;
 export const PRESENT_ITEM_MAX = 200;
 export const PRESENT_MAX = 30;
+/** How many messages, or episodes, an entry names as what it came from. */
+export const ENTRY_IDS_MAX = 200;
+
+/** The place before a story's first message, for a version written after none: it sorts before every id. */
+export const START = "0";
 
 const SHORT_TEXT = string({ max: SHORT_TEXT_MAX });
-const IDS = array(ID, { max: 200 });
+const IDS = array(ID, { max: ENTRY_IDS_MAX });
 /** How much an episode mattered to the character, or how strongly it affected them, from 1 to 5. */
 const WEIGHT = number({ int: true, min: 1, max: 5 });
+/** Set on what the user pinned, which ./pins.ts reads. */
+const PIN = optional(boolean());
 
 export const SceneSchema = object({
   place: SHORT_TEXT,
@@ -78,10 +86,14 @@ export const EpisodeSchema = object({
   messageIds: IDS,
   importance: WEIGHT,
   intensity: WEIGHT,
+  isPinned: PIN,
 });
 
 export const FactSchema = object({
   text: SHORT_TEXT,
+  isPinned: PIN,
+  /** The messages a pinned one came from, oldest first; none when the user wrote it. */
+  messageIds: optional(IDS),
 });
 
 export const BeliefSchema = object({

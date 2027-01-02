@@ -1,6 +1,7 @@
 import type { IdSource } from "../ids";
 import { orderVersions } from "../memory/order";
 import { SINGLE_ENTRY_IDS, type MemoryVersion } from "../memory/schema";
+import { foldMemory, listPins, type Pin } from "./fold";
 
 /*
  * What a reflection reads and how its versions are written, as docs/specs/simulation.md#memory describes, with
@@ -31,6 +32,20 @@ export function memoryAtReply(
     ({ id, afterMessageId, source }) =>
       afterMessageId < replyId ||
       (afterMessageId === replyId && source === "user" && (sharedSince === undefined || id < sharedSince)),
+  );
+}
+
+/**
+ * What a reflection of the reply must not write again: what the user has pinned since they knew it then, which is
+ * from the place of the pin or from that of a message it came from. Memory done again after a change to an earlier
+ * message would otherwise hold a second copy of it. `sharedSince` is as for {@link memoryAtReply}.
+ */
+export function pinsAtReply(versions: readonly MemoryVersion[], replyId: string, sharedSince?: string): Pin[] {
+  const own = versions.filter(
+    ({ id, afterMessageId }) => sharedSince === undefined || id < sharedSince || afterMessageId < replyId,
+  );
+  return listPins(foldMemory(own)).filter(
+    ({ entry, version }) => version.afterMessageId <= replyId || entry.messageIds?.some((id) => id <= replyId),
   );
 }
 

@@ -50,6 +50,10 @@ export interface MessageItemProps {
   pastVersions?: { count: number; onOpen: () => void };
   /** The other characters who could give this reply in its place. */
   answerers?: readonly Person[];
+  /** Asks what of it is to be remembered for good, or is left out for one nobody in the story heard. */
+  onRemember?: (opener: HTMLButtonElement) => void;
+  /** Who just had it pinned, and the way to it in their memory. */
+  remembered?: { names: readonly string[]; onShow: (opener: HTMLButtonElement) => void };
   /** The record of the model that wrote it, or none when there is none to mark. */
   refusal?: MessageRefusal;
 }
@@ -95,6 +99,8 @@ export function MessageItem({
   steps,
   pastVersions,
   answerers = [],
+  onRemember,
+  remembered,
   refusal,
 }: MessageItemProps) {
   const t = useT();
@@ -307,6 +313,19 @@ export function MessageItem({
             {message.isFiltered ? <p className="message-note">{t("story.message.filtered")}</p> : null}
           </div>
           {steps}
+          {remembered ? (
+            <div className="message-note refusal-note">
+              <span>{t("story.remember.done", { names: i18n.formatList([...remembered.names]) })}</span>
+              <button
+                type="button"
+                onClick={(event) => {
+                  remembered.onShow(event.currentTarget);
+                }}
+              >
+                {t("story.remember.show")}
+              </button>
+            </div>
+          ) : null}
           {refusal?.isMarked ? (
             <div className="message-note refusal-note">
               <output>{t("story.message.refused", { refused: refusal.refused, replies: refusal.replies })}</output>
@@ -358,6 +377,16 @@ export function MessageItem({
               disabled={isBusy}
               onClick={onBranch}
             />
+            {onRemember ? (
+              <IconButton
+                icon="ic-phosphor-push-pin"
+                label={t("story.remember.title")}
+                disabled={isBusy}
+                onClick={(event) => {
+                  onRemember(event.currentTarget);
+                }}
+              />
+            ) : null}
             <IconButton
               ref={editButton}
               icon="ic-phosphor-pencil-simple"

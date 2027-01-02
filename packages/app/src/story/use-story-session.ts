@@ -31,6 +31,8 @@ export interface StorySession {
   failure: string | undefined;
   /** The registered code of that failure, such as `provider.invalid-request`, for what the screen offers. */
   failureCode: string | undefined;
+  /** Whose reply failed, when somebody was already to speak. */
+  failedCharacterId: string | undefined;
   /** Whether that failure cut a round short, which `retry` picks up. */
   isCutShort: boolean;
   status: StoryStatus | undefined;
@@ -106,7 +108,9 @@ export function useStorySession(branch: BranchRef, initial: StoryMessages): Stor
   const [{ messages, all }, setStored] = useState(initial);
   const versions = useMemo(() => groupVersions(all), [all]);
   const [reply, setReply] = useState<ReplyInProgress | undefined>(undefined);
-  const [failed, setFailed] = useState<{ message: string; code: string | null } | undefined>(undefined);
+  const [failed, setFailed] = useState<
+    { message: string; code: string | null; characterId: string | undefined } | undefined
+  >(undefined);
   const [isCutShort, setIsCutShort] = useState(false);
   const [status, setStatus] = useState<StoryStatus | undefined>(undefined);
   const controller = useRef<AbortController | undefined>(undefined);
@@ -140,9 +144,9 @@ export function useStorySession(branch: BranchRef, initial: StoryMessages): Stor
           setReply(next);
         }
       };
-      const fail = (error: unknown) => {
+      const fail = (error: unknown, characterId?: string) => {
         if (isCurrent()) {
-          setFailed(describe(error));
+          setFailed({ ...describe(error), characterId });
         }
       };
       setFailed(undefined);
@@ -177,7 +181,7 @@ export function useStorySession(branch: BranchRef, initial: StoryMessages): Stor
               show({ characterId: event.characterId, step: undefined, text });
               break;
             case "failed":
-              fail(event.error);
+              fail(event.error, event.characterId);
               if (isCurrent()) {
                 setIsCutShort(options.canRetry !== false);
               }
@@ -226,6 +230,7 @@ export function useStorySession(branch: BranchRef, initial: StoryMessages): Stor
     reply,
     failure: failed?.message,
     failureCode: failed?.code ?? undefined,
+    failedCharacterId: failed?.characterId,
     isCutShort,
     status,
     send: (said, onUnsent) =>

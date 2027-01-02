@@ -10,6 +10,10 @@ export const SIMULATION_ERROR_CODES = [
   "simulation.nothing-to-regenerate",
   /** The message or correction does not fit what storage keeps, such as a message over its length. */
   "simulation.invalid-input",
+  /** A character has as many pinned memories as they can, and would get one more. */
+  "simulation.too-many-pins",
+  /** What a character has pinned does not fit the model beside the rest of the story, and would without it. */
+  "simulation.pins-too-long",
 ] as const;
 export type SimulationErrorCode = (typeof SIMULATION_ERROR_CODES)[number];
 
