@@ -19,8 +19,6 @@ catalog:
   "@testing-library/react": 16.3.3
   "@testing-library/user-event": 14.6.15
   "@vitest/browser-playwright": 5.1.2
-  # Held at 7.1.4: later releases reach, through their gateway package, an @vercel/oidc 6 release the trust policy
-  # below refuses as a downgrade. Raise it once the latest release installs under the policy.
   ai: 7.1.22
   jsdom: 31.3.0
   playwright: 1.66.1
@@ -49,9 +47,10 @@ catalog:
 # Replaces a transitive version that a dependency pins exactly, for a fix the dependency has not shipped yet.
 # Each entry names the advisory and is removed once the dependency's own range includes the fix.
 overrides:
-  # GHSA-37g9-w4hg-h9qr: ws < 8.23.0 (memory exhaustion through unbounded pong replies). Wrangler's local
-  # runtime, miniflare, pins ws 8.21.0. Dev only: the deployed Worker has no ws.
-  "miniflare>ws": 8.23.1
+  # GHSA-25qv-j4h4-x525: ws < 8.23.4 (a WebSocket frame that blocks the process), and two before it,
+  # GHSA-w7p6-25gg-jppr and GHSA-37g9-w4hg-h9qr. Wrangler's local runtime, miniflare, pins an older ws. Dev only: the
+  # deployed Worker has no ws.
+  "miniflare>ws": 8.23.4
 
 # Supply-chain rules, applied to every install, local and in CI alike (docs/workspace.md, "Dependency installs").
 # Refuses a transitive dependency that resolves to a git repository or a tarball URL instead of the registry.
