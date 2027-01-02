@@ -29,7 +29,7 @@ export interface MessageItemProps {
   isNew: boolean;
   /** Whether a tap brought its actions out, which only a touch screen needs. */
   isPicked: boolean;
-  /** Whether the reader was brought here from the details; it takes the focus, and tells when it loses it. */
+  /** Whether the reader was brought here from a panel; it takes the focus, and tells when it loses it. */
   isShown: boolean;
   onLeave: () => void;
   onPick: () => void;
@@ -187,6 +187,7 @@ export function MessageItem({
       data-shown={isShown ? "" : undefined}
       onBlur={isShown ? onLeave : undefined}
       className={`message ${isUser ? "message-user" : "message-character"}`}
+      data-message={message.id}
       data-author={message.author}
       data-new={isNew ? "" : undefined}
       data-picked={isPicked ? "" : undefined}
