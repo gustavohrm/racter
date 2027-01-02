@@ -70,3 +70,12 @@ export function formatSpent(cost: number): string {
     ? t("models.record.you.underCent")
     : i18n.formatNumber(cost, { style: "currency", currency: "USD" });
 }
+
+/** What something small cost: in cents, and to its first digit where cents would round it to nothing. */
+export function formatCost(cost: number): string {
+  return i18n.formatNumber(cost, {
+    style: "currency",
+    currency: "USD",
+    ...(cost > 0 && cost < 0.01 ? { maximumSignificantDigits: 1 } : {}),
+  });
+}

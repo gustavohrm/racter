@@ -18,6 +18,7 @@ import { DetailsSection } from "./details-section";
 import { FactForm } from "./fact-form";
 import { MemoryEntryRow } from "./memory-entry";
 import type { MemoryCircle } from "./memory-fields";
+import { StoryCost } from "./story-cost";
 import { StorySetup } from "./story-setup";
 
 /** What the panel is divided into: how things stand, what is remembered, the last reply's reasons, and the setup. */
@@ -550,17 +551,20 @@ export function DetailsPanel({
         ) : null}
 
         {tab === "story" ? (
-          <StorySetup
-            story={story}
-            characters={characters}
-            persona={persona}
-            personOf={personOf}
-            model={model}
-            isReplying={activity === "replying"}
-            isDirecting={isDirecting}
-            onDirectingChange={onDirectingChange}
-            onChange={onStoryChange}
-          />
+          <>
+            <StorySetup
+              story={story}
+              characters={characters}
+              persona={persona}
+              personOf={personOf}
+              model={model}
+              isReplying={activity === "replying"}
+              isDirecting={isDirecting}
+              onDirectingChange={onDirectingChange}
+              onChange={onStoryChange}
+            />
+            <StoryCost storyId={branch.storyId} messages={messages} activity={activity} />
+          </>
         ) : null}
       </div>
     </div>
