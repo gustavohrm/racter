@@ -1,24 +1,26 @@
 import { useId } from "react";
 
-import { useT } from "../i18n";
 import type { Person } from "../stories/people";
 import { Avatar } from "../ui/avatar";
 
-/** Whose memory and thoughts the details show, one of the cast at a time. */
+/** One of the cast at a time, whose side of the story a panel shows. */
 export function CastPicker({
+  label,
+  isLabelHidden = false,
   people,
   value,
   onChange,
 }: {
+  label: string;
+  isLabelHidden?: boolean;
   people: readonly Person[];
   value: string;
-  onChange: (characterId: string) => void;
+  onChange: (id: string) => void;
 }) {
-  const t = useT();
   const name = useId();
   return (
     <fieldset className="cast-picker">
-      <legend className="visually-hidden">{t("story.details.whose")}</legend>
+      <legend className={isLabelHidden ? "visually-hidden" : "details-title"}>{label}</legend>
       <div className="chips">
         {people.map((person) => (
           <label key={person.id} className="chip">

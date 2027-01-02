@@ -1,5 +1,7 @@
 import type { Storage } from "../storage";
 import type { BranchRef } from "../stories/schema";
+import type { PastSearch } from "./past-panel";
+import type { Place, WayBack } from "./reading-place";
 
 /** What a branch does as it opens, which the screen that sent the player there asked for. */
 export interface Arrival {
@@ -7,6 +9,15 @@ export interface Arrival {
   isAnswerDue?: boolean;
   /** Keeps the list of branches in view, for somebody looking from one to the next. */
   isListOpen?: boolean;
+  /** What was being looked for in the past, and whether that stays in view. */
+  past?: PastSearch;
+  isPastOpen?: boolean;
+  /** A message to take the reader to. */
+  messageId?: string;
+  /** Where the reader had been reading in this branch. */
+  place?: Place;
+  /** Where they came from, to go back to. */
+  wayBack?: WayBack;
 }
 
 /*

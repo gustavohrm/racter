@@ -57,7 +57,7 @@ Every document in `docs/` is listed here. Adding, moving, or deleting one update
 | [Drafting](specs/drafting.md)                  | Writing any long text with the model's help.                                                                                                  |
 | [Branches](specs/branches.md)                  | Versions of a reply, branches, changing a past several branches share, and how a story with branches is read.                                 |
 | [Pinned memories](specs/pinned-memories.md)    | What a character must not forget.                                                                                                             |
-| [Finding the past](specs/past.md)              | Search, what one character heard, chapters, and open threads.                                                                                 |
+| [Finding the past](specs/past.md)              | Searching a story, what one character heard, and the links to a message and back.                                                             |
 | [Flashbacks](specs/flashbacks.md)              | Scenes set in the past, and what the characters know in them.                                                                                 |
 | [Write](specs/write.md)                        | A story as a book: the plan, scenes, the story's record, checking, and when long books count as proven.                                       |
 | [Play](specs/play.md)                          | A story as a visual novel: narration, choices, and what stays hidden.                                                                         |

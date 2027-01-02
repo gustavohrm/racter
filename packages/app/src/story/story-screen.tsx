@@ -39,7 +39,11 @@ import { buildMessageBrief } from "./message-brief";
 import { MessageItem } from "./message-item";
 import type { MessageRefusal } from "./message-item";
 import { MessageMarkdown } from "./message-markdown";
+import { EMPTY_SEARCH, PastPanel } from "./past-panel";
+import type { PastSearch } from "./past-panel";
 import { PresentDialog } from "./present-dialog";
+import { readPlace, returnToPlace } from "./reading-place";
+import type { WayBack } from "./reading-place";
 import { RememberDialog } from "./remember-dialog";
 import { VersionsDialog, VersionSteps } from "./reply-versions";
 import { StoryOpening } from "./story-opening";
@@ -114,7 +118,9 @@ export function StoryScreen({
   const [branches, setBranches] = useState(found);
   const [arrival] = useState(() => readArrival(storage, branch));
   /** What is beside the story, one thing at a time. */
-  const [panel, setPanel] = useState<"details" | "branches" | undefined>(arrival.isListOpen ? "branches" : undefined);
+  const [panel, setPanel] = useState<"details" | "past" | "branches" | undefined>(
+    arrival.isListOpen ? "branches" : arrival.isPastOpen ? "past" : undefined,
+  );
   const isPanelOpen = panel !== undefined;
   /** The branch held against the one being played. */
   const [comparedId, setComparedId] = useState<string | undefined>(undefined);
@@ -145,6 +151,8 @@ export function StoryScreen({
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const composer = useRef<ComposerHandle>(null);
   const panelHeading = useRef<HTMLHeadingElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const log = useRef<HTMLOListElement>(null);
   const aside = useRef<HTMLElement>(null);
   /** The button that opened the panel, which focus goes back to. */
   const panelOpener = useRef<HTMLButtonElement | undefined>(undefined);
@@ -154,8 +162,12 @@ export function StoryScreen({
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
   /** The reply whose versions are listed, as `replyOf` names it. */
   const [versionsOf, setVersionsOf] = useState<string | undefined>(undefined);
-  /** The message the details brought the reader to, until they move on. */
-  const [shownId, setShownId] = useState<string | undefined>(undefined);
+  /** The message a panel brought the reader to, until they move on. */
+  const [shownId, setShownId] = useState<string | undefined>(arrival.messageId);
+  /** Where that took them from, until they go back or play on. */
+  const [wayBack, setWayBack] = useState<WayBack | undefined>(arrival.wayBack);
+  /** What is looked for in the past, which is kept while its panel is closed. */
+  const [search, setSearch] = useState<PastSearch>(arrival.past ?? EMPTY_SEARCH);
   // The messages the story opened with stay still; the ones written since arrive.
   const [openedWith] = useState(() => new Set(initial.messages.map((message) => message.id)));
   const [models] = useModels();
@@ -165,7 +177,8 @@ export function StoryScreen({
     return { byId: new Map(all.map((use) => [use.id, use])), counts: countUses(all) };
   }, [uses]);
   const isNarrow = useMediaQuery("(max-width: 79.99rem)");
-  const { follow, isAway, jump } = useFollowBottom([messages, reply], scroll);
+  const isArrivingElsewhere = arrival.messageId !== undefined || arrival.place !== undefined;
+  const { follow, stay, isAway, jump } = useFollowBottom([messages, reply], scroll, isArrivingElsewhere);
 
   // The engine drops a direction for one reply with the reply that used it, so what is shown drops it too.
   const usedIds = messages.flatMap(({ usedDirections = [] }) => usedDirections.map(({ id }) => id));
@@ -176,6 +189,8 @@ export function StoryScreen({
   const library = useMemo(() => new Map(characters.map((character) => [character.id, character])), [characters]);
   const personOf = useMemo(() => createPeople(persona, library), [persona, library]);
   const castIds = story.cast.map(({ characterId }) => characterId);
+  // A character of another branch may not be in this one.
+  const past = castIds.includes(search.seenBy) ? search : { ...search, seenBy: USER };
   const cast = castIds.map(personOf);
   const activeIds = listActive(story.cast);
   const active = activeIds.map(personOf);
@@ -307,13 +322,20 @@ export function StoryScreen({
   useEffect(() => {
     // A form that opened with it has focus already.
     if (panel && panel !== shownPanel.current && !aside.current?.contains(document.activeElement)) {
-      panelHeading.current?.focus();
+      (searchBox.current ?? panelHeading.current)?.focus();
     }
     if (!panel && shownPanel.current) {
       panelOpener.current?.focus();
     }
     shownPanel.current = panel;
   }, [panel]);
+
+  useEffect(() => {
+    if (arrival.place) {
+      returnToPlace(scroll.current, arrival.place);
+      log.current?.focus({ preventScroll: true });
+    }
+  }, [arrival]);
 
   const closePanel = useCallback(() => {
     setPanel(undefined);
@@ -366,14 +388,69 @@ export function StoryScreen({
     }
   }, []);
 
-  async function send(said: { text: string; answerFrom?: string }, restore: () => void) {
+  /** Brings the reader to what is about to be written, which is where they are from then on. */
+  function playOn() {
+    setWayBack(undefined);
     follow();
+  }
+
+  /** Takes the reader to a message of this branch, and remembers where they were. */
+  function showMessage(messageId: string) {
+    // On a narrow screen the panel covers the story, so it makes way for it.
+    if (isNarrow) {
+      panelOpener.current = undefined;
+      closePanel();
+    }
+    // From one link to the next, the way back leads to where they were reading before the first.
+    if (!wayBack && isAway) {
+      setWayBack({ place: readPlace(scroll.current) });
+    }
+    stay();
+    setShownId(messageId);
+  }
+
+  /** Takes the reader to a message another branch holds. */
+  function showElsewhere(messageId: string, branchId: string) {
+    const from: WayBack = wayBack?.branchId
+      ? wayBack
+      : {
+          branchId: branch.branchId,
+          place: wayBack?.place ?? (isAway ? readPlace(scroll.current) : undefined),
+        };
+    const isReturning = from.branchId === branchId;
+    openBranch(
+      { storyId: story.id, branchId },
+      {
+        messageId,
+        wayBack: isReturning ? from.place && { place: from.place } : from,
+        past,
+        isPastOpen: !isNarrow,
+      },
+    );
+  }
+
+  /** Takes the reader back to where the first link took them from. */
+  function goBack({ branchId, place }: WayBack) {
+    setWayBack(undefined);
+    if (branchId !== undefined) {
+      openBranch({ storyId: story.id, branchId }, { place, past, isPastOpen: panel === "past" });
+      return;
+    }
+    stay();
+    if (!place || !returnToPlace(scroll.current, place)) {
+      jump();
+    }
+    log.current?.focus({ preventScroll: true });
+  }
+
+  async function send(said: { text: string; answerFrom?: string }, restore: () => void) {
+    playOn();
     setProblem(undefined);
     await withComposerFocus(() => session.send(said, restore));
   }
 
   async function carryOn(answerFrom?: string) {
-    follow();
+    playOn();
     setProblem(undefined);
     await withComposerFocus(() => session.carryOn(answerFrom));
   }
@@ -524,14 +601,14 @@ export function StoryScreen({
     }
   }
 
-  function toggleBranches(opener: HTMLButtonElement) {
+  function togglePanel(asked: "branches" | "past", opener: HTMLButtonElement) {
     panelOpener.current = opener;
-    if (panel === "branches") {
+    if (panel === asked) {
       closePanel();
       return;
     }
     setIsDirecting(false);
-    setPanel("branches");
+    setPanel(asked);
     // When each was played, and the ones another tab made.
     void reloadBranches();
   }
@@ -677,7 +754,7 @@ export function StoryScreen({
 
   async function regenerate(message: Message, answerFrom?: string) {
     setProblem(undefined);
-    follow();
+    playOn();
     await withComposerFocus(() => session.regenerate(message, answerFrom));
   }
 
@@ -804,7 +881,7 @@ export function StoryScreen({
         type="button"
         className={isStartDue ? "btn ghost sm" : "btn sm"}
         onClick={(event) => {
-          toggleBranches(event.currentTarget);
+          togglePanel("branches", event.currentTarget);
         }}
       >
         {t("story.branches.show")}
@@ -844,13 +921,22 @@ export function StoryScreen({
               aria-expanded={panel === "branches"}
               aria-controls="story-branches"
               onClick={(event) => {
-                toggleBranches(event.currentTarget);
+                togglePanel("branches", event.currentTarget);
               }}
             >
               <i className="ic-phosphor-git-branch" aria-hidden="true" />
               <span>{branchName}</span>
             </button>
           ) : null}
+          <IconButton
+            icon="ic-phosphor-magnifying-glass"
+            label={t("story.past.open")}
+            aria-expanded={panel === "past"}
+            aria-controls="story-past"
+            onClick={(event) => {
+              togglePanel("past", event.currentTarget);
+            }}
+          />
           <IconButton
             icon="ic-phosphor-sidebar-simple"
             className="story-toggle"
@@ -874,7 +960,7 @@ export function StoryScreen({
 
           <UnreadableNotice kind="story" storyId={story.id} />
 
-          <ol className="story-log" role="log" aria-label={t("story.log")}>
+          <ol ref={log} className="story-log" role="log" aria-label={t("story.log")} tabIndex={-1}>
             {messages.map((message, index) => (
               <MessageItem
                 // One row for a reply, whichever version it shows, so moving between them keeps the focus.
@@ -1042,20 +1128,49 @@ export function StoryScreen({
         </div>
 
         <div className="story-foot">
-          <button
-            type="button"
-            className="jump"
-            data-shown={isAway ? "" : undefined}
-            tabIndex={isAway ? 0 : -1}
-            aria-hidden={!isAway}
-            onClick={jump}
-          >
-            <i className="ic-phosphor-arrow-down" aria-hidden="true" />
-            {t("story.jump")}
-          </button>
+          <div className="jumps">
+            {wayBack ? (
+              <button
+                type="button"
+                className="jump"
+                data-shown=""
+                data-back=""
+                onClick={() => {
+                  goBack(wayBack);
+                }}
+              >
+                <i className="ic-phosphor-arrow-u-up-left" aria-hidden="true" />
+                <span>
+                  {wayBack.branchId === undefined
+                    ? t("story.past.back")
+                    : t("story.past.backTo", {
+                        name: nameBranch(
+                          branches.find(({ id }) => id === wayBack.branchId) ?? { id: wayBack.branchId, name: "" },
+                          all,
+                        ),
+                      })}
+                </span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="jump"
+              data-shown={isAway ? "" : undefined}
+              tabIndex={isAway ? 0 : -1}
+              aria-hidden={!isAway}
+              onClick={() => {
+                setWayBack(undefined);
+                jump();
+              }}
+            >
+              <i className="ic-phosphor-arrow-down" aria-hidden="true" />
+              {t("story.jump")}
+            </button>
+          </div>
           <Composer
             ref={composer}
             storyId={story.id}
+            isReading={isArrivingElsewhere}
             personaName={personaName}
             background={isWorking && !isReplying ? t("story.behind.working") : undefined}
             aside={
@@ -1156,6 +1271,37 @@ export function StoryScreen({
           }}
         />
       ) : null}
+      {panel === "past" ? (
+        <>
+          <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closePanel} />
+          <aside ref={aside} id="story-past" className="details" aria-labelledby="story-past-heading">
+            <div className="details-head">
+              <h2 id="story-past-heading" ref={panelHeading} tabIndex={-1}>
+                {t("story.past.title")}
+              </h2>
+              <IconButton icon="ic-phosphor-x" label={t("story.past.close")} tip="" onClick={closePanel} />
+            </div>
+            <PastPanel
+              branch={branch}
+              branches={branches}
+              messages={messages}
+              all={all}
+              cast={cast}
+              personOf={personOf}
+              search={past}
+              onSearch={setSearch}
+              box={searchBox}
+              onShow={(messageId, branchId) => {
+                if (branchId === branch.branchId) {
+                  showMessage(messageId);
+                } else {
+                  showElsewhere(messageId, branchId);
+                }
+              }}
+            />
+          </aside>
+        </>
+      ) : null}
       {panel === "branches" ? (
         <>
           <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={closePanel} />
@@ -1199,7 +1345,15 @@ export function StoryScreen({
               </h2>
               <IconButton icon="ic-phosphor-x" label={t("story.details.close")} tip="" onClick={closePanel} />
             </div>
-            {isShared ? <CastPicker people={cast} value={insideId} onChange={setInsideId} /> : null}
+            {isShared ? (
+              <CastPicker
+                label={t("story.details.whose")}
+                isLabelHidden
+                people={cast}
+                value={insideId}
+                onChange={setInsideId}
+              />
+            ) : null}
             <DetailsPanel
               branch={branch}
               story={story}
@@ -1215,14 +1369,7 @@ export function StoryScreen({
                 setRemembered(undefined);
                 setDetailsNotice(t(`story.details.${done}`));
               }}
-              onShowMessage={(messageId) => {
-                // On a narrow screen the details cover the story, so they make way for it.
-                if (isNarrow) {
-                  panelOpener.current = undefined;
-                  closePanel();
-                }
-                setShownId(messageId);
-              }}
+              onShowMessage={showMessage}
               onStoryChange={change}
               isDirecting={isDirecting}
               onDirectingChange={setIsDirecting}

@@ -62,6 +62,8 @@ export interface MemoryEntryRowProps {
   onSave: (entry: MemoryEntry) => Promise<boolean>;
   /** What was said just before a grudge began, and the way to it in the story. */
   origin?: { text: string; onShow: () => void };
+  /** Takes the reader to the message it comes from, or is left out for one that comes from none. */
+  onShowSource?: () => void;
   /** Pins the entry or takes the pin off, and is left out for one that cannot be pinned. */
   onPin?: (isPinned: boolean) => Promise<unknown>;
   /** Deletes the entry, or is left out for one that is not stored and so cannot be deleted. */
@@ -69,7 +71,16 @@ export interface MemoryEntryRowProps {
 }
 
 /** One thing the character remembers, as the user can read it, change it, or delete it. */
-export function MemoryEntryRow({ entry, circle, label, origin, onSave, onPin, onDelete }: MemoryEntryRowProps) {
+export function MemoryEntryRow({
+  entry,
+  circle,
+  label,
+  origin,
+  onShowSource,
+  onSave,
+  onPin,
+  onDelete,
+}: MemoryEntryRowProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
@@ -248,6 +259,14 @@ export function MemoryEntryRow({ entry, circle, label, origin, onSave, onPin, on
             </p>
           ) : null}
           <div className="memory-actions">
+            {onShowSource ? (
+              <IconButton
+                icon="ic-phosphor-chat-text"
+                label={t("story.details.showSourceEntry", { label })}
+                tip={t("story.details.showSource")}
+                onClick={onShowSource}
+              />
+            ) : null}
             {onPin ? (
               <IconButton
                 ref={pinButton}

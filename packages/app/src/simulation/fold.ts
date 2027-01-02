@@ -16,6 +16,8 @@ export interface CurrentEntry<TKind extends MemoryKind = MemoryKind> {
   version: MemoryVersion;
   /** The message the entry's first version was written after, which places it in the story. */
   firstAfterMessageId: string;
+  /** Who wrote the first version: a reflection, or the user. */
+  firstSource: MemoryVersion["source"];
 }
 
 /** A value a fact held before it changed. */
@@ -98,7 +100,8 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
     if (version.isDeleted) {
       continue;
     }
-    const current = { entryId, version, firstAfterMessageId: first.get(entryId)!.afterMessageId };
+    const { afterMessageId: firstAfterMessageId, source: firstSource } = first.get(entryId)!;
+    const current = { entryId, version, firstAfterMessageId, firstSource };
     const { entry } = version;
     switch (entry.kind) {
       case "scene":

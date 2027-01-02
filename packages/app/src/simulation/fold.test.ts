@@ -39,6 +39,14 @@ describe("foldMemory", () => {
     expect(memory.facts[0]).toMatchObject({ firstAfterMessageId: "02", version: { id: "V2" } });
   });
 
+  it("keeps who wrote an entry first, whoever changed it since", () => {
+    const memory = foldMemory([
+      fact("V1", "lamp", "The lamp is broken.", { source: "reflect" }),
+      fact("V2", "lamp", "The lamp is mended.", { source: "user" }),
+    ]);
+    expect(memory.facts[0]).toMatchObject({ firstSource: "reflect", version: { source: "user" } });
+  });
+
   it("leaves out an entry whose latest version deletes it", () => {
     const memory = foldMemory([
       fact("V1", "lamp", "The lamp is broken."),

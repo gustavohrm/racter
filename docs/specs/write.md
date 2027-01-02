@@ -84,7 +84,12 @@ The next scene waits for it, as a reply waits for its character's reflection. If
 
 The record is what is true in the book, whoever knows it: who people are and what state they are in, places, objects and who has them, what happened when, and the summary of each chapter. Every entry names the passage it comes from, and keeps its earlier values, as [a fact](simulation.md#memory) does. The brief, the check, and the co-writer read it. No character ever does.
 
-Only a book has one. Characters' memories cannot stand in for it: they disagree, they are wrong about things, and nobody remembers what nobody saw.
+A book has two more lists in [Past](past.md), both from the record:
+
+- **Chapters,** each with its summary and its scenes, to open any of them.
+- **Open threads,** such as a letter nobody has asked about since chapter 1, with the scene each comes from, oldest first. The author can close one by hand.
+
+Only a book has a record. Characters' memories cannot stand in for it: they disagree, they are wrong about things, and nobody remembers what nobody saw.
 
 When a chat becomes a book, the record is written from what was already said, before the first scene. How many requests that takes is said first. Going back to Chat or Play leaves the record as it stood, and it catches up if the story becomes a book again.
 

@@ -38,6 +38,7 @@ interface StoredEntry {
   entry: MemoryEntry;
   /** The message it was first remembered after. */
   firstAfterMessageId: string;
+  firstSource: "reflect" | "user";
 }
 
 export interface DetailsPanelProps {
@@ -186,10 +187,18 @@ export function DetailsPanel({
               item.entry.kind === "grudge"
                 ? findOrigin(messages, characterId, item.entry.person, item.firstAfterMessageId)
                 : undefined;
+            const source = origin ? undefined : findSource(item);
             return (
               <MemoryEntryRow
                 key={item.entryId}
                 entry={item.entry}
+                onShowSource={
+                  source === undefined
+                    ? undefined
+                    : () => {
+                        onShowMessage(source);
+                      }
+                }
                 circle={circle}
                 label={label}
                 origin={
@@ -217,6 +226,26 @@ export function DetailsPanel({
         )}
       </ul>
     );
+  }
+
+  /** The message of this branch that an entry comes from, or nothing for what the player wrote themselves. */
+  function findSource({ entry, firstAfterMessageId, firstSource }: StoredEntry): string | undefined {
+    if (entry.kind === "summary") {
+      return undefined;
+    }
+    const episodes =
+      entry.kind === "episode" || entry.kind === "fact"
+        ? [entry]
+        : "episodeIds" in entry
+          ? (memory?.episodes ?? [])
+              .filter(({ entryId }) => entry.episodeIds.includes(entryId))
+              .map((episode) => episode.entry)
+          : [];
+    const sources = [
+      ...episodes.flatMap(({ messageIds = [] }) => messageIds),
+      ...(firstSource === "user" ? [] : [firstAfterMessageId]),
+    ];
+    return sources.find((source) => messages.some((message) => message.id === source));
   }
 
   const character = characters.find((candidate) => candidate.id === characterId);

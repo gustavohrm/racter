@@ -20,6 +20,8 @@ export interface ComposerHandle {
 
 export interface ComposerProps {
   storyId: string;
+  /** Whether the story opens on something to read, so the box leaves the focus there. */
+  isReading: boolean;
   /** The name the user plays under, which the empty box invites them to write as. */
   personaName: string;
   /** What the character is doing in the background, shown in place of the hint, or `undefined`. */
@@ -69,6 +71,7 @@ export interface ComposerCast {
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
   {
     storyId,
+    isReading,
     personaName,
     background,
     aside,
@@ -105,10 +108,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   // Opening a story is asking to write in it. A touch screen would answer with its keyboard over the story.
   useEffect(() => {
-    if (!isTouch) {
+    if (!isTouch && !isReading) {
       box.current?.focus({ preventScroll: true });
     }
-  }, [isTouch]);
+  }, [isTouch, isReading]);
 
   const hasText = text.trim().length > 0;
   const canSend = (!isReplying || cast !== undefined) && !disabledNote && hasText;
