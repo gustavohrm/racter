@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, extname, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
@@ -111,8 +111,6 @@ export function findDeployProblems(files: { path: string; size: number }[]): str
 export function embeddings(): Plugin {
   const ortDist = findOrtDist();
   let files: ServedFile[] = [];
-  let outDir = "";
-  let building = false;
 
   return {
     name: "racter:embeddings",
@@ -124,10 +122,6 @@ export function embeddings(): Plugin {
         // Transformers.js is imported dynamically inside the worker, which needs a worker that can split chunks.
         worker: { format: "es" },
       };
-    },
-    configResolved(config) {
-      outDir = resolve(config.root, config.build.outDir);
-      building = config.command === "build";
     },
     async buildStart() {
       await downloadModel();
@@ -165,12 +159,9 @@ export function embeddings(): Plugin {
         this.emitFile({ type: "asset", fileName, source });
       }
     },
-    async closeBundle() {
-      if (!building) {
-        return;
-      }
-
-      const problems = findDeployProblems(await listFiles(outDir));
+    // Not `closeBundle`, which also runs after a failed build, when its error would replace the real one.
+    async writeBundle({ dir }) {
+      const problems = findDeployProblems(await listFiles(dir!));
 
       if (problems.length > 0) {
         throw new Error(`The build cannot be deployed:\n${problems.join("\n")}`);
