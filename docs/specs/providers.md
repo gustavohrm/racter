@@ -121,6 +121,8 @@ Every failure a provider reports is a `ProviderError` with one of these kinds, a
 
 A failure the provider's own filter caused says that instead, whatever its kind: "The provider's content filter refused the request. Change what you wrote, or pick another model."
 
+A request that had no key to go with says that instead of `auth`'s message, since nothing was sent: "No key is saved in this browser, so nothing was sent. Connect OpenRouter in Settings, then try again." In a story, both of these come with a link to Settings, which on a phone is nowhere else on the screen.
+
 OpenRouter answers a key that reached its own limit with the status it also uses for a refused key and for filtered text (403), so Racter tells the three apart by the details that come with it.
 
 ## Contract

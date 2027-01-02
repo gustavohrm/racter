@@ -46,6 +46,14 @@ describe("toAppError", () => {
     },
   );
 
+  it("says no key is saved, rather than that one was refused, when none was sent", () => {
+    const error = toAppError(new ProviderError({ provider: "openrouter", kind: "auth", isKeyMissing: true }));
+
+    expect(error.type).toBe("known");
+    expect(error.message).toMatch(/No key is saved/);
+    expect(error.message).not.toMatch(/refused/);
+  });
+
   it("names both reasons a key stops paying, its account and its own limit", () => {
     const error = toAppError(new ProviderError({ provider: "openrouter", kind: "quota" }));
 
