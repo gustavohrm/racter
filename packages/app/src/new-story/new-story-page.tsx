@@ -204,6 +204,7 @@ function NewStoryForm({
         await storage.messages.put({
           id: messageId,
           storyId,
+          parentId: null,
           author: opener.id,
           heardBy: castIds.filter((id) => id !== opener.id),
           text: opening,

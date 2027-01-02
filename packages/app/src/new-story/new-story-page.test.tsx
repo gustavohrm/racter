@@ -7,7 +7,7 @@ import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
 import { character, persona, story } from "../storage/fixtures";
-import { CAST_MAX, MODEL_ID_MAX } from "../stories/schema";
+import { CAST_MAX, MODEL_ID_MAX, firstBranch } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { NewStoryPage } from "./new-story-page";
@@ -127,7 +127,7 @@ describe("starting a story", () => {
       modelId: "acme/sonnet",
       title: "",
     });
-    await expect(services.storage.messages.list(saved!.id)).resolves.toMatchObject([
+    await expect(services.storage.messages.list(firstBranch(saved!.id))).resolves.toMatchObject([
       { author: "c1", heardBy: [], text: "See that sail?" },
     ]);
     await expect(services.preferences.getNextModelId()).resolves.toBe("acme/sonnet");
@@ -170,7 +170,7 @@ describe("starting a story", () => {
 
     await screen.findByText("the story");
     const [saved] = await services.storage.stories.list();
-    await expect(services.storage.messages.list(saved!.id)).resolves.toEqual([]);
+    await expect(services.storage.messages.list(firstBranch(saved!.id))).resolves.toEqual([]);
   });
 
   it("asks for a model when none is chosen, and saves nothing", async () => {
@@ -242,7 +242,7 @@ describe("a story of several", () => {
       relations: "Old rivals.",
       talk: "lot",
     });
-    await expect(services.storage.messages.list(saved!.id)).resolves.toMatchObject([
+    await expect(services.storage.messages.list(firstBranch(saved!.id))).resolves.toMatchObject([
       { author: "c2", heardBy: ["c1"], text: "See that sail?" },
     ]);
   });

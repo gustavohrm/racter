@@ -8,7 +8,7 @@ import { useServices } from "../services";
 import type { CharacterMemory, StoryChange, StoryStatus } from "../simulation";
 import { createInitialEmotions, listChanges, parseAppraisal } from "../simulation";
 import type { Person } from "../stories/people";
-import type { Character, Message, Persona, Relationship, Story } from "../stories/schema";
+import type { BranchRef, Character, Message, Persona, Relationship, Story } from "../stories/schema";
 import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
@@ -36,6 +36,8 @@ interface StoredEntry {
 }
 
 export interface DetailsPanelProps {
+  /** The branch being played, the same object for as long as it is. */
+  branch: BranchRef;
   story: Story;
   /** Whose memory and thoughts it shows. */
   characterId: string;
@@ -69,6 +71,7 @@ export interface DetailsPanelProps {
  * next reply reads it; replies already written do not change.
  */
 export function DetailsPanel({
+  branch,
   story,
   characterId,
   characters,
@@ -91,7 +94,6 @@ export function DetailsPanel({
   /** Nothing until the memory of the character now picked has been read, never that of the one before. */
   const memory = read?.characterId === characterId ? read.memory : undefined;
   const [problem, setProblem] = useState<string | undefined>(undefined);
-  const storyId = story.id;
   const [round, setRound] = useState(0);
   const [query, setQuery] = useState("");
   const id = useId();
@@ -100,7 +102,7 @@ export function DetailsPanel({
     let isCurrent = true;
     async function load() {
       try {
-        const current = await engine.readMemory(storyId, characterId);
+        const current = await engine.readMemory(branch, characterId);
         if (isCurrent) {
           setRead({ characterId, memory: current });
         }
@@ -114,7 +116,7 @@ export function DetailsPanel({
     return () => {
       isCurrent = false;
     };
-  }, [engine, storyId, characterId, messages, activity, round]);
+  }, [engine, branch, characterId, messages, activity, round]);
 
   async function correct(
     correction: { entryId?: string; entry: MemoryEntry } | { entryId: string; isDeleted: true },
@@ -122,7 +124,7 @@ export function DetailsPanel({
   ) {
     setProblem(undefined);
     try {
-      await engine.correctMemory(storyId, { characterId, ...correction });
+      await engine.correctMemory(branch, { characterId, ...correction });
       setRound((current) => current + 1);
       onChanged(done);
       return true;

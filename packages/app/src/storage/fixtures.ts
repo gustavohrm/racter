@@ -1,5 +1,13 @@
 import type { MemoryVersion } from "../memory/schema";
-import type { Character, Message, ModelUse, Persona, Story } from "../stories/schema";
+import {
+  settingsOf,
+  type Branch,
+  type Character,
+  type Message,
+  type ModelUse,
+  type Persona,
+  type Story,
+} from "../stories/schema";
 import type { SavedKey } from "./types";
 
 export function character(overrides: Partial<Character> = {}): Character {
@@ -46,6 +54,19 @@ export function story(overrides: Partial<Story> = {}): Story {
     modelId: "test/model",
     createdAt: 2,
     updatedAt: 3,
+    ...overrides,
+  };
+}
+
+export function branch(overrides: Partial<Branch> = {}): Branch {
+  return {
+    id: "03",
+    storyId: "A",
+    name: "",
+    through: [],
+    ...settingsOf(story()),
+    createdAt: 2,
+    playedAt: 3,
     ...overrides,
   };
 }

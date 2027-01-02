@@ -10,7 +10,7 @@ import { ErrorAlert } from "../ui/error-alert";
 
 type UnreadableNoticeProps =
   | { kind: "stories" | "characters" | "personas" | "uses"; storyId?: undefined }
-  /** The messages and the memory of one story. */
+  /** The branches, the messages, and the memory of one story. */
   | { kind: "story"; storyId: string };
 
 /**
@@ -27,11 +27,12 @@ export function UnreadableNotice({ kind, storyId }: UnreadableNoticeProps) {
     if (kind !== "story") {
       return storage[kind].listUnreadable();
     }
-    const [messages, memory] = await Promise.all([
+    const [branches, messages, memory] = await Promise.all([
+      storage.branches.listUnreadable(storyId),
       storage.messages.listUnreadable(storyId),
       storage.memory.listUnreadable(storyId),
     ]);
-    return [...messages, ...memory];
+    return [...branches, ...messages, ...memory];
   }, [storage, kind, storyId]);
   const [unreadable, reload] = useResource(load);
   const [problem, setProblem] = useState<string | undefined>(undefined);

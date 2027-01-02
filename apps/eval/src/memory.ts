@@ -17,7 +17,7 @@ import {
   type StoryEngineOptions,
 } from "@racter/app/simulation";
 import { createStoreStorage } from "@racter/app/storage";
-import { USER, type Message } from "@racter/app/stories/schema";
+import { USER, firstBranch, type Message } from "@racter/app/stories/schema";
 
 import type { Probe, Transcript } from "./data.ts";
 import { EvalError, hash, missing, readJson, save } from "./files.ts";
@@ -180,13 +180,13 @@ export async function buildMemory(session: Session, file: string): Promise<Memor
     if (message.author === USER) {
       continue;
     }
-    const status = await engine.catchUp(STORY);
+    const status = await engine.catchUp(firstBranch(STORY));
     if (status.isEmbedderFailing || status.isMemoryBehind) {
       throw new EvalError("Cannot cache incomplete memory. Check the local embedding model.");
     }
     /* oxlint-enable no-await-in-loop */
   }
-  const versions = await storage.memory.list(STORY);
+  const versions = await storage.memory.list(firstBranch(STORY));
   await save(file, { versions, digest: hash([basename(file), versions]) });
   return versions;
 }
@@ -273,7 +273,7 @@ export async function probeReply(session: Session & { memory: MemoryVersion[] },
   const replies: Message[] = [];
   const wanted = probe.speakers?.length ?? 1;
   try {
-    for await (const event of engine.send(STORY, { text: probe.message, answerFrom: probe.to })) {
+    for await (const event of engine.send(firstBranch(STORY), { text: probe.message, answerFrom: probe.to })) {
       if (event.type === "failed") {
         throw event.error;
       }
@@ -286,7 +286,7 @@ export async function probeReply(session: Session & { memory: MemoryVersion[] },
     }
   } finally {
     guarded.close();
-    await engine.whenIdle(STORY);
+    await engine.whenIdle(firstBranch(STORY));
   }
   if (refusal) {
     throw refusal;

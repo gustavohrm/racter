@@ -1,5 +1,6 @@
 import { ProviderError, type ModelInfo, type TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
+import { orderVersions } from "../memory/order";
 import type { Embedding, MemoryEntry, MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { SINGLE_ENTRY_IDS } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
@@ -59,6 +60,8 @@ export interface ReflectionInput {
    * theirs. It moves their feelings and memory, but no count of their replies.
    */
   isQuiet?: boolean;
+  /** Where what it works out is written, when not after the last message. */
+  place?: string;
   /** The character's memory as it stands before this reflection. */
   versions: readonly MemoryVersion[];
   values: SimulationValues;
@@ -132,7 +135,7 @@ export async function embedVersions(
  * The entries Reflect is offered to revise, at most `limit`: those the exchange's words point to, then those
  * changed most recently, in the order they were first written so their references read in story order.
  */
-function selectRevisable<T extends { entry: { text: string }; version: { id: string } }>(
+function selectRevisable<T extends { entry: { text: string }; version: MemoryVersion }>(
   entries: readonly T[],
   exchange: readonly Message[],
   limit: number,
@@ -151,14 +154,12 @@ function selectRevisable<T extends { entry: { text: string }; version: { id: str
       .slice(0, Math.floor(limit * RELEVANT_SHARE))
       .map(({ index }) => index),
   );
-  const byChange = entries
-    .map((item, index) => ({ id: item.version.id, index }))
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-  for (const { index } of byChange) {
+  const indexOf = new Map(entries.map(({ version }, index) => [version, index]));
+  for (const version of orderVersions([...indexOf.keys()]).reverse()) {
     if (chosen.size >= limit) {
       break;
     }
-    chosen.add(index);
+    chosen.add(indexOf.get(version)!);
   }
   return entries.filter((_, index) => chosen.has(index));
 }
@@ -415,7 +416,7 @@ export async function workOutReflection(
     ),
   );
   const knownGrudges = listKnownGrudges(memory);
-  const writer = createVersionWriter(deps, cast, reply.id);
+  const writer = createVersionWriter(deps, cast, input.place ?? reply.id);
 
   const reflect = async () => {
     const { reference, task } = writeReflectTask(cast, {

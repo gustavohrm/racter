@@ -1,4 +1,15 @@
-import { array, boolean, check, number, object, oneOf, optional, string, type Infer } from "@codenhub/validation";
+import {
+  array,
+  boolean,
+  check,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  type Infer,
+} from "@codenhub/validation";
 
 /*
  * The records docs/specs/stories.md defines, as schemas. Every value read from storage is checked against
@@ -145,8 +156,8 @@ export const DirectionSchema = object({
 });
 export type Direction = Infer<typeof DirectionSchema>;
 
-export const StorySchema = object({
-  id: ID,
+/** How a story is played, which each of its branches keeps for itself. */
+const SettingsShape = {
   /** Who the model plays, in the order they joined; at least one of them is not set aside, so somebody answers. */
   cast: array(
     CastMemberSchema,
@@ -154,10 +165,6 @@ export const StorySchema = object({
     check((cast) => new Set(cast.map(({ characterId }) => characterId)).size === cast.length),
     check((cast) => cast.some(({ isSetAside }) => !isSetAside)),
   ),
-  personaId: ID,
-  /** Empty means the names of the cast are shown instead. */
-  title: string({ max: TITLE_MAX }),
-  scenario: LONG_TEXT,
   /** How the cast know each other, which is all a character is told about the others, so it holds no secret. */
   relations: optional(LONG_TEXT),
   /** Whoever else turns up, with no mind of their own. The one speaking voices them, and everyone reads it. */
@@ -173,11 +180,81 @@ export const StorySchema = object({
     ),
   ),
   modelId: string({ min: 1, max: MODEL_ID_MAX }),
+};
+
+export const StorySchema = object({
+  id: ID,
+  personaId: ID,
+  /** Empty means the names of the cast are shown instead. */
+  title: string({ max: TITLE_MAX }),
+  scenario: LONG_TEXT,
+  /** As the branch last played has them. Each branch's own are in its {@link BranchSchema}, if the story has any. */
+  ...SettingsShape,
+  /** The branch last played, which opening the story returns to. Left out, it is the first. */
+  lastBranchId: optional(ID),
   createdAt: TIME,
   /** Moves with every message, so the most recently played story lists first. */
   updatedAt: TIME,
 });
 export type Story = Infer<typeof StorySchema>;
+
+/** The branch every story starts with, which has no record of its own until the story has another. */
+export const FIRST_BRANCH_ID = "first";
+/** How many branches a story can have split off from, one from the other. */
+export const BRANCH_DEPTH_MAX = 1000;
+
+/** One course a story takes, as docs/specs/branches.md describes. It shares everything before its split point. */
+export const BranchSchema = object({
+  /** Sorts after the message it split off at, so it also names the place right after it, in this branch alone. */
+  id: ID,
+  storyId: ID,
+  /** Empty on the first branch until it gets one. */
+  name: string({ max: TITLE_MAX }),
+  /** Its latest message. Left out when it has none. */
+  latestId: optional(ID),
+  /** The message it split off at. Left out on the first branch, and once nothing before the split is left. */
+  splitId: optional(ID),
+  /** The branches its path runs through before it, oldest first, other than the first. */
+  through: array(ID, { max: BRANCH_DEPTH_MAX }),
+  ...SettingsShape,
+  createdAt: TIME,
+  playedAt: TIME,
+});
+export type Branch = Infer<typeof BranchSchema>;
+
+/** A story as one of its branches tells it, which is how everything that plays or shows one names it. */
+export interface BranchRef {
+  storyId: string;
+  branchId: string;
+}
+
+export function firstBranch(storyId: string): BranchRef {
+  return { storyId, branchId: FIRST_BRANCH_ID };
+}
+
+/** The branch a story opens on. */
+export function lastBranch({ id, lastBranchId }: Pick<Story, "id" | "lastBranchId">): BranchRef {
+  return { storyId: id, branchId: lastBranchId ?? FIRST_BRANCH_ID };
+}
+
+/** What a branch keeps for itself, out of a story or another branch. */
+export function settingsOf({
+  cast,
+  relations,
+  sideCharacters,
+  talk,
+  directions,
+  modelId,
+}: Story | Branch): Pick<Story, keyof typeof SettingsShape> {
+  return {
+    cast,
+    ...(relations === undefined ? {} : { relations }),
+    ...(sideCharacters === undefined ? {} : { sideCharacters }),
+    ...(talk === undefined ? {} : { talk }),
+    ...(directions === undefined ? {} : { directions }),
+    modelId,
+  };
+}
 
 /** What the pipeline kept about how a reply was decided, for the details panel. */
 export const ThoughtsSchema = object({
@@ -189,8 +266,18 @@ export const ThoughtsSchema = object({
 export type Thoughts = Infer<typeof ThoughtsSchema>;
 
 export const MessageSchema = object({
+  /** Sorts after the message before it. */
   id: ID,
   storyId: ID,
+  /**
+   * The message before it, or `null` on a story's first. Left out on one from before branches existed, which
+   * follows the one before it on the first branch.
+   */
+  parentId: optional(nullable(ID)),
+  /** The branch it was written on. Left out on the first. */
+  branchId: optional(ID),
+  /** The first version of the same reply, on each of the others. */
+  versionOf: optional(ID),
   /** {@link USER}, or the character who said it. */
   author: ID,
   /** The characters who heard it, besides the one who said it. The user reads every message. */

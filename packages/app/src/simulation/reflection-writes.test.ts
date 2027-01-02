@@ -62,7 +62,7 @@ describe("planReflectionWrites", () => {
     expect(memory.facts.map(({ entry }) => entry.text)).toEqual(["The lamp is lit."]);
   });
 
-  it("writes nothing for an entry the user corrected after the reply", () => {
+  it("leaves an entry the user corrected after the reply as they corrected it", () => {
     const versions = [fact("v1", "a", "m4", "Corrected.", "user")];
 
     const writes = plan(versions, [
@@ -73,12 +73,31 @@ describe("planReflectionWrites", () => {
     expect(foldMemory([...versions, ...writes.flat()]).facts.map(({ entry }) => entry.text)).toEqual(["Corrected."]);
   });
 
-  it("writes a corrected emotional state again after its own, which marks the reply reflected", () => {
+  it("leaves a corrected emotional state as it is, and still marks the reply reflected", () => {
     const versions = [emotions("v1", "m4", "Corrected", "user")];
 
     const writes = plan(versions, [emotions("w1", REPLY, "Replayed", "reflect")]);
 
-    expect(writes.map((batch) => batch.map(({ source }) => source))).toEqual([["reflect"], ["user"]]);
+    expect(writes.map((batch) => batch.map(({ id }) => id))).toEqual([["w1"]]);
     expect(foldMemory([...versions, ...writes.flat()]).emotions?.entry.mood).toBe("Corrected");
+  });
+
+  it("brings a replaced entry back after the reply, and never over what the user corrected since", () => {
+    const versions = [
+      fact("v1", "a", "m1", "The lamp is lit.", "user"),
+      fact("v2", "a", REPLY, "The lamp is out.", "reflect"),
+      fact("v3", "b", REPLY, "A gull came.", "reflect"),
+    ];
+
+    const [replaced] = plan(versions, [emotions("w1", REPLY, "Calm", "reflect")]);
+
+    expect(replaced).toMatchObject([
+      { entryId: "a", afterMessageId: REPLY, source: "reflect", createdAt: 99 },
+      { entryId: "b", afterMessageId: REPLY, source: "reflect", isDeleted: true },
+    ]);
+    const corrected = fact("v4", "a", "m4", "The lamp is gone.", "user");
+    expect(foldMemory([...versions, corrected, ...(replaced ?? [])]).facts.map(({ entry }) => entry.text)).toEqual([
+      "The lamp is gone.",
+    ]);
   });
 });

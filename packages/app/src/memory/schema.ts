@@ -15,7 +15,7 @@ import { CAST_MAX, ID, RelationshipSchema } from "../stories/schema";
 
 /*
  * A story's memory, as docs/specs/simulation.md#memory describes it: entries of several kinds, each stored as
- * versions that are added and never rewritten. A step reads each entry's latest version.
+ * versions that are added, and only their vectors are ever written again. ./order.ts says which is the latest.
  * Each kind below is one variant of `MemoryEntrySchema`, which adds the `kind` property that tells them apart.
  */
 

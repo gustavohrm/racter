@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Direction, Message } from "../stories/schema";
 import { PIPELINE_VERSIONS } from "./engine";
 import {
+  STORY,
   STORY_ID,
   appraisal,
   collect,
@@ -23,8 +24,8 @@ const forMara: Direction = { id: "2", text: SAD, characterId: "M" };
 const once: Direction = { id: "3", text: LEAVE, isOnce: true };
 
 async function play(playground: Playground, said: string | { text: string; answerFrom: string } = "Hello.") {
-  const events = await collect(playground.engine.send(STORY_ID, said));
-  await playground.engine.whenIdle(STORY_ID);
+  const events = await collect(playground.engine.send(STORY, said));
+  await playground.engine.whenIdle(STORY);
   return events;
 }
 
@@ -35,8 +36,7 @@ const requestsNamed = ({ provider }: Playground, name: RecordedRequest["name"]) 
 const notesOf = (playground: Playground, name: RecordedRequest["name"]) =>
   requestsNamed(playground, name).at(-1)!.messages.at(-1)!.content;
 
-const latestMessage = async ({ storage }: Playground): Promise<Message> =>
-  (await storage.messages.list(STORY_ID)).at(-1)!;
+const latestMessage = async ({ storage }: Playground): Promise<Message> => (await storage.messages.list(STORY)).at(-1)!;
 
 const directionsOf = async ({ storage }: Playground) => (await storage.stories.get(STORY_ID))!.directions;
 
@@ -220,11 +220,11 @@ describe("a direction for the next reply only", () => {
     const playground = await createPlayground({ others: [mara()], story: { directions: [once, mine] } });
     await play(playground, { text: "Keeper?", answerFrom: "C" });
 
-    await collect(playground.engine.regenerate(STORY_ID, undefined, "M"));
+    await collect(playground.engine.regenerate(STORY, undefined, "M"));
     expect(notesOf(playground, "speak")).toContain(LEAVE);
     expect(notesOf(playground, "speak")).not.toContain("He whistles.");
 
-    await collect(playground.engine.regenerate(STORY_ID, undefined, "C"));
+    await collect(playground.engine.regenerate(STORY, undefined, "C"));
     expect(notesOf(playground, "speak")).toContain("He whistles.");
     expect((await latestMessage(playground)).usedDirections).toEqual([once, mine]);
     expect(await directionsOf(playground)).toEqual([]);
@@ -234,8 +234,8 @@ describe("a direction for the next reply only", () => {
     const playground = await createPlayground();
     await play(playground);
 
-    await playground.engine.updateStory(STORY_ID, () => ({ directions: [once] }));
-    await collect(playground.engine.regenerate(STORY_ID));
+    await playground.engine.updateStory(STORY, () => ({ directions: [once] }));
+    await collect(playground.engine.regenerate(STORY));
 
     expect(notesOf(playground, "speak")).toContain(LEAVE);
     expect(await directionsOf(playground)).toEqual([]);

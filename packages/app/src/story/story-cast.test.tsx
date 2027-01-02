@@ -7,7 +7,7 @@ import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
 import { createStepProvider, mara, STORY_ID, turn, type StepProvider } from "../simulation/fixtures";
 import { character, message, persona, story, version } from "../storage/fixtures";
-import { USER, type Message, type Story } from "../stories/schema";
+import { USER, firstBranch, type Message, type Story } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices } from "../test/services";
 import { StoryPage } from "./story-page";
@@ -63,7 +63,7 @@ async function setup(options: { messages?: Message[]; story?: Partial<Story>; pr
 const box = () => screen.findByRole("textbox", { name: "Your message" });
 const log = () => screen.getByRole("log", { name: "The story so far" });
 const saved = async ({ storage }: ReturnType<typeof createTestServices>) =>
-  (await storage.messages.list(STORY_ID)).map(({ author, text }) => [author, text]);
+  (await storage.messages.list(firstBranch(STORY_ID))).map(({ author, text }) => [author, text]);
 
 async function openDetails(tab?: string) {
   await userEvent.click(await screen.findByRole("button", { name: "Details" }));
@@ -208,7 +208,7 @@ describe("who heard a message", () => {
   it("is corrected, after saying how many replies are reflected on again", async () => {
     const { services } = await setup({ messages: [OPENING, QUESTION, ANSWER] });
     await screen.findByRole("log");
-    await services.engine.whenIdle(STORY_ID);
+    await services.engine.whenIdle(firstBranch(STORY_ID));
 
     const [, question] = within(log()).getAllByRole("listitem");
     await userEvent.click(within(question!).getByRole("button", { name: /^Edit/ }));
@@ -220,7 +220,7 @@ describe("who heard a message", () => {
     expect(within(question!).getByRole("button", { name: /^Edit/ })).toHaveFocus();
     expect(dialogs.confirm).toHaveBeenCalledOnce();
     expect(dialogs.confirm.mock.calls[0]![0]).toMatch(/^1 reply is/);
-    expect((await services.storage.messages.list(STORY_ID))[1]!.heardBy).toEqual(["M"]);
+    expect((await services.storage.messages.list(firstBranch(STORY_ID)))[1]!.heardBy).toEqual(["M"]);
   });
 
   it("is found while editing the message, and leaves its text as it was being written", async () => {
@@ -253,7 +253,7 @@ describe("who heard a message", () => {
     await waitFor(() => {
       expect(dialogs.confirm).toHaveBeenCalled();
     });
-    expect((await services.storage.messages.list(STORY_ID))[1]!.heardBy).toEqual(["C", "M"]);
+    expect((await services.storage.messages.list(firstBranch(STORY_ID)))[1]!.heardBy).toEqual(["C", "M"]);
     expect(within(question!).getByRole("checkbox", { name: "Keeper" })).not.toBeChecked();
   });
 });
@@ -266,7 +266,7 @@ describe("the details of a cast", () => {
   it("open on who spoke last, and show one memory at a time", async () => {
     const { services } = await setup({ messages: [OPENING, QUESTION, ANSWER] });
     await screen.findByRole("log");
-    await services.engine.whenIdle(STORY_ID);
+    await services.engine.whenIdle(firstBranch(STORY_ID));
     const at = { afterMessageId: ANSWER.id };
     await services.storage.memory.add([
       version({ ...at, id: "0-1", entryId: "one", characterId: "C", entry: { kind: "fact", text: "The oil is low." } }),
@@ -310,7 +310,7 @@ describe("the details of a cast", () => {
     await userEvent.click(within(panel).getByRole("button", { name: "Save" }));
 
     await waitFor(async () => {
-      const { emotions } = await services.engine.readMemory(STORY_ID, "C");
+      const { emotions } = await services.engine.readMemory(firstBranch(STORY_ID), "C");
       expect(emotions?.entry.relationships.map(({ person, levels: { trust } }) => [person, trust])).toEqual([
         [USER, 0],
         ["M", -2],

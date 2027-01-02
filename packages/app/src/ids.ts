@@ -1,5 +1,10 @@
-/** Makes ids that sort, as text, in the order they were made, so a store's sorted keys list records in order. */
-export type IdSource = () => string;
+/**
+ * Makes ids that sort, as text, in the order they were made, so a store's sorted keys list records in order.
+ *
+ * With `after`, the id also sorts after that one, which a clock that was ahead, as on another device, may have
+ * made: a message must always sort after the one it follows.
+ */
+export type IdSource = (after?: string) => string;
 
 const TIME_LENGTH = 10;
 const RANDOM_LENGTH = 12;
@@ -7,6 +12,7 @@ const RANDOM_LENGTH = 12;
 // numbers and read without ambiguity.
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const BASE = ALPHABET.length;
+const ID_LENGTH = TIME_LENGTH + RANDOM_LENGTH;
 
 export interface IdSourceOptions {
   /** Milliseconds since the epoch. */
@@ -44,8 +50,8 @@ export function createIdSource({ now, fillRandom }: IdSourceOptions): IdSource {
   let lastTime = -1;
   let lastRandom: number[] = [];
 
-  return () => {
-    const time = Math.max(now(), lastTime);
+  const next = (earliest: number) => {
+    const time = Math.max(now(), lastTime, earliest);
     if (time === lastTime) {
       lastRandom = increment(lastRandom);
     } else {
@@ -58,6 +64,25 @@ export function createIdSource({ now, fillRandom }: IdSourceOptions): IdSource {
     }
     return encodeTime(time) + lastRandom.map((digit) => ALPHABET.charAt(digit)).join("");
   };
+  return (after = "") => {
+    const id = next(0);
+    if (id > after) {
+      return id;
+    }
+    const time = decodeTime(after.slice(-ID_LENGTH));
+    // One no source made cannot be followed by time, but whatever extends it sorts after it.
+    return time === undefined ? `${after}${id}` : `${after.slice(0, -ID_LENGTH)}${next(time + 1)}`;
+  };
+}
+
+/** The time an id was made at, or `undefined` for one no source made. */
+function decodeTime(id: string): number | undefined {
+  const digits = [...id].map((char) => ALPHABET.indexOf(char));
+  if (digits.length !== ID_LENGTH || digits.includes(-1)) {
+    return undefined;
+  }
+  const time = digits.slice(0, TIME_LENGTH).reduce((sum, digit) => sum * BASE + digit, 0);
+  return time < BASE ** TIME_LENGTH - 1 ? time : undefined;
 }
 
 function increment(digits: number[]): number[] {

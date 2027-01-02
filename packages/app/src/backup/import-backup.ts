@@ -1,12 +1,11 @@
 import type { IdSource } from "../ids";
-import type { MemoryVersion } from "../memory/schema";
 import type { Preferences } from "../preferences";
 import type { Storage } from "../storage/types";
-import type { Message, Story } from "../stories/schema";
+import type { Branch, Message, Story } from "../stories/schema";
 import type { Backup, StoryContents } from "./format";
 import { renamePeople } from "./rename-people";
 
-type Library = Pick<Storage, "characters" | "personas" | "stories" | "messages" | "memory" | "uses">;
+type Library = Pick<Storage, "characters" | "personas" | "stories" | "branches" | "messages" | "memory" | "uses">;
 
 /** What an import did. */
 export interface ImportResult {
@@ -126,46 +125,50 @@ function textOf(record: object): string {
 /** Whether one of these stories is the same as the given one in everything but its id. */
 async function hasStory(storage: Library, candidates: readonly Story[], given: StoryContents): Promise<boolean> {
   const text = textOf(given.story);
-  const contents = textOfContents(given.messages, given.memory);
+  const contents = textOfContents(given);
   for (const { id } of candidates.filter((story) => textOf(story) === text)) {
     // Only a story with the same record gets here, which is one or none.
     // oxlint-disable-next-line no-await-in-loop
-    const [messages, memory] = await Promise.all([storage.messages.list(id), storage.memory.list(id)]);
-    if (textOfContents(messages, memory) === contents) {
+    const [branches, messages, memory] = await Promise.all([
+      storage.branches.list(id),
+      storage.messages.listAll(id),
+      storage.memory.listAll(id),
+    ]);
+    if (textOfContents({ branches, messages, memory }) === contents) {
       return true;
     }
   }
   return false;
 }
 
-function textOfContents(messages: readonly Message[], memory: readonly MemoryVersion[]): string {
+function textOfContents({ branches = [], messages, memory }: Omit<StoryContents, "story">): string {
   const latest = new Map<string, string>();
   const versions: string[] = [];
   for (const version of memory.toSorted(byId)) {
     const text = textOf({ ...version, storyId: undefined, createdAt: undefined, embedding: undefined });
     const entry = JSON.stringify([version.characterId, version.entryId]);
-    // Opening a story computes missing vectors, which repeats each version with one and changes nothing in it.
+    // Computing vectors again used to repeat each version with a new one, which changed nothing in it.
     if (latest.get(entry) !== text) {
       versions.push(text);
       latest.set(entry, text);
     }
   }
-  return JSON.stringify([
-    messages.toSorted(byId).map((message) => [message.id, textOf({ ...message, storyId: undefined })]),
-    versions,
-  ]);
+  const textOfEach = (records: readonly (Branch | Message)[]) =>
+    records.toSorted(byId).map((record) => [record.id, textOf({ ...record, storyId: undefined })]);
+  return JSON.stringify([textOfEach(branches), textOfEach(messages), versions]);
 }
 
 function byId(a: { id: string }, b: { id: string }): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-async function writeStory(storage: Library, id: string, { story, messages, memory }: StoryContents) {
+async function writeStory(storage: Library, id: string, { story, branches = [], messages, memory }: StoryContents) {
   // No story has this id. What one deleted halfway left behind would otherwise become part of this one.
   await storage.stories.delete(id);
   try {
     await Promise.all(messages.map((message) => storage.messages.put({ ...message, storyId: id })));
     await storage.memory.add(memory.map((version) => ({ ...version, storyId: id })));
+    await Promise.all(branches.map((branch) => storage.branches.put({ ...branch, storyId: id })));
     // Last, so that a story is never listed with parts missing.
     await storage.stories.put({ ...story, id });
   } catch (error) {

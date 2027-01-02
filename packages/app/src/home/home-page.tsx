@@ -9,6 +9,7 @@ import { noteLibraryChange } from "../shell/use-library";
 import { createPeople } from "../stories/people";
 import type { Character, Message, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
+import { findOpenBranch } from "../story/find-open-branch";
 import { confirmChange, confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
@@ -40,7 +41,7 @@ export function HomePage() {
     ]);
     const [latest] = stories;
     // Only one story's messages are read: a long story is a thousand of them, and a library is many stories.
-    const messages = latest ? await storage.messages.list(latest.id) : [];
+    const messages = latest ? await storage.messages.list((await findOpenBranch(storage, latest)).branch) : [];
     return {
       stories,
       characters,

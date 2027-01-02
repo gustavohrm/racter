@@ -1,5 +1,5 @@
 import type { MemoryVersion } from "../memory/schema";
-import type { Message, Story } from "../stories/schema";
+import type { Branch, Message, Story } from "../stories/schema";
 
 /**
  * Requires an id that storage can use in a key, whose parts a colon separates.
@@ -17,13 +17,23 @@ export function checkId(id: string): string {
 export function checkStory(story: Story): void {
   checkId(story.id);
   checkId(story.personaId);
+  checkId(story.lastBranchId ?? "");
   story.cast.forEach(({ characterId }) => checkId(characterId));
+}
+
+/** Requires the same of every id in a branch. */
+export function checkBranch({ id, storyId, latestId, splitId, through, cast }: Branch): void {
+  [id, storyId, latestId ?? "", splitId ?? "", ...through].forEach(checkId);
+  cast.forEach(({ characterId }) => checkId(characterId));
 }
 
 /** Requires the same of every id in a message. */
 export function checkMessage(message: Message): void {
   checkId(message.id);
   checkId(message.storyId);
+  checkId(message.parentId ?? "");
+  checkId(message.branchId ?? "");
+  checkId(message.versionOf ?? "");
   checkId(message.author);
   message.heardBy.forEach(checkId);
 }

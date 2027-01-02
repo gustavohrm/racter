@@ -7,6 +7,7 @@ import { useResource } from "../services/use-resource";
 import { ErrorAlert } from "../ui/error-alert";
 import { Link } from "../ui/link";
 import { Loading } from "../ui/loading";
+import { findOpenBranch } from "./find-open-branch";
 import { StoryScreen } from "./story-screen";
 
 /** The story screen at `/stories/:storyId`: reads the story and what it needs, and says so when it is not there. */
@@ -15,16 +16,17 @@ export function StoryPage() {
   const { storyId = "" } = useParams();
   const { storage } = useServices();
   const load = useCallback(async () => {
-    const story = await storage.stories.get(storyId);
-    if (!story) {
+    const stored = await storage.stories.get(storyId);
+    if (!stored) {
       return undefined;
     }
+    const { branch, story } = await findOpenBranch(storage, stored);
     const [characters, persona, messages] = await Promise.all([
       storage.characters.list(),
       storage.personas.get(story.personaId),
-      storage.messages.list(story.id),
+      storage.messages.list(branch),
     ]);
-    return { story, characters, persona, messages };
+    return { branch, story, characters, persona, messages };
   }, [storage, storyId]);
   const [data, reload] = useResource(load);
 
@@ -52,8 +54,15 @@ export function StoryPage() {
       </div>
     );
   }
-  const { story, characters, persona, messages } = data.value;
+  const { branch, story, characters, persona, messages } = data.value;
   return (
-    <StoryScreen key={story.id} story={story} characters={characters} persona={persona} initialMessages={messages} />
+    <StoryScreen
+      key={`${branch.storyId}:${branch.branchId}`}
+      branch={branch}
+      story={story}
+      characters={characters}
+      persona={persona}
+      initialMessages={messages}
+    />
   );
 }
