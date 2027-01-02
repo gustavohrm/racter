@@ -1,7 +1,7 @@
 import { CAST_MAX, type CastMember, type Character, type Persona } from "./schema";
 
 /*
- * Who may be in a story's cast, as docs/specs/stories.md#stories sets it: at most `CAST_MAX`, nobody twice, no
+ * Who may be in a story's cast, as docs/specs/casts.md#the-cast sets it: at most `CAST_MAX`, nobody twice, no
  * name shared with each other or the persona, and nobody ever removed, only set aside.
  */
 
