@@ -2,12 +2,22 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   // An assets-only Worker: Cloudflare serves the build and runs no code of ours. Every request to a provider
   // goes from the browser to the provider, never through here (docs/architecture.md, "Hosting").
-  "name": "racter",
+  //
+  // The top level is a copy anyone hosts, at the workers.dev address of their own account: `deploy:own`.
+  "name": "racter-own",
   "compatibility_date": "2026-11-01",
-  "routes": [{ "pattern": "racter.app", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     // The app routes in the browser, so an unknown path gets index.html rather than a 404.
     "not_found_handling": "single-page-application",
+  },
+  "env": {
+    // The public Racter, which only its maintainer can deploy: `deploy`.
+    "production": {
+      "name": "racter",
+      "workers_dev": false,
+      "routes": [{ "pattern": "racter.app", "custom_domain": true }],
+    },
   },
 }

@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 scope: Which model providers Racter supports, how users connect a key and pick models, how replies stream, and what each failure tells the user.
 ---
 
@@ -14,7 +14,7 @@ Racter brings the interface; the user brings the model, the key, and the bill. T
 | ---------- | ------------ | ------------------------------------------------------------------------------------------------------- |
 | OpenRouter | `openrouter` | One key and one bill for most models from most labs, each with its price listed. The only one, for now. |
 
-OpenAI, Anthropic, and Google directly come after the first release, behind the same contract, as the [roadmap](../roadmap.md) records. They do not change what a story feels like, and every model they serve is also reachable through OpenRouter, so they wait while the stories are built. Rejected: all four in the first release, which the first version of this spec had: four key checks, four sets of failures, and four providers to check by hand before each release, for no story that plays better.
+OpenAI, Anthropic, and Google directly come after the first stable release, behind the same contract, as the [roadmap](../roadmap.md) records. They do not change what a story feels like, and every model they serve is also reachable through OpenRouter, so they wait while the stories are built. Rejected: all four from the start, which the first version of this spec had: four key checks, four sets of failures, and four providers to check by hand before each release, for no story that plays better.
 
 The list in code lives with the provider contract in `packages/app/src/ai/`, once it exists. [Architecture](../architecture.md#providers) records how providers are reached and why through the AI SDK.
 
