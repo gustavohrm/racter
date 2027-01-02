@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 scope: Keeping stories from being lost: the backup reminder, installing, the notice in Safari, exporting to a file, and importing one.
 ---
 
@@ -12,7 +12,7 @@ A story exists in one browser and nowhere else. This document owns what lowers t
 
 A story is lost for good when the browser drops it, and nothing warns of that beforehand. Three things lower the risk:
 
-- **A backup reminder:** one line on Home when something was played since the last backup and that was over a week ago, or over a week since the first story when there was none. It offers **Download backup**, and **Later**, which waits another week. Settings can make it monthly or turn it off. Rejected: a reminder on a fixed day whether or not anything was played, which teaches people to dismiss it.
+- **A backup reminder:** one line on Home when something was played since the last backup and that was over a week ago, or over a week since the first story when there was none. It offers **Download backup**, which saves [everything](#export-and-import) after saying what the file holds, and **Later**, which waits another week. Settings can make it monthly or turn it off. Exporting everything from Settings counts as a backup, and exporting one story does not. The time noted is from before the file was made, so what is played meanwhile counts as played since. Racter cannot see whether the browser kept the file. Rejected: a reminder on a fixed day whether or not anything was played, which teaches people to dismiss it.
 - **Installing:** Racter can be added to a phone's home screen or a computer's apps, as [Architecture](../architecture.md#installing) describes.
 - **A notice in Safari:** Safari [deletes a site's data](https://webkit.org/tracking-prevention/) after seven days of use without a tap, click, or key press on that site. Apps on the Home Screen are exempt, and keep their data apart from Safari's. So on an iPhone or iPad, Racter says this before the first story, while there is nothing to move. Somebody with stories already is told to back up, install, and then import.
 
@@ -21,7 +21,7 @@ A story is lost for good when the browser drops it, and nothing warns of that be
 A story exists in one browser, and the browser may drop it. A file is the copy that does not depend on either.
 
 - **One story,** from its menu: the story with all its branches, messages, and memory, and the cast and persona it uses.
-- **Everything,** from Settings: every story, character, persona, and Scenario, the preferences, and the record of what each model did.
+- **Everything,** from Settings: every story, character, persona, and Scenario, the preferred and favorite models, and the record of what each model did. How often to be reminded of a backup, and when the last one was made, stay with the browser they are about.
 - **Never the key.** A file is made to be moved and shared, and a key in it would be spent by whoever finds it. All exports say that the key is left out, and that the file is not encrypted: anyone who has it can read the histories in it.
 - **A record that cannot be read is left out,** and the export says how many were, so that one damaged message never stands between a player and a copy of the rest. Rejected: refusing to export until everything can be read, since the player can do nothing about it, and a damaged browser is when a copy is needed most.
 - **The file is plain JSON,** with the records as they are stored. Rejected: compressing it, which would save a few megabytes on a file nobody sends often, and could no longer be opened and read without Racter.

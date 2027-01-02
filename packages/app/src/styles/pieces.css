@@ -100,6 +100,23 @@
   align-items: center;
   gap: 0.25rem;
 }
+/* What goes at the end of these rows is wide, so it goes under the text where both do not fit. */
+.backup-line,
+.sheet-row:has(> .sheet-end > .select) {
+  flex-wrap: wrap;
+}
+:is(.backup-line, .sheet-row:has(> .sheet-end > .select)) > .sheet-end {
+  margin-inline-start: auto;
+}
+.sheet-row:has(> .sheet-end > .select) > .sheet-text {
+  flex-basis: 12rem;
+}
+.backup-text {
+  flex: 1 1 12rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
 .sheet-row > i {
   flex: none;
   color: var(--color-quiet);

@@ -1,2 +1,2 @@
-export { createPreferences } from "./preferences";
-export type { Preferences } from "./preferences";
+export { BACKUP_REMINDERS, createPreferences } from "./preferences";
+export type { BackupReminder, Preferences } from "./preferences";

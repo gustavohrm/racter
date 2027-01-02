@@ -1,7 +1,9 @@
+export { downloadBackup } from "./download-backup";
 export { BACKUP_ERROR_CODES } from "./errors";
 export type { BackupErrorCode } from "./errors";
 export { exportEverything, exportStory } from "./export-backup";
 export { BACKUP_MAX_BYTES } from "./format";
+export { isBackupDue } from "./is-backup-due";
 export { importBackup } from "./import-backup";
 export type { ImportResult } from "./import-backup";
 export { nameFile } from "./name-file";

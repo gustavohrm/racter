@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 scope: What goes where, the boundaries between the shared app and its hosts, and the decisions behind providers, storage, embeddings, errors, routing, hosting, accounts and paid use, and the desktop host.
 ---
 
@@ -71,11 +71,11 @@ Using a ChatGPT or Claude plan instead of an API key is planned for the desktop 
 
 Everything Racter keeps goes through `@codenhub/store`: characters, personas, Scenarios, stories with their branches, messages, memory, [record](specs/write.md#the-storys-record), and [talk with the co-writer](specs/co-writer.md#what-is-stored), the record of what each model did, and the saved key on its IndexedDB driver, and what is small and read at startup, on its `localStorage` driver. That is three groups, each under a key of its own:
 
-| Key                   | Holds                                                                                                                                                                            | Owner                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                                                                                 | `acceptance`, one record.                                                                    |
-| `racter:preferences:` | The default model for a new story (`nextModelId`), the models marked as favorites (`favoriteModelIds`), and how often to be reminded of a backup and when the last one was made. | [Providers](specs/providers.md#models) and [Backups](specs/backups.md#keeping-stories-safe). |
-| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                                                                                   | [Shared presentation](#shared-presentation).                                                 |
+| Key                   | Holds                                                                                                                                                                                                                                                                       | Owner                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `racter:consent:`     | When the user accepted the [age gate and disclaimer](specs/content.md#age-gate).                                                                                                                                                                                            | `acceptance`, one record.                                                                    |
+| `racter:preferences:` | The default model for a new story (`nextModelId`), the models marked as favorites (`favoriteModelIds`), how often to be reminded of a backup (`backupReminder`), when the last one was made (`lastBackupAt`), and when the reminder was last put off (`backupPostponedAt`). | [Providers](specs/providers.md#models) and [Backups](specs/backups.md#keeping-stories-safe). |
+| `racter:theme`        | Light or dark, written by `@codenhub/theme`, which the pre-paint script reads.                                                                                                                                                                                              | [Shared presentation](#shared-presentation).                                                 |
 
 A preference that is missing, unreadable, or fails its schema reads as not chosen, never as an error: the interface falls back to its default.
 

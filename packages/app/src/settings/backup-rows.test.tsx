@@ -1,3 +1,4 @@
+import { StoreError } from "@codenhub/store";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -46,6 +47,38 @@ it("exports everything to a file named for the day, after saying it is not encry
   const [file, name] = saveFile.mock.calls[0]!;
   expect(name).toMatch(/^racter-everything-2023-11-1\d\.json$/);
   expect(await file.text()).toBe(await (await exportEverything(services)).file.text());
+  expect(await services.preferences.getLastBackupAt()).toBe(services.now());
+});
+
+it("keeps how often to remind, weekly until chosen", async () => {
+  const { services } = renderScreen(<SettingsPage />);
+  const choice = screen.getByRole("combobox", { name: "Backup reminder" });
+  await waitFor(() => {
+    expect(choice).toBeEnabled();
+  });
+  expect(choice).toHaveDisplayValue("Every week");
+
+  await userEvent.selectOptions(choice, "Every month");
+
+  await waitFor(() => {
+    expect(choice).toHaveDisplayValue("Every month");
+  });
+  expect(await services.preferences.getBackupReminder()).toBe("monthly");
+});
+
+it("says why a choice of reminder was not kept, and shows the one that still holds", async () => {
+  const services = createTestServices();
+  vi.spyOn(services.preferences, "setBackupReminder").mockRejectedValue(new StoreError("store.write_failed"));
+  renderScreen(<SettingsPage />, { services });
+  const choice = screen.getByRole("combobox", { name: "Backup reminder" });
+  await waitFor(() => {
+    expect(choice).toBeEnabled();
+  });
+
+  await userEvent.selectOptions(choice, "Never");
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(choice).toHaveDisplayValue("Every week");
 });
 
 it("says how many records an export left out", async () => {
