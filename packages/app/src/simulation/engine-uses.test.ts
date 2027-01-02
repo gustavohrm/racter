@@ -141,17 +141,16 @@ describe("what a story records of its model", () => {
     expect((await usesOf(playground))[0]).toEqual({ ...REPLY, kind: "unanswered", cost: APPRAISAL_COST });
   });
 
-  it("records a reply written again as another one, and moves the message to it", async () => {
+  it("records a reply written again as another one, each named by its own message", async () => {
     const playground = await createPlayground();
-    const first = lastEvent(await collect(playground.engine.send(STORY, "Hello."))) as { message: { id: string } };
+    const first = lastEvent(await collect(playground.engine.send(STORY, "Hello."))) as { message: { useId?: string } };
     const second = lastEvent(await collect(playground.engine.regenerate(STORY))) as {
-      message: { id: string; useId?: string };
+      message: { useId?: string };
     };
 
     const uses = await playground.storage.uses.list();
     expect(uses).toHaveLength(2);
-    expect(second.message.id).toBe(first.message.id);
-    expect(second.message.useId).toBe(uses[1]?.id);
+    expect([first.message.useId, second.message.useId]).toEqual(uses.map(({ id }) => id));
   });
 
   it("keeps the reply when the record cannot be written, and logs only the failure's code", async () => {

@@ -220,11 +220,11 @@ describe("a direction for the next reply only", () => {
     const playground = await createPlayground({ others: [mara()], story: { directions: [once, mine] } });
     await play(playground, { text: "Keeper?", answerFrom: "C" });
 
-    await collect(playground.engine.regenerate(STORY, undefined, "M"));
+    await collect(playground.engine.regenerate(STORY, undefined, { answerFrom: "M" }));
     expect(notesOf(playground, "speak")).toContain(LEAVE);
     expect(notesOf(playground, "speak")).not.toContain("He whistles.");
 
-    await collect(playground.engine.regenerate(STORY, undefined, "C"));
+    await collect(playground.engine.regenerate(STORY, undefined, { answerFrom: "C" }));
     expect(notesOf(playground, "speak")).toContain("He whistles.");
     expect((await latestMessage(playground)).usedDirections).toEqual([once, mine]);
     expect(await directionsOf(playground)).toEqual([]);

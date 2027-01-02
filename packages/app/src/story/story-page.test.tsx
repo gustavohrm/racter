@@ -86,6 +86,7 @@ function renderStory(services: ReturnType<typeof createTestServices>) {
   return renderScreen(
     <Routes>
       <Route path="/stories/:storyId" element={<StoryPage />} />
+      <Route path="/stories/:storyId/branches/:branchId" element={<StoryPage />} />
     </Routes>,
     { route: `/stories/${STORY_ID}`, services },
   );
@@ -415,27 +416,6 @@ describe("changing a message", () => {
     });
     expect(screen.getByText("Who sails it?")).toBeVisible();
     expect(await savedTexts(services)).toContain("Who sails it?");
-  });
-
-  it("replaces the latest reply when it is written again", async () => {
-    const { services, provider } = await setup({ messages: [OPENING, QUESTION, ANSWER] });
-    provider.stream({ chunks: ["A coast guard cutter."] });
-    renderStory(services);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Write it again" }));
-
-    expect(await within(log()).findByText("A coast guard cutter.")).toBeVisible();
-    expect(within(log()).queryByText("A fishing boat.")).not.toBeInTheDocument();
-    expect(await savedTexts(services)).toEqual(["See that sail?", "Who sails it?", "A coast guard cutter."]);
-  });
-
-  it("offers to write again on the latest reply only", async () => {
-    const { services } = await setup({ messages: TWO_EXCHANGES });
-    renderStory(services);
-
-    await screen.findByText("Up the coast.");
-
-    expect(screen.getAllByRole("button", { name: "Write it again" })).toHaveLength(1);
   });
 });
 

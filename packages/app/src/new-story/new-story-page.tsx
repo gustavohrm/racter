@@ -190,7 +190,7 @@ function NewStoryForm({
       }
       await storage.stories.put({
         id: storyId,
-        cast: castIds.map((characterId) => ({ characterId })),
+        cast: castIds.map((characterId) => ({ characterId, joinedAfterId: null })),
         personaId: personas.length === 0 ? newPersonaId : personaId,
         title: title.trim(),
         scenario,

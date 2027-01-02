@@ -24,9 +24,9 @@ export function addMember(cast: CastMember[], characterId: string): CastMember[]
 
 /** The cast with a character set aside or brought back, or the same cast when nobody would be left to answer. */
 export function setMemberAside(cast: CastMember[], characterId: string, isSetAside: boolean): CastMember[] {
-  const next = cast.map((member) =>
-    member.characterId === characterId ? { characterId, ...(isSetAside ? { isSetAside } : {}) } : member,
-  );
+  const change = ({ isSetAside: _, ...member }: CastMember): CastMember =>
+    isSetAside ? { ...member, isSetAside } : member;
+  const next = cast.map((member) => (member.characterId === characterId ? change(member) : member));
   return listActive(next).length > 0 ? next : cast;
 }
 

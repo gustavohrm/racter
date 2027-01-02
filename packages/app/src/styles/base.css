@@ -322,6 +322,8 @@ fieldset {
   inset-inline-end: 0;
   z-index: 40;
   min-width: 11rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   padding: 0.25rem;
   border-radius: 0.75rem;
   background: var(--color-raised);
@@ -346,6 +348,9 @@ fieldset {
   font-size: 0.875rem;
   text-align: start;
   cursor: pointer;
+}
+.menu-item > i {
+  flex: none;
 }
 .menu-item:focus-visible,
 .menu-item:hover {

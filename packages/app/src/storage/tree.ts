@@ -1,5 +1,5 @@
 import type { MemoryVersion } from "../memory/schema";
-import { FIRST_BRANCH_ID, type Branch, type Message } from "../stories/schema";
+import { FIRST_BRANCH_ID, replyOf, type Branch, type Message } from "../stories/schema";
 
 /*
  * A story's messages as the tree docs/specs/branches.md#how-a-story-with-branches-is-read describes, and the one
@@ -9,6 +9,9 @@ import { FIRST_BRANCH_ID, type Branch, type Message } from "../stories/schema";
  * path is one ordered list, and a branch's id is a place on it: right after the message the branch split off at,
  * and before the branch's own first message. What was remembered there belongs to that branch and those made from
  * it, and to no other that shares the message.
+ *
+ * A branch that splits off at a reply can show another version of it, and then no longer runs through the split.
+ * Of what was remembered right after the split, it keeps what corrects something known before that reply.
  *
  * What cannot be read must not take the rest with it. A message that is missing still has its place, so the
  * messages before it are found and the memory written after it is kept.
@@ -41,16 +44,23 @@ export interface Path {
 }
 
 export interface Tree {
-  path(branchId: string): Path;
+  /** The branch's line, or the part of it up to one message: `null` for what stood before the first. */
+  path(branchId: string, upTo?: string | null): Path;
   /** The message before this one, if there is one. */
   before(messageId: string): string | undefined;
   /** Every place memory can have been written at from this message on, along every path through it. */
   placesFrom(messageId: string): Set<string>;
+  /** The ids of the branches whose line runs through this message. */
+  branchesThrough(messageId: string): string[];
+  /** Other versions of this reply that no branch shows, each with what followed it, those that follow first. */
+  spareVersions(messageId: string): string[];
+  /** This message and everything that follows it on any line, those that follow first. */
+  withFollowing(messageId: string): string[];
   /**
-   * Every message some branch uses: those on its path, those written on it, and the other versions of either.
+   * The messages no branch uses. One uses those on its path, those written on it, and the other versions of either.
    * Branches that cannot be read are named apart, and only what was written on them is known.
    */
-  used(unreadableBranches?: readonly string[]): Set<string>;
+  unused(unreadableBranches?: readonly string[]): string[];
 }
 
 /** The places right after each split a branch's path runs through, its own last. */
@@ -72,18 +82,22 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
     }
   }
 
-  /** The branch's line, oldest first. */
-  function walk(branchId: string): Node[] {
+  function latestOf(branchId: string): Node | undefined {
     const record = records.get(branchId);
     let latest = record?.latestId === undefined ? undefined : nodes.get(record.latestId);
     for (;;) {
       // A message is saved before its branch says it is the latest, so a save cut short leaves newer ones.
       const next = children.get(latest?.id)?.findLast((node) => node.branchId === branchId);
       if (!next) {
-        break;
+        return latest;
       }
       latest = next;
     }
+  }
+
+  /** The branch's line, oldest first. */
+  function walk(branchId: string, upTo?: string | null): Node[] {
+    const latest = upTo === undefined ? latestOf(branchId) : nodes.get(upTo ?? "");
     const line: Node[] = [];
     for (let node = latest; node; node = node.parentId === undefined ? undefined : nodes.get(node.parentId)) {
       line.push(node);
@@ -91,14 +105,28 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
     return line.reverse();
   }
 
-  function path(branchId: string): Path {
-    const line = walk(branchId);
+  /** Every branch a line can be read for: a story that has no record of one has its first alone. */
+  const branchIds = records.size > 0 ? [...records.keys()] : [FIRST_BRANCH_ID];
+
+  function path(branchId: string, upTo?: string | null): Path {
+    const line = walk(branchId, upTo);
     const record = records.get(branchId);
     const starts = record ? startsOf(record) : [];
-    const places = new Set([...line.map(({ id }) => id), ...starts]);
+    const lineIds = new Set(line.map(({ id }) => id));
+    const places = new Set([...lineIds, ...starts]);
+    const isOffLine = (start: string) => {
+      const splitId = records.get(start)?.splitId;
+      return splitId !== undefined && !lineIds.has(splitId);
+    };
+    const left = new Set(starts.filter(isOffLine));
+    const known = new Set(left.size > 0 ? memory.filter((one) => lineIds.has(one.afterMessageId)).map(entryOf) : []);
     return {
       messages: line.flatMap(({ message }) => message ?? []),
-      holds({ id, afterMessageId, source, characterId }) {
+      holds(version) {
+        const { id, afterMessageId, source, characterId } = version;
+        if (left.has(afterMessageId) && !(source === "user" && known.has(entryOf(version)))) {
+          return false;
+        }
         // What was corrected before the story's first message names a place no message and no branch has.
         const isOnPath = places.has(afterMessageId) || !(nodes.has(afterMessageId) || allStarts.has(afterMessageId));
         // What another branch added to the shared part after this one split off stays there. A reflection of a
@@ -109,18 +137,34 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
     };
   }
 
+  function withFollowing(messageId: string): string[] {
+    const found = [messageId];
+    // Each message has one before it, so nothing is found twice, and this ends.
+    for (const id of found) {
+      found.push(...(children.get(id) ?? []).map((child) => child.id));
+    }
+    return found.reverse();
+  }
+
   return {
     path,
+    branchesThrough: (messageId) => branchIds.filter((branchId) => walk(branchId).some(({ id }) => id === messageId)),
+    withFollowing,
+    spareVersions(messageId) {
+      const reply = nodes.get(messageId)?.message;
+      const shown = new Set(branchIds.flatMap((branchId) => walk(branchId)).map(({ id }) => id));
+      return messages
+        .filter((other) => reply && other.id !== messageId && replyOf(other) === replyOf(reply) && !shown.has(other.id))
+        .flatMap(({ id }) => withFollowing(id));
+    },
     before: (messageId) => nodes.get(messageId)?.parentId,
     placesFrom(messageId) {
-      const found = new Set([messageId]);
-      // A set can be added to while it is read, and each message has one before it, so this ends.
-      for (const id of found) {
-        for (const child of children.get(id) ?? []) {
-          found.add(child.id);
-        }
-      }
+      const found = new Set(withFollowing(messageId));
       for (const branch of branches) {
+        // One that shows another version of the reply it split off at does not run through it for now.
+        if (branch.splitId !== undefined && found.has(branch.splitId)) {
+          found.add(branch.id);
+        }
         if (walk(branch.id).some(({ id }) => id === messageId)) {
           startsOf(branch)
             .filter((start) => start > messageId)
@@ -129,7 +173,7 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
       }
       return found;
     },
-    used(unreadableBranches = []) {
+    unused(unreadableBranches = []) {
       const found = new Set<string>();
       const branchIds = new Set([...records.keys(), ...unreadableBranches]);
       const ends = [...nodes.values()].filter(({ branchId }) => branchIds.has(branchId));
@@ -140,15 +184,13 @@ export function createTree({ messages, branches, unreadable = [], memory = [] }:
         }
       }
       const replies = new Set(messages.filter(({ id }) => found.has(id)).map(replyOf));
-      messages.filter((message) => replies.has(replyOf(message))).forEach(({ id }) => found.add(id));
-      return found;
+      return messages.filter((message) => !found.has(message.id) && !replies.has(replyOf(message))).map(({ id }) => id);
     },
   };
 }
 
-/** What the versions of one reply have in common. */
-function replyOf({ id, versionOf }: Message): string {
-  return versionOf ?? id;
+function entryOf({ characterId, entryId }: MemoryVersion): string {
+  return `${characterId}:${entryId}`;
 }
 
 /** Works out the message before each one, in order, those that cannot be read among them. */
