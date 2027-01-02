@@ -250,6 +250,24 @@ export const en = {
     createCharacter: "Create a character",
     unknownCharacter: "A deleted character",
     played: "Played {when}",
+    install: {
+      first: {
+        title: "Add Racter to your Home Screen first",
+        why: "Once you have used this browser for seven days without using Racter, it deletes everything Racter saved. An app on the Home Screen keeps its stories.",
+        how: "Open the browser's Share menu, choose Add to Home Screen, and start from the new icon. It begins empty, so do it while there is nothing to move.",
+      },
+      move: {
+        title: "This browser can delete what you made here",
+        hint: "See how to keep it.",
+        why: "It does so once you have used it for seven days without using Racter. An app on the Home Screen keeps its stories.",
+        list: "How to move to the Home Screen",
+        export: "In Settings, export everything to a file.",
+        add: "Open the browser's Share menu and choose Add to Home Screen.",
+        import:
+          "Open Racter from the new icon, and import the file in its Settings. Connect OpenRouter again there, since your key is never in the file.",
+        settings: "Open Settings",
+      },
+    },
     backup: {
       never: "Your stories exist only in this browser, which can lose them without warning. You have no backup.",
       since: "Your last backup was {when}. What you played since exists only in this browser.",

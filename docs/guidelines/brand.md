@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-23
+last_updated: 2027-01-02
 scope: How Racter is named, sounds, and looks, and why each choice was made.
 ---
 
@@ -148,7 +148,7 @@ The mark sits left of the wordmark, 1.2 times the height of the R, centred on it
 
 ### App icon and favicon
 
-The light mark on an ink plate with rounded corners, the Coden family's app icon. The favicon is the icon with the small mark.
+The light mark on an ink plate with rounded corners, the Coden family's app icon. The favicon is the icon with the small mark. Where the system cuts the corners itself, on an iPhone and for Android's maskable icon, the plate fills the square, and the mark stays inside the circle four fifths as wide that Android never cuts.
 
 ### Clear space and minimum size
 
@@ -257,16 +257,18 @@ With reduced motion requested, the cursor stays solid, the light stays still, an
 
 ## Files
 
-`pnpm assets` writes every generated file from `scripts/logo.ts` and `scripts/wordmark-outlines.svg`, and `scripts/assets.test.ts` fails while a committed file differs from what it would write. Every file is solid fills, with no text, stroke, transform, or style.
+`pnpm assets` writes every generated file from `scripts/logo.ts` and `scripts/wordmark-outlines.svg`, and `scripts/assets.test.ts` fails while a committed file differs from what it would write. Every SVG is solid fills, with no text, stroke, transform, or style. `scripts/icon-png.ts` draws the PNGs, for the systems that take no SVG, from the same geometry.
 
-| File                                   | What                                                     |
-| -------------------------------------- | -------------------------------------------------------- |
-| `assets/logo/logo-<version>.svg`       | The lockup, in each version.                             |
-| `assets/logo/mark-<version>.svg`       | The regular mark, in each version.                       |
-| `assets/logo/mark-small-<version>.svg` | The small mark, in each version.                         |
-| `assets/icon/app-icon.svg`             | The app icon, with the regular mark.                     |
-| `assets/icon/app-icon-small.svg`       | The app icon, with the small mark.                       |
-| `assets/favicon/favicon.svg`           | The favicon: the small app icon.                         |
-| `apps/web/src/public/favicon.svg`      | The same favicon, served by the web host.                |
-| `assets/fonts/gloock/`                 | Gloock and its licence, the source of the outlines.      |
-| `packages/app/src/brand/lockup.tsx`    | The lockup inline in the app; the test checks its paths. |
+| File                                       | What                                                        |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| `assets/logo/logo-<version>.svg`           | The lockup, in each version.                                |
+| `assets/logo/mark-<version>.svg`           | The regular mark, in each version.                          |
+| `assets/logo/mark-small-<version>.svg`     | The small mark, in each version.                            |
+| `assets/icon/app-icon.svg`                 | The app icon, with the regular mark.                        |
+| `assets/icon/app-icon-small.svg`           | The app icon, with the small mark.                          |
+| `assets/favicon/favicon.svg`               | The favicon: the small app icon.                            |
+| `apps/web/src/public/favicon.svg`          | The same favicon, served by the web host.                   |
+| `apps/web/src/public/icon-*.png`           | The app icon for an installed Racter, and the maskable one. |
+| `apps/web/src/public/apple-touch-icon.png` | The app icon for an iPhone or iPad.                         |
+| `assets/fonts/gloock/`                     | Gloock and its licence, the source of the outlines.         |
+| `packages/app/src/brand/lockup.tsx`        | The lockup inline in the app; the test checks its paths.    |
