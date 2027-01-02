@@ -7,7 +7,7 @@ packages:
 catalog:
   "@codenhub/error": 0.4.0
   "@codenhub/i18n": 0.7.0
-  "@codenhub/icons": 0.8.0
+  "@codenhub/icons": 0.9.0
   "@codenhub/store": 0.2.0
   "@codenhub/theme": 0.4.1
   "@codenhub/toaster": 0.4.0
@@ -27,7 +27,7 @@ catalog:
   react-markdown: 10.1.0
   react-router: 8.5.5
   zod: 4.6.7
-  "@codenhub/styles": 0.16.1
+  "@codenhub/styles": 0.17.0
   "@fontsource-variable/inter": 5.3.2
   "@tailwindcss/vite": 4.3.5
   "@types/react": 19.3.4
