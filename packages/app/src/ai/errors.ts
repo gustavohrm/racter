@@ -121,7 +121,11 @@ function statusKind(status: number | undefined, error: ErrorLike): ProviderError
     return "rate-limit";
   }
   if (status === 403) {
-    return metadataOf(error.data) ? "invalid-request" : "auth";
+    const metadata = metadataOf(error.data);
+    if (typeof metadata?.limit_source === "string") {
+      return "quota";
+    }
+    return metadata ? "invalid-request" : "auth";
   }
   if (status === 400 || status === 404 || status === 413 || status === 422) {
     return "invalid-request";
@@ -133,15 +137,15 @@ function statusKind(status: number | undefined, error: ErrorLike): ProviderError
 }
 
 /** What OpenRouter says about a failure. The SDK hands over the whole body for a refused request, and only its `error` mid-stream. */
-function metadataOf(data: unknown): { reasons?: unknown } | undefined {
+function metadataOf(data: unknown): { reasons?: unknown; limit_source?: unknown } | undefined {
   const body = data as { error?: { metadata?: unknown }; metadata?: unknown } | null | undefined;
   const metadata = body?.error?.metadata ?? body?.metadata;
   return typeof metadata === "object" && metadata !== null ? metadata : undefined;
 }
 
 /**
- * Whether a 403 came from a content filter. OpenRouter answers a spent budget with the same status, so only the
- * list of reasons it gives for flagging the input tells the two apart.
+ * Whether a 403 came from a content filter. OpenRouter answers a spent limit with the same status, which its
+ * `limit_source` tells, and flagged input with the list of reasons for flagging it.
  */
 function isModeration(status: number, data: unknown): boolean {
   return status === 403 && Array.isArray(metadataOf(data)?.reasons);

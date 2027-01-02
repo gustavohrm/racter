@@ -168,11 +168,11 @@ describe("switching the story's model", () => {
 });
 
 describe("a reply the provider refused", () => {
-  function failing(provider: StepProvider, kind: ProviderError["kind"]): StepProvider {
+  function failing(provider: StepProvider, kind: ProviderError["kind"], isBlocked = false): StepProvider {
     return {
       ...provider,
       generateObject: async () => {
-        throw new ProviderError({ provider: "openrouter", kind });
+        throw new ProviderError({ provider: "openrouter", kind, isBlocked });
       },
     };
   }
@@ -187,6 +187,16 @@ describe("a reply the provider refused", () => {
     const menu = await screen.findByRole("dialog", { name: "Choose a model" });
     expect(await row(menu, "Test model")).toHaveAttribute("aria-current", "true");
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  });
+
+  it("names the provider's filter when that is what refused it, and offers another model", async () => {
+    await setup(failing(createStepProvider(), "invalid-request", true));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(/content filter/);
+    expect(within(alert).getByRole("button", { name: "Pick another model" })).toBeVisible();
   });
 
   it("does not offer it for a failure the model did not cause", async () => {

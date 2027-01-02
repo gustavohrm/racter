@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { BLOCKED_CODE } from "../ai/types";
 import type { Answered } from "../drafting";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
@@ -40,6 +41,7 @@ const MODEL_FAILURES: ReadonlySet<string | undefined> = new Set([
   "provider.invalid-request",
   "provider.unavailable",
   "provider.invalid-output",
+  BLOCKED_CODE,
 ]);
 
 const THINKING_LABELS = {

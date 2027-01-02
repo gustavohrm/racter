@@ -735,11 +735,12 @@ export const en = {
         "The key is deleted from this browser. Stories stay, and characters cannot reply until you add a key again.",
       removeConfirm: "Remove key",
       or: "or paste a key yourself",
+      continue: "Continue {name}",
       orSignIn: "Or let OpenRouter make a new one:",
       done: {
         saved: "The key is saved in this browser.",
         noCredit:
-          "The key is saved, but its account has no credit left, so replies will fail until you top it up with OpenRouter.",
+          "The key is saved, but it has reached its own spending limit, so replies will fail until you raise the limit with OpenRouter or it resets.",
         removed: "The key was removed from this browser.",
       },
       problem: {
@@ -877,15 +878,18 @@ export const en = {
     unknown: "Something went wrong, and Racter cannot say more. Reload the page, then try again.",
     provider: {
       auth: "The provider refused the key. Connect again, or paste another key, in Settings.",
-      quota: "The account behind the key is out of credit or over its limit. Top it up with the provider.",
+      quota:
+        "The account behind the key is out of credit, or the key has reached its own limit. Add credit, or raise the key's limit, with the provider.",
       rateLimit: "Too many requests. Try again in a moment, or after the wait the provider gave, when it gave one.",
       network: "The provider could not be reached. Check the connection and try again.",
       unavailable: "The provider or the model is down or overloaded. Try again later, or pick another model.",
       invalidRequest:
         "The provider refused the request, such as an unknown model or a story too long for the model. Pick another model.",
       invalidOutput: "The model's answer did not fit what Racter asked. Try again, or pick another model.",
+      blocked:
+        "The provider's content filter refused the request. Change what you wrote, or pick another model. The provider decides what it filters, not Racter.",
       aborted: "You stopped it.",
-      providerUnknown: "Something failed that Racter could not classify. Try again; the details are in the console.",
+      providerUnknown: "Something failed, and the provider did not say what. Try again.",
     },
     store: {
       readFailed:

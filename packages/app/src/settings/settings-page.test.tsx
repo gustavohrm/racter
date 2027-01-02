@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createScriptedProvider } from "../ai/scripted";
 import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
-import { persona } from "../storage/fixtures";
+import { character, persona, story } from "../storage/fixtures";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { SettingsPage } from "./settings-page";
@@ -84,13 +84,14 @@ describe("pasting a key", () => {
     await expect(services.storage.keys.get("openrouter")).resolves.toBeUndefined();
   });
 
-  it("saves a key whose account has no credit, and says so", async () => {
+  it("saves a key that spent its own limit, and says so without blaming the account", async () => {
     const services = servicesWithKeys();
     renderScreen(<SettingsPage />, { services });
     await userEvent.type(await screen.findByLabelText("OpenRouter key"), BROKE_KEY);
     await userEvent.click(screen.getByRole("button", { name: "Check and save" }));
 
-    expect(await screen.findByText(/no credit left/)).toBeInTheDocument();
+    expect(await screen.findByText(/reached its own spending limit/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Continue/ })).not.toBeInTheDocument();
     await expect(services.storage.keys.get("openrouter")).resolves.toMatchObject({ key: BROKE_KEY });
   });
 
@@ -185,6 +186,54 @@ describe("connecting with OpenRouter", () => {
     expect(String(redirect.mock.calls[0]?.[0])).toMatch(/^https:\/\/openrouter\.ai\/auth\?/);
     expect(sessionStorage.getItem("racter:oauth:openrouter:verifier")).toBeTruthy();
     sessionStorage.clear();
+  });
+});
+
+describe("the way back to the story", () => {
+  const CONNECTED = { pathname: "/settings", state: { connect: { status: "saved" } } };
+
+  async function servicesWithStories() {
+    const services = servicesWithKeys();
+    await services.storage.characters.put(character({ id: "c1", name: "Mara" }));
+    await services.storage.stories.put(story({ id: "s1", title: "The ferry", updatedAt: TEST_NOW }));
+    await services.storage.stories.put(
+      story({ id: "s2", title: "", cast: [{ characterId: "c1" }], updatedAt: TEST_NOW + 1 }),
+    );
+    return services;
+  }
+
+  it("is offered after signing in, for the story played last, by the name it goes by", async () => {
+    renderScreen(<SettingsPage />, { services: await servicesWithStories(), route: CONNECTED });
+
+    expect(await screen.findByText(/OpenRouter is connected/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Continue Mara" })).toHaveAttribute("href", "/stories/s2");
+  });
+
+  it("is offered after pasting a key", async () => {
+    renderScreen(<SettingsPage />, { services: await servicesWithStories() });
+    await userEvent.type(await screen.findByLabelText("OpenRouter key"), GOOD_KEY);
+    expect(screen.queryByRole("link", { name: /^Continue/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check and save" }));
+
+    expect(await screen.findByRole("link", { name: "Continue Mara" })).toHaveAttribute("href", "/stories/s2");
+  });
+
+  it("is not offered when the sign-in saved nothing", async () => {
+    renderScreen(<SettingsPage />, {
+      services: await servicesWithStories(),
+      route: { pathname: "/settings", state: { connect: { status: "incomplete" } } },
+    });
+
+    expect(await screen.findByText(/The sign-in did not finish/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Continue/ })).not.toBeInTheDocument();
+  });
+
+  it("is not offered when there is no story", async () => {
+    renderScreen(<SettingsPage />, { services: servicesWithKeys(), route: CONNECTED });
+
+    expect(await screen.findByText(/OpenRouter is connected/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Nobody yet/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Continue/ })).not.toBeInTheDocument();
   });
 });
 

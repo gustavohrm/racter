@@ -11,6 +11,7 @@ import { Link } from "../ui/link";
 import { SheetGroup } from "../ui/sheet";
 import { readConnectResult } from "./connect-result";
 import { KeySection } from "./key-section";
+import { SavedNotice } from "./saved-notice";
 import { StorageNotice } from "./storage-notice";
 
 /** Settings: the provider key, who plays by default, the look, and where everything is stored. */
@@ -35,7 +36,7 @@ export function SettingsPage({ redirect }: { redirect?: (url: string) => void })
         <h1 className="page-title">{t("pages.settings.title")}</h1>
       </div>
 
-      {connect?.status === "saved" ? <output className="alert">{t("settings.connectResult.saved")}</output> : null}
+      {connect?.status === "saved" ? <SavedNotice text={t("settings.connectResult.saved")} /> : null}
       {connect?.status === "incomplete" ? (
         <div role="alert" className="alert destructive">
           {t("settings.connectResult.incomplete")}
