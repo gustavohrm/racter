@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 scope: What a story is, the three ways to tell one, starting and playing it, the panel beside it, what it cost, the screens, what the model sees, what is stored and where, and the storage contract.
 ---
 
@@ -71,7 +71,12 @@ Details says what each character remembers and feels, and how the story is set u
 
 ## What a story has cost
 
-The details show what the story has cost, in all its branches, and what the last 20 replies averaged with their memory included: "$1.84 so far, about $0.02 a reply lately". It adds up what the provider reported and never guesses. Where the provider reported no price, it says how many replies are not counted. Texts drafted with the AI belong to no story and are left out, which it says.
+The last thing in the Story tab is what the story has cost, in all its branches, and what the last 20 replies averaged with their memory included: "$2.77 so far", "About $0.08 a reply lately, memory included". It adds up what the provider reported and never guesses.
+
+- **The total** is every charge for the story: replies, memory, and attempts that led to no reply, also those of messages and branches deleted since.
+- **Lately** is the last 20 replies that have a price, with every memory update since the first of them, divided by the number of replies. Memory built again after a change far back falls in it too, so it can run high for a while. Under a cent it shows the first digit that counts, such as $0.004, because most replies cost less than a cent.
+- **Where a price is missing**, it says how many replies are not counted in full. OpenRouter reports none for the request it was stopped in, so a stopped reply counts with the steps before it at most. A story that came in a file of its own brings no record of what its replies cost, and a copy of a story leaves their cost with the original, as [Backups](backups.md#export-and-import) describes. With no price at all it says "Not known", never $0.
+- Texts drafted with the AI belong to no story and are left out, which it says.
 
 ## Screens
 

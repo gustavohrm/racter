@@ -621,6 +621,17 @@ export const en = {
       intro: "Each entry is used from the next reply on. Edits here do not change replies already written.",
       scenario: "Scenario",
       noScenario: "This story has no scenario.",
+      cost: {
+        title: "What it has cost",
+        total: "{cost} so far",
+        lately: "About {cost} a reply lately, memory included",
+        none: "Nothing yet",
+        unknown: "Not known",
+        about:
+          "This is what OpenRouter reported, in every branch, deleted messages included. Drafts belong to no story, so they are not in it.",
+        incomplete:
+          "{count, plural, one {1 reply is} other {# replies are}} not counted in full. OpenRouter gives no price for one you stop, for example.",
+      },
       scene: "Scene",
       mood: "Mood",
       relationship: "Relationship",

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { i18n } from "../i18n";
-import { formatDay, formatMoment, formatSpent, priceLevel } from "./format";
+import { formatCost, formatDay, formatMoment, formatSpent, priceLevel } from "./format";
 
 beforeAll(async () => {
   await i18n.init({ locale: "en" });
@@ -37,6 +37,19 @@ describe("what was spent", () => {
     [12.345, "$12.35"],
   ])("of $%d reads %s", (cost, text) => {
     expect(formatSpent(cost)).toBe(text);
+  });
+});
+
+describe("what one reply costs", () => {
+  it.each([
+    [0, "$0.00"],
+    [0.00432, "$0.004"],
+    [0.00012, "$0.0001"],
+    [0.0096, "$0.01"],
+    [0.0234, "$0.02"],
+    [1.2, "$1.20"],
+  ])("of $%d reads %s, never as nothing when it was something", (cost, text) => {
+    expect(formatCost(cost)).toBe(text);
   });
 });
 

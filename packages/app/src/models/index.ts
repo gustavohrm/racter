@@ -1,4 +1,5 @@
 export { countUses } from "./count-uses";
+export { formatCost } from "./format";
 export { labelOf } from "./makers";
 export { markRefusal } from "./mark-refusal";
 export { ModelButton } from "./model-button";
