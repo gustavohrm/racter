@@ -1,6 +1,7 @@
 import { createStore, StoreError } from "@codenhub/store";
 import type { StoreDriver } from "@codenhub/store";
-import { array, string } from "@codenhub/validation";
+import { array, number, oneOf, string } from "@codenhub/validation";
+import type { Infer } from "@codenhub/validation";
 
 const NEXT_MODEL_KEY = "nextModelId";
 const ModelIdSchema = string({ min: 1, max: 200 });
@@ -8,6 +9,15 @@ const FAVORITES_KEY = "favoriteModelIds";
 /** More favorites than anybody keeps, and few enough to read at once. */
 export const FAVORITES_MAX = 200;
 const FavoritesSchema = array(ModelIdSchema, { max: FAVORITES_MAX });
+const REMINDER_KEY = "backupReminder";
+export const BACKUP_REMINDERS = ["weekly", "monthly", "off"] as const;
+const ReminderSchema = oneOf(BACKUP_REMINDERS);
+/** How often Home reminds the player of a backup. */
+export type BackupReminder = Infer<typeof ReminderSchema>;
+const LAST_BACKUP_KEY = "lastBackupAt";
+const POSTPONED_KEY = "backupPostponedAt";
+/** Milliseconds since the epoch. */
+const TimeSchema = number({ int: true, min: 0 });
 
 /** What Racter remembers between visits that is not a story: docs/specs/stories.md#what-is-stored lists it. */
 export interface Preferences {
@@ -27,6 +37,16 @@ export interface Preferences {
   getFavoriteModelIds(): Promise<string[]>;
   /** Replaces the favorites. Rejects with a `StoreError` when the browser refuses it, or there are too many. */
   setFavoriteModelIds(modelIds: readonly string[]): Promise<void>;
+  /** How often to remind of a backup: weekly until the player chooses otherwise. */
+  getBackupReminder(): Promise<BackupReminder>;
+  /** Rejects with a `StoreError` when the browser refuses it, as the two setters below do. */
+  setBackupReminder(reminder: BackupReminder): Promise<void>;
+  /** When everything was last exported, in milliseconds since the epoch, or `undefined` when it never was. */
+  getLastBackupAt(): Promise<number | undefined>;
+  setLastBackupAt(at: number): Promise<void>;
+  /** When the reminder was last answered with Later, in milliseconds since the epoch. */
+  getBackupPostponedAt(): Promise<number | undefined>;
+  setBackupPostponedAt(at: number): Promise<void>;
 }
 
 /**
@@ -37,35 +57,43 @@ export interface Preferences {
  * reads as not chosen yet, and the next write replaces it.
  */
 export function createPreferences({ driver }: { driver: StoreDriver }): Preferences {
-  const store = createStore({ driver, prefix: "racter:preferences:", schema: ModelIdSchema });
-  const lists = createStore({ driver, prefix: "racter:preferences:", schema: FavoritesSchema });
+  const prefix = "racter:preferences:";
+  const modelIds = createStore({ driver, prefix, schema: ModelIdSchema });
+  const lists = createStore({ driver, prefix, schema: FavoritesSchema });
+  const reminders = createStore({ driver, prefix, schema: ReminderSchema });
+  const times = createStore({ driver, prefix, schema: TimeSchema });
 
   return {
-    async getNextModelId() {
-      try {
-        return await store.get(NEXT_MODEL_KEY);
-      } catch (error) {
-        if (error instanceof StoreError) {
-          return undefined;
-        }
-        throw error;
-      }
-    },
+    getNextModelId: () => readChoice(() => modelIds.get(NEXT_MODEL_KEY)),
     async setNextModelId(modelId) {
-      await store.set(NEXT_MODEL_KEY, modelId);
+      await modelIds.set(NEXT_MODEL_KEY, modelId);
     },
-    async getFavoriteModelIds() {
-      try {
-        return (await lists.get(FAVORITES_KEY)) ?? [];
-      } catch (error) {
-        if (error instanceof StoreError) {
-          return [];
-        }
-        throw error;
-      }
+    getFavoriteModelIds: async () => (await readChoice(() => lists.get(FAVORITES_KEY))) ?? [],
+    async setFavoriteModelIds(ids) {
+      await lists.set(FAVORITES_KEY, [...ids]);
     },
-    async setFavoriteModelIds(modelIds) {
-      await lists.set(FAVORITES_KEY, [...modelIds]);
+    getBackupReminder: async () => (await readChoice(() => reminders.get(REMINDER_KEY))) ?? "weekly",
+    async setBackupReminder(reminder) {
+      await reminders.set(REMINDER_KEY, reminder);
+    },
+    getLastBackupAt: () => readChoice(() => times.get(LAST_BACKUP_KEY)),
+    async setLastBackupAt(at) {
+      await times.set(LAST_BACKUP_KEY, at);
+    },
+    getBackupPostponedAt: () => readChoice(() => times.get(POSTPONED_KEY)),
+    async setBackupPostponedAt(at) {
+      await times.set(POSTPONED_KEY, at);
     },
   };
+}
+
+async function readChoice<T>(read: () => Promise<T | undefined>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof StoreError) {
+      return undefined;
+    }
+    throw error;
+  }
 }

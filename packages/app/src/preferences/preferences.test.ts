@@ -69,3 +69,40 @@ describe("the favorite models", () => {
     expect(await createPreferences({ driver }).getFavoriteModelIds()).toEqual([]);
   });
 });
+
+describe("the backup reminder", () => {
+  const PREFIX = "racter:preferences:";
+
+  it("is weekly until chosen otherwise, with no backup made and nothing postponed", async () => {
+    const preferences = createPreferences({ driver: memoryDriver() });
+
+    expect(await preferences.getBackupReminder()).toBe("weekly");
+    expect(await preferences.getLastBackupAt()).toBeUndefined();
+    expect(await preferences.getBackupPostponedAt()).toBeUndefined();
+  });
+
+  it("comes back as it was left, also for a new instance on the same driver", async () => {
+    const driver = memoryDriver();
+    const first = createPreferences({ driver });
+    await first.setBackupReminder("monthly");
+    await first.setLastBackupAt(5);
+    await first.setBackupPostponedAt(6);
+
+    const second = createPreferences({ driver });
+    expect(await second.getBackupReminder()).toBe("monthly");
+    expect(await second.getLastBackupAt()).toBe(5);
+    expect(await second.getBackupPostponedAt()).toBe(6);
+  });
+
+  it.each(["{", '"daily"', "-1", "1.5", "null"])("reads as never touched when what is stored is %s", async (stored) => {
+    const driver = memoryDriver();
+    await Promise.all(
+      ["backupReminder", "lastBackupAt", "backupPostponedAt"].map((key) => driver.set(PREFIX + key, stored)),
+    );
+    const preferences = createPreferences({ driver });
+
+    expect(await preferences.getBackupReminder()).toBe("weekly");
+    expect(await preferences.getLastBackupAt()).toBeUndefined();
+    expect(await preferences.getBackupPostponedAt()).toBeUndefined();
+  });
+});

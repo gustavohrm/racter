@@ -250,6 +250,13 @@ export const en = {
     createCharacter: "Create a character",
     unknownCharacter: "A deleted character",
     played: "Played {when}",
+    backup: {
+      never: "Your stories exist only in this browser, which can lose them without warning. You have no backup.",
+      since: "Your last backup was {when}. What you played since exists only in this browser.",
+      title: "Download a backup?",
+      download: "Download backup",
+      later: "Later",
+    },
     delete: {
       button: "Delete {name}",
       title: "Delete {name}?",
@@ -915,6 +922,13 @@ export const en = {
       body: "A persona is who you are in a story.",
       default: "Your persona in new stories",
     },
+    reminder: {
+      name: "Backup reminder",
+      note: "A line on Home, only when you have played since your last backup.",
+      weekly: "Every week",
+      monthly: "Every month",
+      off: "Never",
+    },
     storage: {
       heading: "Your data",
       home: {
@@ -994,6 +1008,7 @@ export const en = {
     },
     exported:
       "The file is ready, and your browser is saving it.{leftOut, plural, =0 {} one { 1 item could not be read, and is not in it.} other { # items could not be read, and are not in it.}}",
+    notNoted: "Racter could not note the backup in this browser, so it may remind you of one too early.",
     import: {
       name: "Import a file",
       note: "Takes a file Racter exported, of one story or of everything, up to {max} MB. Nothing you have is changed or deleted. What differs from yours comes in beside it, as a copy.",
