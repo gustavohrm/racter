@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { inflateSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
-import { ROOT, WORDMARK, generate } from "./assets.ts";
+import { PNG_ICONS, ROOT, WORDMARK, generate } from "./assets.ts";
+import { drawIcon } from "./icon-png.ts";
 import { MARK_SIZE, MARKS, bodyPath, tangent, parseWordmark, translatePath } from "./logo.ts";
 
 const files = generate(readFileSync(WORDMARK, "utf8"));
@@ -67,5 +69,47 @@ describe("the app's inline lockup", () => {
     const component = readFileSync(join(ROOT, "packages/app/src/brand/lockup.tsx"), "utf8");
     const inline = /body: "([^"]+)",\s*cursor: "([^"]+)",\s*word: "([^"]+)"/.exec(component)?.slice(1);
     expect(inline).toEqual(committed);
+  });
+});
+
+describe("the home screen icons", () => {
+  /** The pixels of a PNG this repository wrote: one IDAT chunk, no filters. */
+  function decode(png: Buffer) {
+    const size = png.readUInt32BE(16);
+    const rows = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
+    const pixels = Buffer.concat(
+      Array.from({ length: size }, (_, row) => rows.subarray(row * (size * 4 + 1) + 1, (row + 1) * (size * 4 + 1))),
+    );
+    return {
+      size,
+      pixels,
+      at: (x: number, y: number) => [...pixels.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)],
+    };
+  }
+
+  // Pixels, not bytes: another release of Node may compress the same picture differently.
+  it.each([...PNG_ICONS])("matches the committed %s", (path, icon) => {
+    const committed = decode(readFileSync(join(ROOT, path)));
+    expect(committed.size).toBe(icon.size);
+    expect(committed.pixels.equals(drawIcon(icon))).toBe(true);
+  });
+
+  it.each([...PNG_ICONS])("draws in %s the cursor in its lens, the body, and the plate", (path, { size, corner }) => {
+    const { at } = decode(readFileSync(join(ROOT, path)));
+    const point = (x: number, y: number) => at(Math.floor(x * size), Math.floor(y * size));
+    expect(point(0.5, 0.57)).toEqual([241, 69, 63, 255]);
+    expect(point(0.58, 0.57)).toEqual([10, 10, 10, 255]);
+    expect(point(0.5, 0.3)).toEqual([250, 250, 250, 255]);
+    expect(point(0.25, 0.6)).toEqual([250, 250, 250, 255]);
+    expect(point(0, 0)).toEqual(corner > 0 ? [0, 0, 0, 0] : [10, 10, 10, 255]);
+  });
+
+  it("keeps the whole mark of the maskable icon in the circle Android keeps", () => {
+    const { size, pixels } = decode(readFileSync(join(ROOT, "apps/web/src/public/icon-maskable-512.png")));
+    const outside = Array.from({ length: size * size }, (_, index) => index).filter((index) => {
+      const [x, y] = [(index % size) - size / 2, Math.floor(index / size) - size / 2];
+      return Math.hypot(x, y) > size * 0.4 && pixels[index * 4] !== 10;
+    });
+    expect(outside).toEqual([]);
   });
 });

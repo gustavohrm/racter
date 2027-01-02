@@ -343,7 +343,7 @@ export function createOpenRouterProvider(options: {
   const makeProvider = async (watched: typeof fetch) => {
     const key = await options.getKey();
     if (!key) {
-      throw new ProviderError({ provider: "openrouter", kind: "auth" });
+      throw new ProviderError({ provider: "openrouter", kind: "auth", isKeyMissing: true });
     }
     return createOpenRouter({ apiKey: key, appName: "Racter", appUrl: options.appUrl, fetch: watched });
   };
@@ -424,6 +424,9 @@ export function createOpenRouterProvider(options: {
         ) {
           return { valid: false, reason: "rejected" };
         }
+        if (error instanceof ProviderError && error.kind === "quota") {
+          return { valid: false, reason: "no-credit" };
+        }
         if (
           error instanceof ProviderError &&
           error.kind === "unavailable" &&
@@ -454,7 +457,7 @@ export function createOpenRouterProvider(options: {
         try {
           requestKey = await options.getKey();
           if (!requestKey) {
-            throw new ProviderError({ provider: "openrouter", kind: "auth" });
+            throw new ProviderError({ provider: "openrouter", kind: "auth", isKeyMissing: true });
           }
           const provider = createOpenRouter({
             apiKey: requestKey,

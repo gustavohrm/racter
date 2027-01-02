@@ -142,6 +142,12 @@ export const PROVIDER_ERROR_KINDS = [
 ] as const;
 export type ProviderErrorKind = (typeof PROVIDER_ERROR_KINDS)[number];
 
+/** The code of a failure the provider's content filter caused, whatever its kind: what helps is the same for each. */
+export const BLOCKED_CODE = "provider.blocked";
+
+/** The code of a request that was never sent, since no key is saved. */
+export const NO_KEY_CODE = "provider.no-key";
+
 export interface ProviderErrorOptions {
   provider: ProviderId;
   kind: ProviderErrorKind;
@@ -149,6 +155,8 @@ export interface ProviderErrorOptions {
   retryAfterMs?: number;
   /** Whether the provider's content filter is what stopped the request. */
   isBlocked?: boolean;
+  /** Whether there was no key to send the request with, which is not the provider refusing one. */
+  isKeyMissing?: boolean;
   /** What was caught. Never anything that holds the key. */
   cause?: unknown;
 }
@@ -164,11 +172,11 @@ export class ProviderError extends Error {
   /** Whether the provider's content filter is what stopped the request, whatever the kind. */
   readonly isBlocked: boolean;
 
-  constructor({ provider, kind, retryAfterMs, isBlocked = false, cause }: ProviderErrorOptions) {
+  constructor({ provider, kind, retryAfterMs, isBlocked = false, isKeyMissing = false, cause }: ProviderErrorOptions) {
     super(`The ${provider} request failed: ${kind}`, { cause });
     this.provider = provider;
     this.kind = kind;
-    this.code = `provider.${kind}`;
+    this.code = isBlocked ? BLOCKED_CODE : isKeyMissing ? NO_KEY_CODE : `provider.${kind}`;
     this.retryAfterMs = retryAfterMs;
     this.isBlocked = isBlocked;
   }

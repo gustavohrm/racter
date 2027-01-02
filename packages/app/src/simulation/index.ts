@@ -1,9 +1,13 @@
 export {
   createStoryEngine,
   PIPELINE_VERSIONS,
+  type BranchPoint,
   type CharacterMemory,
   type MemoryCorrection,
+  type MemoryProposal,
   type MessageChange,
+  type PinnedMemory,
+  type Remembering,
   type ReplyEvent,
   type Said,
   type StoryChange,

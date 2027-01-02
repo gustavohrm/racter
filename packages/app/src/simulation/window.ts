@@ -1,5 +1,6 @@
 import type { Message } from "../stories/schema";
-import { SUMMARY_KEEP_SHARE, SUMMARY_TRIGGER_SHARE, type SimulationValues } from "./constants";
+import { CONTEXT_RESERVE_SHARE, SUMMARY_KEEP_SHARE, SUMMARY_TRIGGER_SHARE, type SimulationValues } from "./constants";
+import type { Prompt } from "./prompts";
 
 /*
  * The recent messages every step sends as they are, and when the summary takes over the oldest of them, as
@@ -25,6 +26,19 @@ export interface WindowInput {
 /** How many characters the recent messages may hold: a share of the context window, at so many per token. */
 export function recentMessageBudget(contextLength: number, values: WindowValues): number {
   return Math.floor(contextLength * values.recentMessagesContextShare * values.charactersPerToken);
+}
+
+/**
+ * Whether a prompt leaves room in the model's context window for what is not known yet: what Recall finds, the
+ * step's task, and the answer.
+ */
+export function fitsContext(
+  { instructions, messages }: Prompt,
+  contextLength: number,
+  { charactersPerToken }: Pick<SimulationValues, "charactersPerToken">,
+): boolean {
+  const length = messages.reduce((sum, { content }) => sum + content.length, instructions.length);
+  return length <= contextLength * (1 - CONTEXT_RESERVE_SHARE) * charactersPerToken;
 }
 
 /** How many of the latest messages fit the budget together. */

@@ -1,5 +1,6 @@
-import { checkId, checkMessage, checkStory, checkVersion } from "../storage/ids";
+import { checkBranch, checkId, checkMessage, checkStory, checkVersion } from "../storage/ids";
 import { FORMAT_VERSION } from "../storage/schema";
+import { FIRST_BRANCH_ID } from "../stories/schema";
 import { BackupError } from "./errors";
 import { BACKUP_MAX_BYTES, BackupHeaderSchema, BackupSchema, hasOwnPictures } from "./format";
 import type { Backup } from "./format";
@@ -51,8 +52,9 @@ function parse(bytes: ArrayBuffer): unknown {
 function isStorable({ stories, characters, personas, uses }: Backup): boolean {
   try {
     [...characters, ...personas, ...uses].forEach(({ id }) => checkId(id));
-    for (const { story, messages, memory } of stories) {
+    for (const { story, branches = [], messages, memory } of stories) {
       checkStory(story);
+      branches.forEach(checkBranch);
       messages.forEach(checkMessage);
       memory.forEach(checkVersion);
     }
@@ -65,10 +67,13 @@ function isStorable({ stories, characters, personas, uses }: Backup): boolean {
   return (
     [characters, personas, uses, stories.map(({ story }) => story)].every(hasUniqueIds) &&
     stories.every(
-      ({ story, messages, memory }) =>
-        hasUniqueIds(messages) &&
-        hasUniqueIds(memory) &&
-        [...messages, ...memory].every(({ storyId }) => storyId === story.id),
+      ({ story, branches = [], messages, memory }) =>
+        [branches, messages, memory].every(hasUniqueIds) &&
+        [...branches, ...messages, ...memory].every(({ storyId }) => storyId === story.id) &&
+        // A path is read in the order of its ids. What they name may be missing: an export leaves out what it
+        // cannot read, and a story with a gap in it still reads.
+        messages.every(({ id, parentId }) => (parentId ?? "") < id) &&
+        branches.every(({ id, splitId }) => id === FIRST_BRANCH_ID || (splitId ?? "") < id),
     )
   );
 }

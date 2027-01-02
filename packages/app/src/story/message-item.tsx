@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { DraftWand } from "../drafting";
 import type { Answered, DraftBrief } from "../drafting";
@@ -19,7 +19,9 @@ export interface MessageItemProps {
   author: Person;
   /** In a story of several characters, who else could have heard it. */
   audience?: MessageAudience;
-  /** Whether this is the latest reply, the only one that can be written again. */
+  /** Whether it is the story's last message, whose actions stay in view. */
+  isLatest: boolean;
+  /** Whether it is a reply given since the player's last message, which can be written again. */
   canRegenerate: boolean;
   /** Whether a reply is on its way, which holds every change until it ends. */
   isBusy: boolean;
@@ -27,7 +29,7 @@ export interface MessageItemProps {
   isNew: boolean;
   /** Whether a tap brought its actions out, which only a touch screen needs. */
   isPicked: boolean;
-  /** Whether the reader was brought here from the details; it takes the focus, and tells when it loses it. */
+  /** Whether the reader was brought here from a panel; it takes the focus, and tells when it loses it. */
   isShown: boolean;
   onLeave: () => void;
   onPick: () => void;
@@ -36,10 +38,22 @@ export interface MessageItemProps {
   /** Changes the text, and says whether it was kept, so a change the user backed out of leaves the editor open. */
   onEdit: (text: string) => Promise<boolean>;
   onDelete: () => Promise<void>;
+  /** Starts a branch that goes on from this message. */
+  onBranch: () => void;
+  /** Starts a branch in which the message says this instead, and says whether it did. */
+  onTryBranch: (text: string) => Promise<boolean>;
   /** Writes it again, by the same character or by another. */
   onRegenerate: (answerFrom?: string) => Promise<void>;
-  /** The other characters who could give the latest reply in its place. */
+  /** The arrows between its versions, for a reply that has several and can still move between them. */
+  steps?: ReactNode;
+  /** The versions of a reply the player has answered, which a button opens. */
+  pastVersions?: { count: number; onOpen: () => void };
+  /** The other characters who could give this reply in its place. */
   answerers?: readonly Person[];
+  /** Asks what of it is to be remembered for good, or is left out for one nobody in the story heard. */
+  onRemember?: (opener: HTMLButtonElement) => void;
+  /** Who just had it pinned, and the way to it in their memory. */
+  remembered?: { names: readonly string[]; onShow: (opener: HTMLButtonElement) => void };
   /** The record of the model that wrote it, or none when there is none to mark. */
   refusal?: MessageRefusal;
 }
@@ -68,6 +82,7 @@ export function MessageItem({
   message,
   author,
   audience,
+  isLatest,
   canRegenerate,
   isBusy,
   isNew,
@@ -78,8 +93,14 @@ export function MessageItem({
   getDrafting,
   onEdit,
   onDelete,
+  onBranch,
+  onTryBranch,
   onRegenerate,
+  steps,
+  pastVersions,
   answerers = [],
+  onRemember,
+  remembered,
   refusal,
 }: MessageItemProps) {
   const t = useT();
@@ -122,7 +143,7 @@ export function MessageItem({
     }
   }, [isShown]);
 
-  async function save() {
+  async function save(keep: (text: string) => Promise<boolean>) {
     if (draft === undefined || !draft.trim()) {
       return;
     }
@@ -133,7 +154,7 @@ export function MessageItem({
     setIsSaving(true);
     let isKept = false;
     try {
-      isKept = await onEdit(draft);
+      isKept = await keep(draft);
     } finally {
       setIsSaving(false);
     }
@@ -166,10 +187,11 @@ export function MessageItem({
       data-shown={isShown ? "" : undefined}
       onBlur={isShown ? onLeave : undefined}
       className={`message ${isUser ? "message-user" : "message-character"}`}
+      data-message={message.id}
       data-author={message.author}
       data-new={isNew ? "" : undefined}
       data-picked={isPicked ? "" : undefined}
-      data-latest={canRegenerate ? "" : undefined}
+      data-latest={isLatest && canRegenerate ? "" : undefined}
     >
       {isUser ? (
         <span className="visually-hidden">{authorName}</span>
@@ -252,9 +274,17 @@ export function MessageItem({
                 </button>
                 <button
                   type="button"
+                  className="btn sm"
+                  disabled={isSaving || !draft.trim() || draft === message.text}
+                  onClick={() => void save(onTryBranch)}
+                >
+                  {t("story.message.tryBranch")}
+                </button>
+                <button
+                  type="button"
                   className="btn primary sm"
                   disabled={isSaving || !draft.trim()}
-                  onClick={() => void save()}
+                  onClick={() => void save(onEdit)}
                 >
                   {t("story.message.save")}
                 </button>
@@ -283,6 +313,20 @@ export function MessageItem({
             {message.isStopped ? <p className="message-note">{t("story.message.stopped")}</p> : null}
             {message.isFiltered ? <p className="message-note">{t("story.message.filtered")}</p> : null}
           </div>
+          {steps}
+          {remembered ? (
+            <div className="message-note refusal-note">
+              <span>{t("story.remember.done", { names: i18n.formatList([...remembered.names]) })}</span>
+              <button
+                type="button"
+                onClick={(event) => {
+                  remembered.onShow(event.currentTarget);
+                }}
+              >
+                {t("story.remember.show")}
+              </button>
+            </div>
+          ) : null}
           {refusal?.isMarked ? (
             <div className="message-note refusal-note">
               <output>{t("story.message.refused", { refused: refusal.refused, replies: refusal.replies })}</output>
@@ -319,6 +363,29 @@ export function MessageItem({
                   icon: <Avatar picture={picture} hue={hue} name={name} size="xs" />,
                   onSelect: () => void onRegenerate(id),
                 }))}
+              />
+            ) : null}
+            {pastVersions ? (
+              <IconButton
+                icon="ic-phosphor-cards"
+                label={t("story.versions.count", { count: pastVersions.count })}
+                onClick={pastVersions.onOpen}
+              />
+            ) : null}
+            <IconButton
+              icon="ic-phosphor-git-branch"
+              label={t("story.message.branch")}
+              disabled={isBusy}
+              onClick={onBranch}
+            />
+            {onRemember ? (
+              <IconButton
+                icon="ic-phosphor-push-pin"
+                label={t("story.remember.title")}
+                disabled={isBusy}
+                onClick={(event) => {
+                  onRemember(event.currentTarget);
+                }}
               />
             ) : null}
             <IconButton

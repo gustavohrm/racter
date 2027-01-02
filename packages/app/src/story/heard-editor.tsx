@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react";
 
 import { useT } from "../i18n";
 import type { Person } from "../stories/people";
-import { Avatar } from "../ui/avatar";
+import { PeopleChips } from "./people-chips";
 
 /** Corrects who heard a message: everybody else in the story, with those who heard it checked. */
 export function HeardEditor({
@@ -20,7 +20,7 @@ export function HeardEditor({
   onCancel: () => void;
 }) {
   const t = useT();
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(heardBy));
+  const [chosen, setChosen] = useState(heardBy);
   const [isSaving, setIsSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -29,7 +29,7 @@ export function HeardEditor({
   }, []);
 
   async function save() {
-    const next = others.map(({ id }) => id).filter((id) => chosen.has(id));
+    const next = others.map(({ id }) => id).filter((id) => chosen.includes(id));
     if (next.length === heardBy.length && next.every((id) => heardBy.includes(id))) {
       onCancel();
       return;
@@ -64,29 +64,7 @@ export function HeardEditor({
     >
       <fieldset disabled={isSaving}>
         <legend className="label">{t("story.heard.label")}</legend>
-        <div className="chips">
-          {others.map(({ id, name, picture, hue }) => (
-            <label key={id} className="chip">
-              <input
-                type="checkbox"
-                className="cover-input"
-                checked={chosen.has(id)}
-                onKeyDown={cancelOnEscape}
-                onChange={() => {
-                  setChosen((current) => {
-                    const next = new Set(current);
-                    if (!next.delete(id)) {
-                      next.add(id);
-                    }
-                    return next;
-                  });
-                }}
-              />
-              <Avatar picture={picture} hue={hue} name={name} size="xs" />
-              <span className="wrap-anywhere">{name}</span>
-            </label>
-          ))}
-        </div>
+        <PeopleChips people={others} chosen={chosen} onChange={setChosen} onKeyDown={cancelOnEscape} />
       </fieldset>
       <div className="cluster between">
         <p className="hint">{t("story.heard.hint")}</p>

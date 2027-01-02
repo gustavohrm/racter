@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { message } from "../storage/fixtures";
 import type { Message } from "../stories/schema";
 import { STARTING_VALUES } from "./constants";
-import { planSummaryRetirement, recentMessageBudget, selectRecentMessages } from "./window";
+import { fitsContext, planSummaryRetirement, recentMessageBudget, selectRecentMessages } from "./window";
 
 /** A 16,000-token context: a quarter of it at 4 characters per token is 16,000 characters. */
 const CONTEXT = 16_000;
@@ -14,6 +14,17 @@ function story(count: number, length: number): Message[] {
     message({ id: String(index).padStart(4, "0"), text: "x".repeat(length), thoughts: undefined }),
   );
 }
+
+it("leaves a quarter of the context for what a reply brings in on its way", () => {
+  const fits = (length: number) =>
+    fitsContext(
+      { instructions: "x".repeat(1000), messages: [{ role: "user", content: "x".repeat(length - 1000) }] },
+      CONTEXT,
+      STARTING_VALUES,
+    );
+  expect(fits(48_000)).toBe(true);
+  expect(fits(48_001)).toBe(false);
+});
 
 describe("recent messages", () => {
   it("budgets a quarter of the context at four characters per token", () => {

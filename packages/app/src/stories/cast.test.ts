@@ -35,6 +35,14 @@ describe("a story's cast", () => {
     expect(setMemberAside(without, "D", false)).toEqual(two);
   });
 
+  it("remembers when somebody joined through being set aside and brought back", () => {
+    const joined: CastMember[] = [{ characterId: "C" }, { characterId: "D", joinedAfterId: "01" }];
+    const without = setMemberAside(joined, "D", true);
+
+    expect(without[1]).toEqual({ characterId: "D", joinedAfterId: "01", isSetAside: true });
+    expect(setMemberAside(without, "D", false)).toEqual(joined);
+  });
+
   it("never sets aside the last one who can speak", () => {
     const without = setMemberAside(two, "D", true);
 

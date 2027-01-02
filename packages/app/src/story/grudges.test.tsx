@@ -9,7 +9,7 @@ import type { MemoryEntryOf } from "../memory/schema";
 import type { Appraisal } from "../simulation";
 import { appraisal, createStepProvider, mara, STORY_ID } from "../simulation/fixtures";
 import { character, message, persona, story, version } from "../storage/fixtures";
-import { USER } from "../stories/schema";
+import { USER, firstBranch } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices } from "../test/services";
 import { StoryPage } from "./story-page";
@@ -150,7 +150,7 @@ describe("the grudges in the details", () => {
     await userEvent.click(panel.getByRole("button", { name: "Save" }));
 
     await waitFor(async () => {
-      const { grudges } = await services.engine.readMemory(STORY_ID, "C");
+      const { grudges } = await services.engine.readMemory(firstBranch(STORY_ID), "C");
       expect(grudges.map(({ entry }) => entry)).toEqual([
         { ...LETTER, person: "M", depth: "hurt", mends: "Time.", status: "softened" },
       ]);
@@ -163,7 +163,7 @@ describe("the grudges in the details", () => {
     await userEvent.click(await panel.findByRole("button", { name: "Delete Read the letter aloud." }));
 
     await waitFor(async () => {
-      expect((await services.engine.readMemory(STORY_ID, "C")).grudges).toEqual([]);
+      expect((await services.engine.readMemory(firstBranch(STORY_ID), "C")).grudges).toEqual([]);
     });
   });
 

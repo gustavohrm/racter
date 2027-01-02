@@ -1,3 +1,5 @@
+import { orderVersions } from "../memory/order";
+import { isPinned } from "../memory/pins";
 import {
   SINGLE_ENTRY_IDS,
   type Embedding,
@@ -14,6 +16,8 @@ export interface CurrentEntry<TKind extends MemoryKind = MemoryKind> {
   version: MemoryVersion;
   /** The message the entry's first version was written after, which places it in the story. */
   firstAfterMessageId: string;
+  /** Who wrote the first version: a reflection, or the user. */
+  firstSource: MemoryVersion["source"];
 }
 
 /** A value a fact held before it changed. */
@@ -53,15 +57,11 @@ function isSingleKind(kind: MemoryKind): kind is SingleKind {
 
 const SINGLE_IDS = new Set<string>(Object.values(SINGLE_ENTRY_IDS));
 
-function compareIds(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
 /**
  * Turns a character's memory versions into their current memory.
  *
  * @remarks
- * Each entry is read from its latest version, by version id, which sorts in the order versions were written.
+ * Each entry is read from its latest version, in the order ../memory/order.ts describes.
  * A latest version marked `isDeleted` removes its entry. A scene, summary, or emotional state counts only under
  * its fixed id in `SINGLE_ENTRY_IDS`, and no other kind may use one of those ids, so a version written by
  * something else cannot stand in for one. The versions given are not changed.
@@ -69,11 +69,10 @@ function compareIds(a: string, b: string): number {
  * @param versions - The character's versions, in any order.
  */
 export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
-  const sorted = [...versions].sort((a, b) => compareIds(a.id, b.id));
   const latest = new Map<string, MemoryVersion>();
   const first = new Map<string, MemoryVersion>();
   const history = new Map<string, { value: Omit<EarlierValue, "untilMessageId">; earlier: EarlierValue[] }>();
-  for (const version of sorted) {
+  for (const version of orderVersions(versions)) {
     const { kind } = version.entry;
     const isFixedId = SINGLE_IDS.has(version.entryId);
     if (isSingleKind(kind) ? version.entryId !== SINGLE_ENTRY_IDS[kind] : isFixedId) {
@@ -96,12 +95,13 @@ export function foldMemory(versions: readonly MemoryVersion[]): CurrentMemory {
     intentions: [],
     grudges: [],
   };
-  const byFirstVersion = [...latest.entries()].sort(([a], [b]) => compareIds(first.get(a)!.id, first.get(b)!.id));
-  for (const [entryId, version] of byFirstVersion) {
+  // A map keeps the order its keys were first set in, which is the order the entries were first written.
+  for (const [entryId, version] of latest) {
     if (version.isDeleted) {
       continue;
     }
-    const current = { entryId, version, firstAfterMessageId: first.get(entryId)!.afterMessageId };
+    const { afterMessageId: firstAfterMessageId, source: firstSource } = first.get(entryId)!;
+    const current = { entryId, version, firstAfterMessageId, firstSource };
     const { entry } = version;
     switch (entry.kind) {
       case "scene":
@@ -160,6 +160,13 @@ function trackFactHistory(
     known.earlier.push({ ...known.value, untilMessageId: version.afterMessageId });
   }
   known.value = { text: entry.text, embedding: version.embedding };
+}
+
+export type Pin = CurrentFact | CurrentEntry<"episode">;
+
+/** What the user pinned, which goes with every reply: the facts, then the episodes. */
+export function listPins(memory: CurrentMemory): Pin[] {
+  return [...memory.facts, ...memory.episodes].filter(({ entry }) => isPinned(entry));
 }
 
 /** The entries Recall searches: episodes, facts, and beliefs. */

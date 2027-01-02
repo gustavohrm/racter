@@ -1,7 +1,7 @@
 import { CAST_MAX, type CastMember, type Character, type Persona } from "./schema";
 
 /*
- * Who may be in a story's cast, as docs/specs/stories.md#stories sets it: at most `CAST_MAX`, nobody twice, no
+ * Who may be in a story's cast, as docs/specs/casts.md#the-cast sets it: at most `CAST_MAX`, nobody twice, no
  * name shared with each other or the persona, and nobody ever removed, only set aside.
  */
 
@@ -24,9 +24,9 @@ export function addMember(cast: CastMember[], characterId: string): CastMember[]
 
 /** The cast with a character set aside or brought back, or the same cast when nobody would be left to answer. */
 export function setMemberAside(cast: CastMember[], characterId: string, isSetAside: boolean): CastMember[] {
-  const next = cast.map((member) =>
-    member.characterId === characterId ? { characterId, ...(isSetAside ? { isSetAside } : {}) } : member,
-  );
+  const change = ({ isSetAside: _, ...member }: CastMember): CastMember =>
+    isSetAside ? { ...member, isSetAside } : member;
+  const next = cast.map((member) => (member.characterId === characterId ? change(member) : member));
   return listActive(next).length > 0 ? next : cast;
 }
 

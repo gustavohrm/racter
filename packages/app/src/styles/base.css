@@ -46,12 +46,12 @@ h3 {
   gap: 0.5rem;
 }
 /* The button beside the primary one: a surface with an edge, so in the light theme it does not read as disabled. */
-.btn:not(.primary, .ghost, .icon) {
+.btn:not(.primary, .destructive, .ghost, .icon) {
   background: light-dark(#fff, oklch(24% 0 none));
   box-shadow: inset 0 0 0 1px light-dark(oklch(0% 0 none / 0.16), oklch(100% 0 none / 0.12));
 }
 @media (hover: hover) {
-  .btn:not(.primary, .ghost, .icon):hover:not(:disabled) {
+  .btn:not(.primary, .destructive, .ghost, .icon):hover:not(:disabled) {
     background: light-dark(oklch(96% 0 none), oklch(29% 0 none));
   }
 }
@@ -322,6 +322,8 @@ fieldset {
   inset-inline-end: 0;
   z-index: 40;
   min-width: 11rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   padding: 0.25rem;
   border-radius: 0.75rem;
   background: var(--color-raised);
@@ -346,6 +348,9 @@ fieldset {
   font-size: 0.875rem;
   text-align: start;
   cursor: pointer;
+}
+.menu-item > i {
+  flex: none;
 }
 .menu-item:focus-visible,
 .menu-item:hover {

@@ -15,7 +15,7 @@ import type { Embedder } from "../memory/types";
 import { character, persona, story } from "../storage/fixtures";
 import { createStoreStorage } from "../storage/store";
 import type { Storage } from "../storage/types";
-import { USER, type Character, type Message, type Story } from "../stories/schema";
+import { firstBranch, USER, type Character, type Message, type Story } from "../stories/schema";
 import {
   createStoryEngine,
   type ReplyEvent,
@@ -32,6 +32,8 @@ import type { Appraisal, CheckAnswer, Reflection, TurnAnswer } from "./schemas";
  */
 
 export const STORY_ID = "A";
+/** The branch the tests play, unless they make another. */
+export const STORY = firstBranch(STORY_ID);
 
 export const TEST_MODEL: ModelInfo = {
   id: "test/model",
@@ -210,7 +212,10 @@ export function createStepProvider(model: ModelInfo = TEST_MODEL): StepProvider 
 /** Ids that sort in the order they were made, as the system's do. */
 export function createCountingIds(prefix = "") {
   let count = 0;
-  return () => `${prefix}${String(++count).padStart(6, "0")}`;
+  return (after = "") => {
+    count = Math.max(count, Number(after.slice(prefix.length)) || 0) + 1;
+    return `${prefix}${String(count).padStart(6, "0")}`;
+  };
 }
 
 export interface FakeLockManager extends StoryLockManager {

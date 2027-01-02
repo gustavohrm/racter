@@ -38,9 +38,12 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
     if (to !== "/") {
       return pathname === to || pathname.startsWith(`${to}/`);
     }
-    return (
-      pathname === "/" || (pathname.startsWith("/stories/") && !recent.some(({ id }) => pathname === `/stories/${id}`))
-    );
+    return pathname === "/" || (pathname.startsWith("/stories/") && !recent.some(({ id }) => isPlaying(id)));
+  }
+
+  /** Whether a story is on the screen, in any of its branches. */
+  function isPlaying(storyId: string): boolean {
+    return pathname === `/stories/${storyId}` || pathname.startsWith(`/stories/${storyId}/`);
   }
 
   return (
@@ -80,10 +83,13 @@ export function Sidebar({ library, onSearch }: { library: Library | undefined; o
             {recent.map((story) => {
               const character = characters.get(story.cast[0]!.characterId);
               const name = nameCast(story, library?.characters ?? []);
-              const to = `/stories/${story.id}`;
               return (
                 <li key={story.id}>
-                  <Link to={to} className="side-row" aria-current={pathname === to ? "page" : undefined}>
+                  <Link
+                    to={`/stories/${story.id}`}
+                    className="side-row"
+                    aria-current={isPlaying(story.id) ? "page" : undefined}
+                  >
                     <Avatar picture={character?.picture} hue={character?.hue} name={name} size="xs" />
                     <span className="side-label">{story.title || name}</span>
                   </Link>

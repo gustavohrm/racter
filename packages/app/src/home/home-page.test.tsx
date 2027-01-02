@@ -2,7 +2,8 @@ import { screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { i18n } from "../i18n";
-import { character, message, story } from "../storage/fixtures";
+import { branch, character, message, story } from "../storage/fixtures";
+import { FIRST_BRANCH_ID } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices, TEST_NOW } from "../test/services";
 import { HomePage } from "./home-page";
@@ -45,6 +46,21 @@ describe("the home screen", () => {
     renderScreen(<HomePage />, { services });
 
     expect(await screen.findByText("She lifts the lamp. Watch your step.")).toBeInTheDocument();
+  });
+
+  it("quotes the branch played last", async () => {
+    const services = createTestServices();
+    const { storage } = services;
+    await storage.characters.put(character());
+    await storage.stories.put(story({ lastBranchId: "03" }));
+    await storage.messages.put(message({ id: "01", text: "Shared." }));
+    await storage.messages.put(message({ id: "02", parentId: "01", text: "One way." }));
+    await storage.messages.put(message({ id: "04", parentId: "01", branchId: "03", text: "The other way." }));
+    await storage.branches.put(branch({ id: FIRST_BRANCH_ID, latestId: "02" }));
+    await storage.branches.put(branch({ latestId: "04", splitId: "01" }));
+    renderScreen(<HomePage />, { services });
+
+    expect(await screen.findByText("The other way.")).toBeInTheDocument();
   });
 
   it("marks what a new player has done, and makes the next step the one that stands out", async () => {

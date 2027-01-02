@@ -168,11 +168,15 @@ describe("switching the story's model", () => {
 });
 
 describe("a reply the provider refused", () => {
-  function failing(provider: StepProvider, kind: ProviderError["kind"]): StepProvider {
+  function failing(
+    provider: StepProvider,
+    kind: ProviderError["kind"],
+    details: { isBlocked?: boolean; isKeyMissing?: boolean } = {},
+  ): StepProvider {
     return {
       ...provider,
       generateObject: async () => {
-        throw new ProviderError({ provider: "openrouter", kind });
+        throw new ProviderError({ provider: "openrouter", kind, ...details });
       },
     };
   }
@@ -189,6 +193,16 @@ describe("a reply the provider refused", () => {
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 
+  it("names the provider's filter when that is what refused it, and offers another model", async () => {
+    await setup(failing(createStepProvider(), "invalid-request", { isBlocked: true }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(/content filter/);
+    expect(within(alert).getByRole("button", { name: "Pick another model" })).toBeVisible();
+  });
+
   it("does not offer it for a failure the model did not cause", async () => {
     await setup(failing(createStepProvider(), "rate-limit"));
     await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
@@ -197,5 +211,21 @@ describe("a reply the provider refused", () => {
 
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeVisible();
     expect(within(alert).queryByRole("button", { name: "Pick another model" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["no key is saved", true, /No key is saved/],
+    ["the key was refused", false, /refused the key/],
+  ])("leads to Settings, and keeps what was said, when %s", async (_, isKeyMissing, says) => {
+    await setup(failing(createStepProvider(), "auth", { isKeyMissing }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Your message" }), "Who sails it?{Enter}");
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(says);
+    expect(within(alert).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/settings");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(within(alert).queryByRole("button", { name: "Pick another model" })).not.toBeInTheDocument();
+    expect(screen.getByText("Who sails it?")).toBeVisible();
   });
 });

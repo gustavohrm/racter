@@ -54,6 +54,13 @@ describe("records that cannot be read", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("are reported in their story when it is a branch", async () => {
+    const services = await servicesWith({ "branch:A:03": "{}" });
+    renderScreen(<UnreadableNotice kind="story" storyId="A" />, { services });
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
   it("shows nothing when every record can be read", async () => {
     const services = await servicesWith({});
     await services.storage.stories.put(story());

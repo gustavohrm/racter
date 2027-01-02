@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MemoryVersion } from "../memory/schema";
 import type { Storage } from "../storage/types";
+import type { BranchRef } from "../stories/schema";
 import type { ReplyEvent } from "./engine";
 import {
+  STORY,
   STORY_ID,
   collect,
   createFakeLockManager,
@@ -37,15 +39,15 @@ function episode(text: string) {
 function interceptRead(storage: Storage, store: "messages" | "memory", onRead: (count: number) => Promise<void>) {
   let reads = 0;
   if (store === "messages") {
-    const list = async (storyId: string) => {
-      const read = await storage.messages.list(storyId);
+    const list = async (ref: BranchRef) => {
+      const read = await storage.messages.list(ref);
       await onRead(++reads);
       return read;
     };
     return { ...storage, messages: { ...storage.messages, list } };
   }
-  const list = async (storyId: string) => {
-    const read = await storage.memory.list(storyId);
+  const list = async (ref: BranchRef) => {
+    const read = await storage.memory.list(ref);
     await onRead(++reads);
     return read;
   };
@@ -72,12 +74,12 @@ describe("two tabs on one story", () => {
   it("hold the story's lock across tabs for their work", async () => {
     const playground = await createPlayground();
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
-    await playground.engine.whenIdle(STORY_ID);
+    await collect(playground.engine.send(STORY, "Hello."));
+    await playground.engine.whenIdle(STORY);
 
     expect(playground.locks!.names.length).toBeGreaterThan(0);
     expect(new Set(playground.locks!.names)).toEqual(
-      new Set([`racter:story:${STORY_ID}`, `racter:story:${STORY_ID}:reply`, `racter:story:${STORY_ID}:character:C`]),
+      new Set(["", ":append", ":reply", ":character:C"].map((part) => `racter:story:${STORY_ID}${part}`)),
     );
   });
 
@@ -86,7 +88,7 @@ describe("two tabs on one story", () => {
     vi.stubGlobal("navigator", { locks: browserLocks });
     const playground = await createPlayground({ locks: null });
 
-    await collect(playground.engine.send(STORY_ID, "Hello."));
+    await collect(playground.engine.send(STORY, "Hello."));
 
     expect(browserLocks.names).toContain(`racter:story:${STORY_ID}`);
   });
@@ -95,8 +97,8 @@ describe("two tabs on one story", () => {
     vi.stubGlobal("navigator", {});
     const playground = await createPlayground({ locks: null });
 
-    const done = lastEvent(await collect(playground.engine.send(STORY_ID, "Hello.")));
-    await playground.engine.whenIdle(STORY_ID);
+    const done = lastEvent(await collect(playground.engine.send(STORY, "Hello.")));
+    await playground.engine.whenIdle(STORY);
 
     expect(done).toMatchObject({ type: "done", message: { author: "C" } });
   });
@@ -105,12 +107,12 @@ describe("two tabs on one story", () => {
     const playground = await createPlayground();
     const other = playground.openTab();
     const held = other.provider.hold("reflection");
-    await collect(other.engine.send(STORY_ID, "Hello."));
+    await collect(other.engine.send(STORY, "Hello."));
     await held.reached;
 
     const events: ReplyEvent[] = [];
     const reply = (async () => {
-      for await (const event of playground.engine.send(STORY_ID, "Again.")) {
+      for await (const event of playground.engine.send(STORY, "Again.")) {
         events.push(event);
       }
     })();
@@ -126,16 +128,16 @@ describe("two tabs on one story", () => {
     const playground = await createPlayground();
     const other = playground.openTab();
     const held = other.provider.hold("reflection");
-    await collect(other.engine.send(STORY_ID, "Hello."));
+    await collect(other.engine.send(STORY, "Hello."));
     await held.reached;
     const controller = new AbortController();
 
-    const reply = collect(playground.engine.send(STORY_ID, "Again.", controller.signal));
+    const reply = collect(playground.engine.send(STORY, "Again.", controller.signal));
     await wait(WINDOW_MS);
     controller.abort();
     const done = lastEvent(await reply);
     held.release();
-    await other.engine.whenIdle(STORY_ID);
+    await other.engine.whenIdle(STORY);
 
     expect(done).toEqual({ type: "done", message: undefined, isMemoryBehind: false });
     expect(playground.provider.names()).toEqual([]);
@@ -151,25 +153,25 @@ describe("two tabs on one story", () => {
       storage: interceptRead(playground.storage, "messages", async () => {
         if (isArmed) {
           isArmed = false;
-          const [message] = await playground.storage.messages.list(STORY_ID);
-          edit = editor.engine.editMessage(STORY_ID, message!.id, "The calm is here.");
+          const [message] = await playground.storage.messages.list(STORY);
+          edit = editor.engine.editMessage(STORY, message!.id, "The calm is here.");
           await wait(WINDOW_MS);
         }
       }),
     });
     tab.provider.answer("reflection", episode("They spoke of the storm."));
     const held = tab.provider.hold("reflection");
-    await collect(tab.engine.send(STORY_ID, "The storm is coming."));
+    await collect(tab.engine.send(STORY, "The storm is coming."));
     await held.reached;
 
     // The reflection's next read of the messages is the last before it writes.
     isArmed = true;
     held.release();
-    await tab.engine.whenIdle(STORY_ID);
+    await tab.engine.whenIdle(STORY);
     await edit;
-    await editor.engine.whenIdle(STORY_ID);
+    await editor.engine.whenIdle(STORY);
 
-    const memory = await playground.engine.readMemory(STORY_ID, "C");
+    const memory = await playground.engine.readMemory(STORY, "C");
     expect(memory.episodes.map(({ entry }) => entry.text)).toEqual(["They spoke of the calm."]);
   });
 
@@ -182,29 +184,29 @@ describe("two tabs on one story", () => {
     const tab = playground.openTab({
       storage: interceptRead(playground.storage, "memory", async (count) => {
         if (count === 2) {
-          deletion = editor.engine.correctMemory(STORY_ID, { characterId: "C", entryId: "f1", isDeleted: true });
+          deletion = editor.engine.correctMemory(STORY, { characterId: "C", entryId: "f1", isDeleted: true });
           await wait(WINDOW_MS);
         }
       }),
     });
 
-    await tab.engine.reembed(STORY_ID);
+    await tab.engine.reembed(STORY);
     await deletion;
 
-    expect((await playground.engine.readMemory(STORY_ID, "C")).facts).toEqual([]);
+    expect((await playground.engine.readMemory(STORY, "C")).facts).toEqual([]);
   });
 
   it("never recreate a story the other tab deleted during a reply", async () => {
     const playground = await createPlayground();
     const held = playground.provider.hold("appraisal");
-    const reply = collect(playground.engine.send(STORY_ID, "Hello."));
+    const reply = collect(playground.engine.send(STORY, "Hello."));
     await held.reached;
 
     // The story list deletes a story through storage; it takes no lock.
     await playground.storage.stories.delete(STORY_ID);
     held.release();
     await reply;
-    await playground.engine.whenIdle(STORY_ID);
+    await playground.engine.whenIdle(STORY);
 
     expect(await playground.storage.stories.get(STORY_ID)).toBeUndefined();
   });

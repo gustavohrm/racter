@@ -14,10 +14,10 @@ export interface Export {
   leftOut: number;
 }
 
-type Library = Pick<Storage, "characters" | "personas" | "stories" | "messages" | "memory" | "uses">;
+type Library = Pick<Storage, "characters" | "personas" | "stories" | "branches" | "messages" | "memory" | "uses">;
 
 /**
- * Writes a story to a file with its messages, its memory, and the cast and persona it plays with. The key is
+ * Writes a story to a file with its branches, messages, and memory, and the cast and persona it plays with. The key is
  * never read.
  *
  * @param maxBytes - The largest file to write.
@@ -33,10 +33,10 @@ export async function exportStory(
   if (!read) {
     throw new SimulationError("simulation.story-missing");
   }
-  const { story } = read.contents;
+  const { story, branches = [] } = read.contents;
   const cast = await pickRecords<Character>(
     storage.characters,
-    story.cast.map(({ characterId }) => characterId),
+    [story, ...branches].flatMap(({ cast: members }) => members.map(({ characterId }) => characterId)),
   );
   const personas = await pickRecords<Persona>(storage.personas, [story.personaId]);
   const file = createFile(maxBytes);
@@ -98,13 +98,18 @@ async function readStory(
 ): Promise<{ contents: StoryContents; leftOut: number } | undefined> {
   // Memory first: when a reply arrives in between, the file misses its memory, which the story catches up on,
   // and never holds memory of a message it does not have.
-  const memory = await storage.memory.list(id);
-  const messages = await storage.messages.list(id);
-  const unreadable = await Promise.all([storage.memory.listUnreadable(id), storage.messages.listUnreadable(id)]);
+  const memory = await storage.memory.listAll(id);
+  const messages = await storage.messages.listAll(id);
+  const branches = await storage.branches.list(id);
+  const unreadable = await Promise.all([
+    storage.memory.listUnreadable(id),
+    storage.messages.listUnreadable(id),
+    storage.branches.listUnreadable(id),
+  ]);
   const story: Story | undefined = await storage.stories.get(id);
   return (
     story && {
-      contents: { story, messages, memory: memory.map(({ embedding: _, ...version }) => version) },
+      contents: { story, branches, messages, memory: memory.map(({ embedding: _, ...version }) => version) },
       leftOut: unreadable.flat().length,
     }
   );

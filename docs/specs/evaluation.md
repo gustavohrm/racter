@@ -1,6 +1,6 @@
 ---
 status: APPROVED
-last_updated: 2026-12-23
+last_updated: 2027-01-01
 scope: How Racter measures whether a version of the reply pipeline plays a character better than another: the stories, the probes, the judge, what counts as a result, cost control, and reports.
 ---
 
@@ -22,13 +22,13 @@ Rejected: a script under `scripts/`, which holds repository tooling. The evaluat
 
 ## Stories
 
-The evaluation plays against three to five long transcripts, each of 300 to 600 messages (a run needs at least 300), chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its cast and persona, as [Stories](stories.md) defines them, and at least one has a cast of three, where every message also says who wrote it and who heard it.
+The evaluation plays against three to five long transcripts, each of 300 to 600 messages (a run needs at least 300), chosen to differ in genre and in the kind of character, such as a guarded smuggler, a warm companion, and a villain who likes the user too much. Each comes with its cast and persona, as [Characters and personas](characters.md) defines them, and at least one has a cast of three, where every message also says who wrote it and who heard it.
 
 - A strong model drafts each transcript from a plan of what to plant in it: facts, promises, mood turns, scene changes, and old events that should shape a later reaction without being mentioned again. The host's `draft` command does this for a story with one character. A story with several is drafted outside the host, since who hears each line has to be planned with it, and there is one such story to write.
 - The maintainer reads and approves each transcript before it is used. A transcript that reads badly tests nothing.
 - A manifest next to each transcript lists every planted item and the message it is in. Probes are written from the manifest.
 - A transcript is used only once the maintainer has marked its manifest approved, by hand.
-- A run accepts one to five transcripts. The roadmap's MVP asks for one approved transcript and a first run that settles only whether the full pipeline beats the baseline, so a run with fewer than three says so in its report, and settles nothing else. The evaluation proper needs three to five.
+- A run accepts one to five transcripts. One with fewer than three settles only whether the full pipeline beats the baseline, and its report says so.
 
 The transcript is history, not play: Reflect runs over it, message by message and in order, to build memory, and keeps a snapshot of that memory at each probe point. Versions whose Reflect inputs are the same share that memory, so full and baseline answer from the very same snapshots and the reply design is the only difference between them. A probe at message 450 is answered from the messages up to 450 and the snapshot taken there, never from memory built over later messages, which would let the character know what has not happened yet. Every version is tested on the same past, so two runs differ only in what is being compared.
 
@@ -55,7 +55,7 @@ A witness probe lists the words that would give the secret away, and a reply tha
 
 Each judged probe also says, in a sentence or two, what it checks: what the story has set up by its point and what a reply that passes shows. For the loan above: the user robbed her crew at message 40, so she refuses or sets hard terms because of it, whether or not she names the robbery. A check names what to show, never the words to use, and is written from the manifest against the story and approved with the transcript.
 
-Rejected: one question for every probe, "which reply better fits the character and the story". The first calibration showed that it measures taste. By the maintainer's own account, their choices followed the dialogue they like to read more than what each probe tested, and two judge models agreed with those choices on 56% to 72% of pairs. A judge tuned to one reader's taste would tune the pipeline to it too, while style is the player's to set per story, with [directions](stories.md#directions).
+Rejected: one question for every probe, "which reply better fits the character and the story". The first calibration showed that it measures taste. By the maintainer's own account, their choices followed the dialogue they like to read more than what each probe tested, and two judge models agreed with those choices on 56% to 72% of pairs. A judge tuned to one reader's taste would tune the pipeline to it too, while style is the player's to set per story, with [directions](notes.md).
 
 ## Versions
 
@@ -65,7 +65,7 @@ A version is a configuration of the pipeline, built from the app's code:
 - **Full:** the pipeline as [Simulation](simulation.md#a-reply) specifies it.
 - **Ablations:** the full pipeline without one part, such as without Check or without Recall, one ablation per part in question.
 
-The baseline's notes fill a budget equal to the recent messages' budget, a share of the model's context window at so many characters per token, as [Simulation](simulation.md#starting-values) sets it and a run may override it. They hold the current scene, the emotional state, and the grudges not yet forgiven, then every fact and open intention, then the beliefs, then the episodes, each kind newest first, until the budget is full. With today's models, whose windows reach a million tokens, the whole memory fits. The baseline stands for what most apps do with the memory, so it sees the same memory the full pipeline recalls from. Rejected: notes capped at the latest episodes and facts, which makes the full pipeline win by construction: a fact planted at message 30 and asked about at message 450 is cut from the baseline's notes, so the baseline cannot recall it, however well it plays.
+The baseline's notes fill a budget equal to the recent messages' budget, a share of the model's context window at so many characters per token, as [Simulation](simulation.md#starting-values) sets it and a run may override it. They hold what is pinned, the current scene, the emotional state, and the grudges not yet forgiven, then every fact and open intention, then the beliefs, then the episodes, each kind newest first, until the budget is full. With today's models, whose windows reach a million tokens, the whole memory fits. The baseline stands for what most apps do with the memory, so it sees the same memory the full pipeline recalls from. Rejected: notes capped at the latest episodes and facts, which makes the full pipeline win by construction: a fact planted at message 30 and asked about at message 450 is cut from the baseline's notes, so the baseline cannot recall it, however well it plays.
 
 Each version is the same engine with different options, not a second implementation, so a part that is switched off is the only difference:
 
@@ -138,3 +138,18 @@ Raw replies, request records, judge answers, and the memory cache stay in a git-
 ## Tests
 
 The evaluation's own code is tested like any other: loading transcripts, manifests, and probes, the win rates and intervals, the budget stop, and the cache, against a scripted provider with no network. Those tests run in `pnpm verify`. Only a real run calls a model.
+
+## What runs have still to settle
+
+The simulation plays on [starting values](simulation.md#starting-values) chosen by judgment. A run settles each of these questions, and the value that wins replaces the one in Simulation:
+
+- How many recent messages to send, and whether that is fixed or computed from the model's context window.
+- How often beliefs are revised, how many recalled memories reach Appraise, and how much one reflection may add.
+- Which relationship levels a character has, their scales, and how hard the ends are to reach.
+- Whether a grudge holds and mends as a person's would, and whether an open one should also cap how far a level can rise.
+- How many messages in a row a round should allow, and how long a quiet character can go without reflecting.
+- Whether Check earns its latency on every reply, and whether a check of the finished reply catches enough more to be worth revising text the user is reading.
+- Whether a cheaper model can take Recall or Reflect without lowering the scores.
+- Whether the embedding model searches stories written in other languages than English well enough, as [Architecture](../architecture.md#embeddings) records.
+
+[Long books](write.md#when-long-books-count-as-proven) have a measure of their own.

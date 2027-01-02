@@ -52,6 +52,8 @@ export interface PromptNotes {
   scene?: MemoryEntryOf<"scene">;
   /** How many messages the character heard since their scene was last brought up to date. */
   messagesSinceScene?: number;
+  /** What the user pinned, whatever Recall finds. */
+  pinned?: readonly string[];
   recalled?: readonly RecalledNote[];
   facts?: readonly string[];
   intentions?: readonly MemoryEntryOf<"intention">[];
@@ -183,6 +185,10 @@ export function writeNotes(cast: StoryCast, notes: PromptNotes, task: string): s
   const parts: string[] = [];
   if (notes.scene) {
     parts.push(writeScene(notes.scene, notes.messagesSinceScene));
+  }
+  if (notes.pinned?.length) {
+    const rule = "Each of these is certain. Where anything recalled or noted below disagrees with one, this is right.";
+    parts.push(section(`What ${name} never forgets`, [rule, ...notes.pinned.map((text) => `- ${text}`)].join("\n")));
   }
   if (notes.recalled?.length) {
     parts.push(
@@ -457,11 +463,14 @@ function count(n: number, noun: string): string {
 export function writeReflectTask(
   cast: StoryCast,
   {
+    pinned = [],
     facts,
     intentions,
     limits,
     exchangeLength,
   }: {
+    /** What the user pinned, which Reflect neither changes nor repeats. */
+    pinned?: readonly string[];
     facts: readonly ReferencedText[];
     intentions: readonly ReferencedText[];
     limits: Pick<SimulationValues, "maxNewEpisodes" | "maxNewFacts" | "maxNewIntentions" | "maxNewGrudges">;
@@ -471,8 +480,21 @@ export function writeReflectTask(
   const { character, persona } = cast;
   const isOfSeveral = cast.others.length > 0;
   const people = joinNames([persona.name, ...cast.others.map(({ name }) => name)]);
+  const settled = pinned.length
+    ? [
+        section(
+          "Settled for good",
+          [
+            "These are certain and already recorded: never record one of them again, nor anything that disagrees with one.",
+            ...pinned.map((text) => `- ${text}`),
+          ].join("\n"),
+        ),
+      ]
+    : [];
   return {
-    reference: [referenceList("Known facts", facts), referenceList("Known intentions", intentions)].join("\n\n"),
+    reference: [...settled, referenceList("Known facts", facts), referenceList("Known intentions", intentions)].join(
+      "\n\n",
+    ),
     task: `${OUTSIDE} Record what the latest exchange changed, as ${character.name}'s memory.${isOfSeveral ? ` The latest exchange is the last ${count(exchangeLength, "message")} above.` : ""} Keep only what lasts, and never record again what the known facts and intentions already say. Answer with: "scene", how things stand at the end of the latest exchange: where they are ("place"), who is present ("present"), the time and how much has passed ("time"), and the physical situation right now, such as an injury, the weather, a locked door, or who is holding what ("situation"). A scene given above is from before that exchange, so first check whether the story has since moved to another place, or to a later hour or day, which a few words between asterisks may be all that says; when it has, write the new place and time, and leave behind what no longer holds. The scene is replaced each time, so the state of the moment goes there and nowhere else; "episodes", what happened in the latest exchange that ${character.name} would still remember days later, one per event, never an event from earlier messages, which is already recorded, with "importance" to ${character.name} and "intensity", how strongly it affected them, each from 1 to 5: at most ${count(limits.maxNewEpisodes, "episode")}, or none; "facts", lasting truths about ${isOfSeveral ? people : persona.name}, the world, or other people that the known facts do not say, such as "the cat is called Tuppence", never a passing state such as who is holding what or where someone stands, one each: give a changed fact the "ref" of the known fact it replaces, and a new fact an empty "ref": at most ${count(limits.maxNewFacts, "new fact")}, or none; "intentions", real plans, promises, and goals, ${isOfSeveral ? `with the name of whose it is, such as ${character.name}, as its "holder"` : `${character.name}'s own ("holder": "character") or ${persona.name}'s ("holder": "user")`}, never just what someone is about to do next, each "open", "kept", or "broken": give a known intention whose status changed its "ref", and a new one an empty "ref": at most ${count(limits.maxNewIntentions, "new intention")}, or none; ${writeChangeRule(cast)} ${isOfSeveral ? writeOthersRule(cast) : ""}"changeCause", what caused that change, or an empty string; ${writeGrudgeRule(cast, limits.maxNewGrudges)}and "mood", how ${character.name} feels now and why, in a sentence or two.`,
   };
 }

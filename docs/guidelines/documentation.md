@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-03
+last_updated: 2027-01-01
 scope: How documentation under `docs/` is structured, maintained, interpreted, and written, including this document.
 ---
 
@@ -107,6 +107,17 @@ Each document has one role, and its wording follows from it:
 
 Routing instructions go stale as documents move and multiply, and they presume the reader's task. A description stays true as long as the document it names still covers that subject.
 
+## Specifications
+
+A specification says how something works, in the present tense, from the day it is approved. It is never a plan: it has no steps, phases, or versions, and it does not say that a part comes later or is not built yet. Its status says that. `APPROVED` means agreed and not yet proven, and the code may be missing or partial. `IMPLEMENTED` means the code does it, and its tests or a check by hand showed so.
+
+- **One subject that is built and proven together gets one specification,** so that its status is a single, true answer. When a part of one is ready and the rest is not, it is two specifications.
+- **What building it teaches changes the specification itself,** in the same change as the code. There is no second document for a fix, a step, or a revision: the specification holds the current answer, and Git the earlier ones.
+- **The change that completes it moves it to `IMPLEMENTED`.** Changing what an implemented one says, ahead of the code, moves it back to `APPROVED`.
+- **Order belongs to the roadmap,** which says what comes before what, and why. A link from one specification to another holds whichever is built first.
+
+Rejected: **a specification per step of the work.** Its name stops meaning anything when the step is done, and the behavior ends up spread over as many documents as it took to build.
+
 ## What belongs here
 
 Use `docs/` for durable project knowledge:
@@ -129,7 +140,7 @@ Plans and similar temporary documents MAY live in `docs/plans/`. This directory 
 
 `docs/` is organized by what a document is for:
 
-- `docs/specs/`: contracts for a deliverable, such as what tests must look like or how a feature behaves. A spec is written so compliance can be checked.
+- `docs/specs/`: contracts for a deliverable, such as what tests must look like or how a feature behaves. A spec is written so compliance can be checked, and [describes how the thing works](#specifications).
 - `docs/guidelines/`: conventions contributors apply by judgment while working, such as how to write code or documentation. A guideline MAY contain enforced rules, but its main job is to shape decisions no checklist fully captures.
 - `docs/guides/`: documentation for the people who use, run, or integrate with what the project ships, read outside the repository. Add it when the project has such readers.
 - Root `docs/`: the documentation index and references for one repository area or process, such as `workspace.md`, `tooling.md`, `ci.md`, an architecture overview, and an optional `roadmap.md`.

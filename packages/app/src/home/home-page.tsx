@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { exportStory, nameFile } from "../backup";
+import { exportStory, isBackupDue, nameFile } from "../backup";
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
 import { useServices } from "../services";
@@ -9,6 +9,7 @@ import { noteLibraryChange } from "../shell/use-library";
 import { createPeople } from "../stories/people";
 import type { Character, Message, Story } from "../stories/schema";
 import { nameCast } from "../stories/story-labels";
+import { findOpenBranch } from "../story/find-open-branch";
 import { confirmChange, confirmDeletion, inform } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { changeScreen } from "../ui/go";
@@ -17,7 +18,9 @@ import { Loading } from "../ui/loading";
 import { PageHead } from "../ui/page-head";
 import { saveFile } from "../ui/save-file";
 import { UnreadableNotice } from "../unreadable/unreadable-notice";
+import { BackupReminder } from "./backup-reminder";
 import { FirstSteps } from "./first-steps";
+import { InstallNotice } from "./install-notice";
 import { StoryCard } from "./story-card";
 
 interface HomeData {
@@ -26,28 +29,35 @@ interface HomeData {
   hasKey: boolean;
   /** The last message of the story played last, which its card quotes. */
   lastMessage: Message | undefined;
+  isBackupDue: boolean;
+  lastBackupAt: number | undefined;
 }
 
 /** Home: the stories, most recently played first, the last one large and quoting where it stopped. */
 export function HomePage() {
   const t = useT();
-  const { storage, now } = useServices();
+  const { storage, preferences, now } = useServices();
   const load = useCallback(async (): Promise<HomeData> => {
-    const [stories, characters, key] = await Promise.all([
+    const [stories, characters, key, reminder, lastBackupAt, postponedAt] = await Promise.all([
       storage.stories.list(),
       storage.characters.list(),
       storage.keys.get("openrouter"),
+      preferences.getBackupReminder(),
+      preferences.getLastBackupAt(),
+      preferences.getBackupPostponedAt(),
     ]);
     const [latest] = stories;
     // Only one story's messages are read: a long story is a thousand of them, and a library is many stories.
-    const messages = latest ? await storage.messages.list(latest.id) : [];
+    const messages = latest ? await storage.messages.list((await findOpenBranch(storage, latest)).branch) : [];
     return {
       stories,
       characters,
       hasKey: key !== undefined,
       lastMessage: messages.at(-1),
+      isBackupDue: isBackupDue({ stories, reminder, lastBackupAt, postponedAt, now: now() }),
+      lastBackupAt,
     };
-  }, [storage]);
+  }, [storage, preferences, now]);
   const [data, reload] = useResource(load);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   /** Gone from the page at once, while the list is read again. */
@@ -119,6 +129,12 @@ export function HomePage() {
       {data.status === "failed" ? <ErrorAlert message={data.message} onRetry={reload} /> : null}
       {data.status === "loading" ? <Loading /> : null}
       <UnreadableNotice kind="stories" />
+      {data.status === "ready" ? (
+        <InstallNotice hasSomething={stories.length > 0 || data.value.characters.length > 0} />
+      ) : null}
+      {data.status === "ready" && data.value.isBackupDue && stories.length > 0 ? (
+        <BackupReminder lastBackupAt={data.value.lastBackupAt} />
+      ) : null}
       {data.status === "ready" && stories.length === 0 ? (
         <FirstSteps hasKey={data.value.hasKey} hasCharacter={data.value.characters.length > 0} />
       ) : null}

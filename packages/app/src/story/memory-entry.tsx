@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 import { RelationshipMeter } from "../characters/relationship-meter";
 import { describeStep } from "../characters/relationship-scale";
 import { t as translate, useT } from "../i18n";
+import { isPinned as isEntryPinned } from "../memory/pins";
 import type { MemoryEntry } from "../memory/schema";
 import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
 import { IconButton } from "../ui/icon-button";
@@ -61,18 +62,34 @@ export interface MemoryEntryRowProps {
   onSave: (entry: MemoryEntry) => Promise<boolean>;
   /** What was said just before a grudge began, and the way to it in the story. */
   origin?: { text: string; onShow: () => void };
+  /** Takes the reader to the message it comes from, or is left out for one that comes from none. */
+  onShowSource?: () => void;
+  /** Pins the entry or takes the pin off, and is left out for one that cannot be pinned. */
+  onPin?: (isPinned: boolean) => Promise<unknown>;
   /** Deletes the entry, or is left out for one that is not stored and so cannot be deleted. */
   onDelete?: () => Promise<void>;
 }
 
 /** One thing the character remembers, as the user can read it, change it, or delete it. */
-export function MemoryEntryRow({ entry, circle, label, origin, onSave, onDelete }: MemoryEntryRowProps) {
+export function MemoryEntryRow({
+  entry,
+  circle,
+  label,
+  origin,
+  onShowSource,
+  onSave,
+  onPin,
+  onDelete,
+}: MemoryEntryRowProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const pinButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
+  const isPinning = useRef(false);
+  const isPinned = isEntryPinned(entry);
   const prefix = useId();
   const isEditing = draft !== undefined;
 
@@ -85,6 +102,14 @@ export function MemoryEntryRow({ entry, circle, label, origin, onSave, onDelete 
     }
     wasEditing.current = isEditing;
   }, [isEditing]);
+
+  // The entry moves to its place in the list, and whoever pressed the button goes with it.
+  useEffect(() => {
+    if (isPinning.current) {
+      isPinning.current = false;
+      pinButton.current?.focus();
+    }
+  }, [isPinned]);
 
   async function save() {
     if (!draft) {
@@ -227,7 +252,33 @@ export function MemoryEntryRow({ entry, circle, label, origin, onSave, onDelete 
       ) : (
         <>
           <EntryText entry={entry} circle={circle} origin={origin} />
+          {isPinned ? (
+            <p className="memory-pin">
+              <i className="ic-phosphor-fill-push-pin" aria-hidden="true" />
+              {t("story.details.pinnedMark")}
+            </p>
+          ) : null}
           <div className="memory-actions">
+            {onShowSource ? (
+              <IconButton
+                icon="ic-phosphor-chat-text"
+                label={t("story.details.showSourceEntry", { label })}
+                tip={t("story.details.showSource")}
+                onClick={onShowSource}
+              />
+            ) : null}
+            {onPin ? (
+              <IconButton
+                ref={pinButton}
+                icon={isPinned ? "ic-phosphor-push-pin-slash" : "ic-phosphor-push-pin"}
+                label={t(isPinned ? "story.details.unpinEntry" : "story.details.pinEntry", { label })}
+                tip={t(isPinned ? "story.details.unpin" : "story.details.pin")}
+                onClick={() => {
+                  isPinning.current = true;
+                  void onPin(!isPinned);
+                }}
+              />
+            ) : null}
             <IconButton
               ref={editButton}
               icon="ic-phosphor-pencil-simple"
@@ -268,7 +319,15 @@ function nameOther(person: string, { others }: MemoryCircle): string {
 }
 
 /** What an entry says, read-only. */
-function EntryText({ entry, circle, origin }: Pick<MemoryEntryRowProps, "entry" | "circle" | "origin">) {
+export function EntryText({
+  entry,
+  circle,
+  origin,
+  isNamed = circle.others.length > 1,
+}: Pick<MemoryEntryRowProps, "entry" | "circle" | "origin"> & {
+  /** Whether feelings say whom they are toward, which goes without saying in a story with nobody else. */
+  isNamed?: boolean;
+}) {
   const t = useT();
   switch (entry.kind) {
     case "scene":
@@ -300,14 +359,10 @@ function EntryText({ entry, circle, origin }: Pick<MemoryEntryRowProps, "entry" 
           <p className="mood-text">{entry.mood}</p>
           {circle.others.map(({ id, name }) => (
             <Fragment key={id}>
-              {circle.others.length > 1 ? (
-                <h4 className="meters-title">{t("story.details.toward", { name })}</h4>
-              ) : null}
+              {isNamed ? <h4 className="meters-title">{t("story.details.toward", { name })}</h4> : null}
               <ul
                 className="meters"
-                aria-label={
-                  circle.others.length > 1 ? t("story.details.toward", { name }) : t("story.details.relationship")
-                }
+                aria-label={isNamed ? t("story.details.toward", { name }) : t("story.details.relationship")}
               >
                 {RELATIONSHIP_LEVELS.map((level) => (
                   <RelationshipMeter key={level} level={level} value={levelsToward(entry, id, circle)[level]} />

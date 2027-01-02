@@ -35,6 +35,38 @@ describe("toAppError", () => {
     expect(error.message).not.toBe(t("errors.unknown"));
   });
 
+  it.each(["invalid-request", "invalid-output"] as const)(
+    "says the provider's filter refused it, when it did, whatever the kind: %s",
+    (kind) => {
+      const error = toAppError(new ProviderError({ provider: "openrouter", kind, isBlocked: true }));
+
+      expect(error.type).toBe("known");
+      expect(error.message).toMatch(/content filter/);
+      expect(error.message).not.toMatch(/unknown model|too long/);
+    },
+  );
+
+  it("says no key is saved, rather than that one was refused, when none was sent", () => {
+    const error = toAppError(new ProviderError({ provider: "openrouter", kind: "auth", isKeyMissing: true }));
+
+    expect(error.type).toBe("known");
+    expect(error.message).toMatch(/No key is saved/);
+    expect(error.message).not.toMatch(/refused/);
+  });
+
+  it("names both reasons a key stops paying, its account and its own limit", () => {
+    const error = toAppError(new ProviderError({ provider: "openrouter", kind: "quota" }));
+
+    expect(error.message).toMatch(/out of credit/);
+    expect(error.message).toMatch(/raise the key's limit/);
+  });
+
+  it("sends nobody to a console that holds nothing", () => {
+    const error = toAppError(new ProviderError({ provider: "openrouter", kind: "unknown" }));
+
+    expect(error.message).not.toMatch(/console/);
+  });
+
   it("tells the user what to do after the model's answer did not fit", () => {
     const error = toAppError(new ProviderError({ provider: "openrouter", kind: "invalid-output" }));
 

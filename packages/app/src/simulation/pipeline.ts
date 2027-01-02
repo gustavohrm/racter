@@ -1,5 +1,6 @@
 import type { ModelInfo, TextProvider } from "../ai/types";
 import type { IdSource } from "../ids";
+import { isPinned } from "../memory/pins";
 import type { MemoryEntryOf, MemoryVersion } from "../memory/schema";
 import { EmbedderError, type Embedder } from "../memory/types";
 import { isInForce, listDirectionsFor } from "../stories/directions";
@@ -14,7 +15,8 @@ import {
   type SimulationValues,
 } from "./constants";
 import { boundChange, createInitialEmotions, type Emotions } from "./emotions";
-import { foldMemory, listSearchableEntries, type CurrentMemory } from "./fold";
+import { SimulationError } from "./errors";
+import { foldMemory, listPins, listSearchableEntries, type CurrentMemory } from "./fold";
 import { listHeldGrudges, listKnownGrudges, resolveGrudges } from "./grudges";
 import { findPerson, nameOf, type StoryCast } from "./people";
 import {
@@ -41,7 +43,7 @@ import {
   type AppraisalAnswer,
 } from "./schemas";
 import { clip, createAppraisalTools } from "./tools";
-import { recentMessageBudget, selectRecentMessages } from "./window";
+import { fitsContext, recentMessageBudget, selectRecentMessages } from "./window";
 
 /*
  * One reply, as docs/specs/simulation.md#a-reply lays it out: Recall, Appraise, Check, and Speak, or, for the
@@ -193,19 +195,21 @@ function openIntentions(memory: CurrentMemory) {
   return memory.intentions.filter(({ entry }) => entry.status === "open").map(({ entry }) => entry);
 }
 
-// The baseline's notes, in the order docs/specs/evaluation.md#versions gives: the scene, the emotional state, and
-// the grudges, then the facts and open intentions, the beliefs, and the episodes, each kind newest first, until the next entry
-// does not fit. Entries are measured by their text, headings aside; each kind keeps the order it was written in.
+// The baseline's notes, in the order docs/specs/evaluation.md#versions gives: what is pinned, the scene, the emotional
+// state, and the grudges, then the facts and open intentions, the beliefs, and the episodes, each kind newest first,
+// until the next entry does not fit. Entries are measured by their text, headings aside; each kind keeps the order it
+// was written in.
 function selectBaselineMemory(
   memory: CurrentMemory,
   { budget, notes }: { budget: number; notes: PromptNotes },
 ): { facts: string[]; intentions: MemoryEntryOf<"intention">[]; beliefs: string[]; episodes: string[] } {
-  const { scene, emotions, grudges = [] } = notes;
+  const { scene, emotions, grudges = [], pinned = [] } = notes;
   let left =
     budget -
     (scene ? scene.place.length + scene.time.length + scene.situation.length + scene.present.join().length : 0) -
     (emotions?.mood.length ?? 0) -
-    grudges.reduce((sum, { text, mends }) => sum + text.length + mends.length, 0);
+    grudges.reduce((sum, { text, mends }) => sum + text.length + mends.length, 0) -
+    pinned.join("").length;
   let isFull = false;
   function fill<T extends { text: string }>(entries: readonly T[]): T[] {
     const kept: T[] = [];
@@ -221,10 +225,10 @@ function selectBaselineMemory(
     return kept.reverse();
   }
   const texts = (entries: readonly { text: string }[]) => entries.map(({ text }) => text);
-  const facts = fill(memory.facts.map(({ entry }) => entry));
+  const facts = fill(memory.facts.map(({ entry }) => entry).filter((entry) => !isPinned(entry)));
   const intentions = fill(notes.intentions ?? []);
   const beliefs = fill(memory.beliefs.map(({ entry }) => entry));
-  const episodes = fill(memory.episodes.map(({ entry }) => entry));
+  const episodes = fill(memory.episodes.map(({ entry }) => entry).filter((entry) => !isPinned(entry)));
   return { facts: texts(facts), intentions, beliefs: texts(beliefs), episodes: texts(episodes) };
 }
 
@@ -318,7 +322,8 @@ function writeRecalledNotes(
  * saved with what was written and `isStopped`, as is a reply that reaches the length a message keeps, which ends
  * there, or the longest answer the model may give. A reply the provider's content filter ended is saved with `isFiltered`. Saving is the engine's.
  *
- * @throws {@link ProviderError} when a step fails, and {@link EmbedderError} never: search by meaning that cannot
+ * @throws {@link SimulationError} `simulation.pins-too-long`, before anything is asked, when what the user pinned
+ * keeps the reply from fitting the model, {@link ProviderError} when a step fails, and {@link EmbedderError} never: search by meaning that cannot
  * run gives way to search by words.
  * @yields Each step before the reply as it starts, then the reply's text as it streams.
  */
@@ -351,6 +356,13 @@ export async function* runPipeline(
     emotions: currentEmotions(memory, cast),
     directions: inForce.map(({ text }) => ({ text })),
   };
+  const pinned = listPins(memory).map(({ entry }) => entry.text);
+  const withPins: PromptNotes = { ...notes, pinned };
+  const fits = (stable: PromptNotes) =>
+    fitsContext(composePrompt({ ...base, notes: stable, task: "" }), model.contextLength, values);
+  if (pinned.length > 0 && !fits(withPins) && fits(notes)) {
+    throw new SimulationError("simulation.pins-too-long");
+  }
 
   let appraisal: Appraisal | undefined;
   /** The directions the appraisal followed. */
@@ -362,9 +374,9 @@ export async function* runPipeline(
   if (settings.design === "baseline") {
     const { intentions, ...reference } = selectBaselineMemory(memory, {
       budget: recentMessageBudget(model.contextLength, values),
-      notes,
+      notes: withPins,
     });
-    speakNotes = { ...notes, intentions, reference: writeBaselineReference(cast, reference) };
+    speakNotes = { ...withPins, intentions, reference: writeBaselineReference(cast, reference) };
     speakTask = writeSpeakTask(cast, { moment, hasAppraisal: false, repeatsVoice: false });
   } else {
     if (steps.recall) {
@@ -383,7 +395,8 @@ export async function* runPipeline(
         .slice(0, values.maxRecallQueries);
       const latest = messages.at(-1)?.text.trim();
       const searches = latest ? [...queries, latest] : queries;
-      const items = listSearchableEntries(memory);
+      // What is pinned is in front of them already, and takes no place from the rest.
+      const items = listSearchableEntries(memory).filter(({ entry }) => !isPinned(entry));
       const ranked =
         searches.length && items.length
           ? rankMemories({
@@ -398,7 +411,7 @@ export async function* runPipeline(
           : [];
       recalled = writeRecalledNotes(ranked, messages, recent);
     }
-    const recallNotes: PromptNotes = { ...notes, recalled };
+    const recallNotes: PromptNotes = { ...withPins, recalled };
     // What Appraise and Check can open again is there too.
     const decisionNotes: PromptNotes = { ...recallNotes, grudges: known.map(({ entry }) => entry) };
 
@@ -451,7 +464,10 @@ export async function* runPipeline(
       if (steps.check) {
         for (let revisions = 0; revisions < values.maxAppraisalRevisions; revisions++) {
           yield { type: "thinking", step: "check" };
-          const facts = memory.facts.slice(-MAX_ENTRIES_SHOWN).map(({ entry }) => entry.text);
+          const facts = memory.facts
+            .filter(({ entry }) => !isPinned(entry))
+            .slice(-MAX_ENTRIES_SHOWN)
+            .map(({ entry }) => entry.text);
           const prompt = composePrompt({
             ...base,
             notes: { ...decisionNotes, facts, appraisal },

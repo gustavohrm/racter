@@ -1,9 +1,10 @@
 import { memoryDriver, StoreError, type StoreDriver } from "@codenhub/store";
 import { describe, expect, it } from "vitest";
 
+import { firstBranch, lastBranch } from "../stories/schema";
 import { describeStorageContract } from "./contract";
 import { StorageError } from "./errors";
-import { character, message, modelUse, persona, savedKey, story, version } from "./fixtures";
+import { branch, character, message, modelUse, persona, savedKey, story, version } from "./fixtures";
 import { createStoreStorage } from "./store";
 import type { Storage } from "./types";
 
@@ -46,8 +47,8 @@ it("reports invalid records, leaves them out of lists, and leaves their original
   expect(await storage.characters.list()).toStrictEqual([character()]);
   expect(await storage.personas.list()).toStrictEqual([persona()]);
   expect(await storage.stories.list()).toStrictEqual([story()]);
-  expect(await storage.messages.list("A")).toStrictEqual([message()]);
-  expect(await storage.memory.list("A")).toStrictEqual([version()]);
+  expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([message()]);
+  expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([version()]);
   expect(await storage.uses.list()).toStrictEqual([modelUse()]);
   expect(await storage.characters.listUnreadable()).toStrictEqual(["X"]);
   expect(await storage.personas.listUnreadable()).toStrictEqual(["X"]);
@@ -68,8 +69,8 @@ it("ignores records filed under the wrong story or id when listing and cascading
     driver.set("message:A:02", JSON.stringify(message({ storyId: "B" }))),
     driver.set("memory:A:V2", JSON.stringify(version({ storyId: "B" }))),
   ]);
-  expect(await storage.messages.list("A")).toStrictEqual([]);
-  expect(await storage.memory.list("A")).toStrictEqual([]);
+  expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([]);
+  expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([]);
   expect(await storage.stories.listUnreadable()).toStrictEqual(["A"]);
   expect(await storage.messages.listUnreadable("A")).toStrictEqual(["02"]);
   expect(await storage.memory.listUnreadable("A")).toStrictEqual(["V2"]);
@@ -210,9 +211,21 @@ describe("key boundaries", () => {
       "a belief's episode ids",
       (storage) => storage.memory.add([version({ entry: { kind: "belief", text: "", episodeIds: [invalidId] } })]),
     ],
-    ["a message listing", (storage) => storage.messages.list(invalidId)],
-    ["a memory listing", (storage) => storage.memory.list(invalidId)],
-    ["a character's memory listing", (storage) => storage.memory.list("A", invalidId)],
+    ["a message's parent id", (storage) => storage.messages.put(message({ parentId: invalidId }))],
+    ["a message's branch id", (storage) => storage.messages.put(message({ branchId: invalidId }))],
+    ["a message's first version", (storage) => storage.messages.put(message({ versionOf: invalidId }))],
+    ["a story's last branch", (storage) => storage.stories.put(story({ lastBranchId: invalidId }))],
+    ["a branch id", (storage) => storage.branches.put(branch({ id: invalidId }))],
+    ["a branch's story id", (storage) => storage.branches.put(branch({ storyId: invalidId }))],
+    ["a branch's latest message", (storage) => storage.branches.put(branch({ latestId: invalidId }))],
+    ["a branch's split point", (storage) => storage.branches.put(branch({ splitId: invalidId }))],
+    ["a branch's path", (storage) => storage.branches.put(branch({ through: [invalidId] }))],
+    ["a branch's character id", (storage) => storage.branches.put(branch({ cast: [{ characterId: invalidId }] }))],
+    ["a branch listing", (storage) => storage.branches.list(invalidId)],
+    ["a listing of unreadable branches", (storage) => storage.branches.listUnreadable(invalidId)],
+    ["a message listing", (storage) => storage.messages.list(firstBranch(invalidId))],
+    ["a memory listing", (storage) => storage.memory.list(firstBranch(invalidId))],
+    ["a character's memory listing", (storage) => storage.memory.list(firstBranch("A"), invalidId)],
     ["a listing of unreadable messages", (storage) => storage.messages.listUnreadable(invalidId)],
     ["a listing of unreadable memory", (storage) => storage.memory.listUnreadable(invalidId)],
     ["a character lookup", (storage) => storage.characters.get(invalidId)],
@@ -263,8 +276,8 @@ it("leaves memory behind the messages when deleting a message fails", async () =
   });
   await populate(storage);
   await expect(storage.messages.delete("A", "02")).rejects.toBeInstanceOf(StoreError);
-  expect(await storage.messages.list("A")).toStrictEqual([message()]);
-  expect(await storage.memory.list("A")).toStrictEqual([]);
+  expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([message()]);
+  expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([]);
 });
 
 it("leaves a story intact when removing its record fails", async () => {
@@ -272,8 +285,8 @@ it("leaves a story intact when removing its record fails", async () => {
   await populate(storage);
   await expect(storage.stories.delete("A")).rejects.toBeInstanceOf(StoreError);
   expect(await storage.stories.get("A")).toStrictEqual(story());
-  expect(await storage.messages.list("A")).toStrictEqual([message()]);
-  expect(await storage.memory.list("A")).toStrictEqual([version()]);
+  expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([message()]);
+  expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([version()]);
 });
 
 it("leaves only orphans if cleanup fails and removes them on retry", async () => {
@@ -281,11 +294,14 @@ it("leaves only orphans if cleanup fails and removes them on retry", async () =>
   await populate(storage);
   await expect(storage.stories.delete("A")).rejects.toBeInstanceOf(StoreError);
   expect(await storage.stories.get("A")).toBeUndefined();
-  const [messages, versions] = await Promise.all([storage.messages.list("A"), storage.memory.list("A")]);
+  const [messages, versions] = await Promise.all([
+    storage.messages.list(firstBranch("A")),
+    storage.memory.list(firstBranch("A")),
+  ]);
   expect(messages.length + versions.length).toBeGreaterThan(0);
   await storage.stories.delete("A");
-  expect(await storage.messages.list("A")).toStrictEqual([]);
-  expect(await storage.memory.list("A")).toStrictEqual([]);
+  expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([]);
+  expect(await storage.memory.list(firstBranch("A"))).toStrictEqual([]);
 });
 
 it("keeps a character until all its stories are gone and finishes on retry", async () => {
@@ -301,6 +317,190 @@ it("keeps a character until all its stories are gone and finishes on retry", asy
   await storage.characters.delete("C");
   expect(await storage.characters.get("C")).toBeUndefined();
   expect(await storage.stories.list()).toStrictEqual([]);
+});
+
+describe("a story with branches, when a write is cut short", () => {
+  const FIRST = firstBranch("A");
+  const BRANCH = { storyId: "A", branchId: "03" };
+  const first = message({ id: "01", parentId: null });
+  const shared = message({ id: "02", parentId: "01" });
+  const later = message({ id: "04", parentId: "02" });
+  const own = message({ id: "05", parentId: "02", branchId: "03" });
+  const next = message({ id: "06", parentId: "05", branchId: "03" });
+  const START = { id: "03", name: "", splitId: "02", settings: story(), createdAt: 9 };
+
+  /** Runs the step once for each of its writes, with that write and those after it failing. */
+  async function cutShort(run: (storage: Storage) => Promise<unknown>, check: (storage: Storage) => Promise<void>) {
+    // Each round starts from a story of its own, and the first that is not cut short is the last.
+    /* oxlint-disable no-await-in-loop */
+    for (let allowed = 0; ; allowed += 1) {
+      const driver = memoryDriver();
+      const storage = createStoreStorage({ driver });
+      await storage.stories.put(story());
+      for (const record of [first, shared, later]) {
+        await storage.messages.put(record);
+      }
+      await storage.branches.split(FIRST, START);
+      await storage.messages.put(own);
+      await storage.memory.add([version({ afterMessageId: "04" }), version({ id: "V3", afterMessageId: "05" })]);
+      let left = allowed;
+      const spend = () => {
+        left -= 1;
+        if (left < 0) {
+          throw new Error("Interrupted write");
+        }
+      };
+      const cut: StoreDriver = {
+        ...driver,
+        set(key, value) {
+          spend();
+          return driver.set(key, value);
+        },
+        delete(key) {
+          spend();
+          return driver.delete(key);
+        },
+      };
+      const isDone = await run(createStoreStorage({ driver: cut })).then(
+        () => true,
+        () => false,
+      );
+      await check(createStoreStorage({ driver }));
+      if (isDone) {
+        return allowed;
+      }
+    }
+    /* oxlint-enable no-await-in-loop */
+  }
+
+  const textOf = (messages: readonly { id: string }[]) => messages.map(({ id }) => id);
+
+  it("keeps a message saved before its branch was told", async () => {
+    const writes = await cutShort(
+      (storage) => storage.messages.put(next),
+      async (storage) => {
+        const ids = textOf(await storage.messages.list(BRANCH));
+        expect(["01,02,05", "01,02,05,06"]).toContain(ids.join());
+        const isStored = (await storage.messages.listAll("A")).some(({ id }) => id === "06");
+        expect(ids.includes("06")).toBe(isStored);
+        expect(textOf(await storage.messages.list(FIRST))).toStrictEqual(["01", "02", "04"]);
+      },
+    );
+    expect(writes).toBeGreaterThan(1);
+  });
+
+  const again = message({ id: "06", parentId: "02", versionOf: "04" });
+
+  it("shows one version of a reply, the old or the new, when writing it again", async () => {
+    await cutShort(
+      async (storage) => {
+        await storage.messages.put(again);
+        await storage.branches.show(FIRST, "06");
+      },
+      async (storage) => {
+        expect(["01,02,04", "01,02,06"]).toContain(textOf(await storage.messages.list(FIRST)).join());
+        expect(textOf(await storage.messages.listAll("A"))).toContain("04");
+      },
+    );
+  });
+
+  it("shows the version on show still when deleting another, and finishes on retry", async () => {
+    const writes = await cutShort(
+      async (storage) => {
+        await storage.messages.put(message({ id: "055", parentId: "04" }));
+        await storage.messages.put(again);
+        await storage.branches.show(FIRST, "06");
+        await storage.messages.deleteVersion("A", "04");
+      },
+      async (storage) => {
+        const line = textOf(await storage.messages.list(FIRST)).join();
+        expect(["01,02,04", "01,02,04,055", "01,02,06"]).toContain(line);
+        const finish = async () => {
+          await storage.messages.deleteVersion("A", "04");
+          return textOf(await storage.messages.listAll("A")).join();
+        };
+        expect([undefined, "01,02,05,06"]).toContain(line.endsWith("06") ? await finish() : undefined);
+      },
+    );
+    expect(writes).toBeGreaterThan(5);
+  });
+
+  it("keeps every other message when deleting one", async () => {
+    const writes = await cutShort(
+      (storage) => storage.messages.delete("A", "02"),
+      async (storage) => {
+        const isLeft = (await storage.messages.listAll("A")).some(({ id }) => id === "02");
+        const [firsts, others] = await Promise.all([storage.messages.list(FIRST), storage.messages.list(BRANCH)]);
+        expect(textOf(firsts).filter((id) => id !== "02")).toStrictEqual(["01", "04"]);
+        expect(textOf(others).filter((id) => id !== "02")).toStrictEqual(["01", "05"]);
+        expect(isLeft || !textOf([...firsts, ...others]).includes("02")).toBe(true);
+      },
+    );
+    expect(writes).toBeGreaterThan(3);
+  });
+
+  it.each([
+    { name: "a branch", ref: BRANCH, other: FIRST, lines: ["01,02,04"] },
+    { name: "the first branch", ref: FIRST, other: BRANCH, lines: ["01,02,05"] },
+  ])("keeps the others whole when deleting $name, and finishes on retry", async ({ ref, other, lines }) => {
+    const writes = await cutShort(
+      (storage) => storage.branches.delete(ref),
+      async (storage) => {
+        expect(lines).toContain(textOf(await storage.messages.list(other)).join());
+        expect(await storage.memory.list(other)).toHaveLength(1);
+        const opened = await storage.stories.get("A");
+        expect(opened && (await storage.branches.getStory(lastBranch(opened)))).toBeDefined();
+        await storage.branches.delete(ref);
+        expect(await storage.messages.listAll("A")).toHaveLength(3);
+        expect(await storage.memory.listAll("A")).toHaveLength(1);
+      },
+    );
+    expect(writes).toBeGreaterThan(2);
+  });
+
+  it("keeps the story as it was when making its first branch", async () => {
+    const driver = memoryDriver();
+    const sets: string[] = [];
+    const storage = createStoreStorage({
+      driver: {
+        ...driver,
+        set(key, value) {
+          sets.push(key);
+          if (key === "branch:A:03") {
+            throw new Error("Interrupted write");
+          }
+          return driver.set(key, value);
+        },
+      },
+    });
+    await storage.stories.put(story());
+    await storage.messages.put(message());
+    await expect(storage.branches.split(FIRST, START)).rejects.toBeInstanceOf(StoreError);
+    expect(sets.slice(-2)).toStrictEqual(["branch:A:first", "branch:A:03"]);
+    expect(await storage.branches.getStory(FIRST)).toStrictEqual(story());
+    await storage.messages.put(message({ id: "04", parentId: "02" }));
+    expect(textOf(await storage.messages.list(FIRST))).toStrictEqual(["02", "04"]);
+  });
+
+  it("keeps a branch whose record cannot be read, and shows none of its messages on another", async () => {
+    const driver = memoryDriver();
+    const storage = createStoreStorage({ driver });
+    await storage.stories.put(story());
+    for (const record of [first, shared]) {
+      // Saved in order, as a story is written.
+      // oxlint-disable-next-line no-await-in-loop
+      await storage.messages.put(record);
+    }
+    await storage.branches.split(FIRST, START);
+    await storage.messages.put(own);
+    await driver.set("branch:A:03", "{}");
+    expect(await storage.branches.listUnreadable("A")).toStrictEqual(["03"]);
+    expect(textOf(await storage.messages.list(FIRST))).toStrictEqual(["01", "02"]);
+    await storage.branches.split(FIRST, { ...START, id: "06" });
+    await storage.branches.delete({ storyId: "A", branchId: "06" });
+    expect(textOf(await storage.messages.listAll("A"))).toStrictEqual(["01", "02", "05"]);
+    expect(await driver.get("branch:A:03")).toBe("{}");
+  });
 });
 
 describe("the version of the format", () => {
@@ -323,7 +523,21 @@ describe("the version of the format", () => {
     await storage.characters.put(character());
     await storage.personas.put(persona());
     expect(written).toStrictEqual([FORMAT, "character:C", "persona:P"]);
+    expect(JSON.parse((await driver.get(FORMAT)) ?? "")).toStrictEqual({ version: 2 });
+  });
+
+  it("is raised before the first write to storage an older Racter wrote, which reads as it is", async () => {
+    const driver = memoryDriver();
+    await Promise.all([
+      driver.set(FORMAT, JSON.stringify({ version: 1 })),
+      driver.set("story:A", JSON.stringify(story())),
+      driver.set("message:A:02", JSON.stringify(message())),
+    ]);
+    const storage = createStoreStorage({ driver });
+    expect(await storage.messages.list(firstBranch("A"))).toStrictEqual([message()]);
     expect(JSON.parse((await driver.get(FORMAT)) ?? "")).toStrictEqual({ version: 1 });
+    await storage.messages.put(message({ id: "03", parentId: "02" }));
+    expect(JSON.parse((await driver.get(FORMAT)) ?? "")).toStrictEqual({ version: 2 });
   });
 
   it("is written again once the browser has cleared everything", async () => {
@@ -349,7 +563,7 @@ describe("the version of the format", () => {
     const storage = createStoreStorage({ driver });
     await populate(storage);
     // The newer version arrives while this tab is open, as an upgrade in another tab does.
-    await driver.set(FORMAT, JSON.stringify({ version: 2, upgradedFrom: 1 }));
+    await driver.set(FORMAT, JSON.stringify({ version: 3, upgradedFrom: 2 }));
     const read = async () => Promise.all((await driver.keys("")).map(async (key) => [key, await driver.get(key)]));
     const before = await read();
     const error: unknown = await run(storage).then(

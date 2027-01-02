@@ -1,26 +1,32 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { toAppError } from "../errors";
 import { useT } from "../i18n";
+import { isPinnable, isPinned, PINS_MAX, withPin } from "../memory/pins";
 import type { MemoryEntry } from "../memory/schema";
 import { useServices } from "../services";
 import type { CharacterMemory, StoryChange, StoryStatus } from "../simulation";
 import { createInitialEmotions, listChanges, parseAppraisal } from "../simulation";
 import type { Person } from "../stories/people";
-import type { Character, Message, Persona, Relationship, Story } from "../stories/schema";
+import type { BranchRef, Character, Message, Persona, Relationship, Story } from "../stories/schema";
 import { RELATIONSHIP_LEVELS, USER } from "../stories/schema";
 import { confirmDeletion } from "../ui/dialogs";
 import { ErrorAlert } from "../ui/error-alert";
 import { Tabs } from "../ui/tabs";
 import { DetailsSection } from "./details-section";
+import { FactForm } from "./fact-form";
 import { MemoryEntryRow } from "./memory-entry";
 import type { MemoryCircle } from "./memory-fields";
+import { StoryCost } from "./story-cost";
 import { StorySetup } from "./story-setup";
 
 /** What the panel is divided into: how things stand, what is remembered, the last reply's reasons, and the setup. */
 export type DetailsTab = "now" | "memory" | "thoughts" | "story";
 const TABS: readonly DetailsTab[] = ["now", "memory", "thoughts", "story"];
+
+/** What the panel did to a memory. */
+export type PanelChange = "saved" | "pinned" | "unpinned" | "deleted";
 
 /** The search shows once there is more to look through than fits on a screen. */
 const SEARCH_FROM = 12;
@@ -33,9 +39,12 @@ interface StoredEntry {
   entry: MemoryEntry;
   /** The message it was first remembered after. */
   firstAfterMessageId: string;
+  firstSource: "reflect" | "user";
 }
 
 export interface DetailsPanelProps {
+  /** The branch being played, the same object for as long as it is. */
+  branch: BranchRef;
   story: Story;
   /** Whose memory and thoughts it shows. */
   characterId: string;
@@ -50,7 +59,7 @@ export interface DetailsPanelProps {
   tab: DetailsTab;
   onTabChange: (tab: DetailsTab) => void;
   /** Called with what the panel did, for the screen to announce. */
-  onChanged: (done: "saved" | "deleted") => void;
+  onChanged: (done: PanelChange) => void;
   /** Takes the reader to a message of the story. */
   onShowMessage: (messageId: string) => void;
   /** Changes the cast or how the story is played, and says whether that was kept. */
@@ -69,6 +78,7 @@ export interface DetailsPanelProps {
  * next reply reads it; replies already written do not change.
  */
 export function DetailsPanel({
+  branch,
   story,
   characterId,
   characters,
@@ -91,16 +101,27 @@ export function DetailsPanel({
   /** Nothing until the memory of the character now picked has been read, never that of the one before. */
   const memory = read?.characterId === characterId ? read.memory : undefined;
   const [problem, setProblem] = useState<string | undefined>(undefined);
-  const storyId = story.id;
   const [round, setRound] = useState(0);
   const [query, setQuery] = useState("");
+  /** Whose memory a fact is being added to, if one is. */
+  const [addingTo, setAddingTo] = useState<string | undefined>(undefined);
+  const isAdding = addingTo === characterId;
+  const addButton = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
   const id = useId();
+
+  useEffect(() => {
+    if (wasAdding.current && !isAdding) {
+      addButton.current?.focus();
+    }
+    wasAdding.current = isAdding;
+  }, [isAdding]);
 
   useEffect(() => {
     let isCurrent = true;
     async function load() {
       try {
-        const current = await engine.readMemory(storyId, characterId);
+        const current = await engine.readMemory(branch, characterId);
         if (isCurrent) {
           setRead({ characterId, memory: current });
         }
@@ -114,15 +135,12 @@ export function DetailsPanel({
     return () => {
       isCurrent = false;
     };
-  }, [engine, storyId, characterId, messages, activity, round]);
+  }, [engine, branch, characterId, messages, activity, round]);
 
-  async function correct(
-    correction: { entryId?: string; entry: MemoryEntry } | { entryId: string; isDeleted: true },
-    done: "saved" | "deleted",
-  ) {
+  async function change(work: () => Promise<unknown>, done: PanelChange) {
     setProblem(undefined);
     try {
-      await engine.correctMemory(storyId, { characterId, ...correction });
+      await work();
       setRound((current) => current + 1);
       onChanged(done);
       return true;
@@ -130,6 +148,19 @@ export function DetailsPanel({
       setProblem(toAppError(error).message);
       return false;
     }
+  }
+
+  const correct = (
+    correction: { entryId?: string; entry: MemoryEntry } | { entryId: string; isDeleted: true },
+    done: PanelChange,
+  ) => change(() => engine.correctMemory(branch, { characterId, ...correction }), done);
+
+  async function add(text: string, characterIds: readonly string[]) {
+    await engine.remember(branch, { memories: characterIds.map((knower) => ({ characterId: knower, text })) });
+    setProblem(undefined);
+    setRound((current) => current + 1);
+    setAddingTo(undefined);
+    onChanged("pinned");
   }
 
   async function remove(item: StoredEntry, label: string) {
@@ -149,33 +180,73 @@ export function DetailsPanel({
     }
     return (
       <ul className="memories is-list">
-        {items.map((item) => {
-          const label = labelOf(item.entry);
-          const origin =
-            item.entry.kind === "grudge"
-              ? findOrigin(messages, characterId, item.entry.person, item.firstAfterMessageId)
-              : undefined;
-          return (
-            <MemoryEntryRow
-              key={item.entryId}
-              entry={item.entry}
-              circle={circle}
-              label={label}
-              origin={
-                origin && {
-                  text: origin.text,
-                  onShow: () => {
-                    onShowMessage(origin.id);
-                  },
+        {[...items.filter(({ entry }) => isPinned(entry)), ...items.filter(({ entry }) => !isPinned(entry))].map(
+          (item) => {
+            const { entry: known } = item;
+            const label = labelOf(known);
+            const origin =
+              item.entry.kind === "grudge"
+                ? findOrigin(messages, characterId, item.entry.person, item.firstAfterMessageId)
+                : undefined;
+            const source = origin ? undefined : findSource(item);
+            return (
+              <MemoryEntryRow
+                key={item.entryId}
+                entry={item.entry}
+                onShowSource={
+                  source === undefined
+                    ? undefined
+                    : () => {
+                        onShowMessage(source);
+                      }
                 }
-              }
-              onSave={(entry: MemoryEntry) => correct({ entryId: item.entryId, entry }, "saved")}
-              onDelete={() => remove(item, label)}
-            />
-          );
-        })}
+                circle={circle}
+                label={label}
+                origin={
+                  origin && {
+                    text: origin.text,
+                    onShow: () => {
+                      onShowMessage(origin.id);
+                    },
+                  }
+                }
+                onSave={(entry: MemoryEntry) => correct({ entryId: item.entryId, entry }, "saved")}
+                onPin={
+                  isPinnable(known)
+                    ? (pinned) =>
+                        correct(
+                          { entryId: item.entryId, entry: withPin(known, pinned) },
+                          pinned ? "pinned" : "unpinned",
+                        )
+                    : undefined
+                }
+                onDelete={() => remove(item, label)}
+              />
+            );
+          },
+        )}
       </ul>
     );
+  }
+
+  /** The message of this branch that an entry comes from, or nothing for what the player wrote themselves. */
+  function findSource({ entry, firstAfterMessageId, firstSource }: StoredEntry): string | undefined {
+    if (entry.kind === "summary") {
+      return undefined;
+    }
+    const episodes =
+      entry.kind === "episode" || entry.kind === "fact"
+        ? [entry]
+        : "episodeIds" in entry
+          ? (memory?.episodes ?? [])
+              .filter(({ entryId }) => entry.episodeIds.includes(entryId))
+              .map((episode) => episode.entry)
+          : [];
+    const sources = [
+      ...episodes.flatMap(({ messageIds = [] }) => messageIds),
+      ...(firstSource === "user" ? [] : [firstAfterMessageId]),
+    ];
+    return sources.find((source) => messages.some((message) => message.id === source));
   }
 
   const character = characters.find((candidate) => candidate.id === characterId);
@@ -215,6 +286,9 @@ export function DetailsPanel({
     { key: "episodes", items: found(memory?.episodes).reverse() },
     { key: "summary", items: found(memory?.summary ? [memory.summary] : []) },
   ] as const;
+  const pinnedCount = [...(memory?.facts ?? []), ...(memory?.episodes ?? [])].filter(({ entry }) =>
+    isPinned(entry),
+  ).length;
   const total = (memory?.facts.length ?? 0) + (memory?.beliefs.length ?? 0) + (memory?.episodes.length ?? 0);
 
   return (
@@ -308,6 +382,11 @@ export function DetailsPanel({
 
         {tab === "memory" ? (
           <>
+            {pinnedCount > 0 ? (
+              <p className="hint">
+                {t("story.details.pinnedCount", { count: pinnedCount, max: PINS_MAX, name: self.name })}
+              </p>
+            ) : null}
             {total >= SEARCH_FROM ? (
               <div className="search-box">
                 <i className="ic-phosphor-magnifying-glass" aria-hidden="true" />
@@ -333,6 +412,30 @@ export function DetailsPanel({
                   count={key === "summary" ? undefined : items.length}
                 >
                   {rows(items)}
+                  {key !== "facts" ? null : isAdding ? (
+                    <FactForm
+                      key={characterId}
+                      cast={story.cast.map((member) => personOf(member.characterId))}
+                      characterId={characterId}
+                      onAdd={add}
+                      onCancel={() => {
+                        setAddingTo(undefined);
+                      }}
+                    />
+                  ) : pinnedCount >= PINS_MAX ? (
+                    <p className="hint">{t("story.details.addFactFull", { name: self.name, max: PINS_MAX })}</p>
+                  ) : (
+                    <button
+                      ref={addButton}
+                      type="button"
+                      className="btn sm"
+                      onClick={() => {
+                        setAddingTo(characterId);
+                      }}
+                    >
+                      {t("story.details.addFact")}
+                    </button>
+                  )}
                 </DetailsSection>
               ))}
             {words.length > 0 && kinds.every(({ items }) => items.length === 0) ? (
@@ -448,17 +551,20 @@ export function DetailsPanel({
         ) : null}
 
         {tab === "story" ? (
-          <StorySetup
-            story={story}
-            characters={characters}
-            persona={persona}
-            personOf={personOf}
-            model={model}
-            isReplying={activity === "replying"}
-            isDirecting={isDirecting}
-            onDirectingChange={onDirectingChange}
-            onChange={onStoryChange}
-          />
+          <>
+            <StorySetup
+              story={story}
+              characters={characters}
+              persona={persona}
+              personOf={personOf}
+              model={model}
+              isReplying={activity === "replying"}
+              isDirecting={isDirecting}
+              onDirectingChange={onDirectingChange}
+              onChange={onStoryChange}
+            />
+            <StoryCost storyId={branch.storyId} messages={messages} activity={activity} />
+          </>
         ) : null}
       </div>
     </div>

@@ -15,14 +15,17 @@ const AWAY = 480;
  * @param change - Anything that changes when the story grows, such as the messages and the streaming text. The
  * story follows after each change.
  * @param area - What scrolls on a wide screen. On a phone the page does.
+ * @param startsElsewhere - Whether the reader arrives at another place than the end.
  * @returns `follow`, which makes the next change scroll to the end whatever the reader did, such as after they
- * send a message; `isAway`, whether the reader is far from the end; and `jump`, which goes there.
+ * send a message; `stay`, which stops that for a reader about to be taken somewhere else; `isAway`, whether the
+ * reader is far from the end; and `jump`, which goes there.
  */
 export function useFollowBottom(
   change: unknown,
   area: RefObject<HTMLElement | null>,
-): { follow: () => void; isAway: boolean; jump: () => void } {
-  const isFollowing = useRef(true);
+  startsElsewhere = false,
+): { follow: () => void; stay: () => void; isAway: boolean; jump: () => void } {
+  const isFollowing = useRef(!startsElsewhere);
   const [isAway, setIsAway] = useState(false);
 
   useEffect(() => {
@@ -49,6 +52,9 @@ export function useFollowBottom(
   return {
     follow() {
       isFollowing.current = true;
+    },
+    stay() {
+      isFollowing.current = false;
     },
     isAway,
     jump() {

@@ -1,6 +1,6 @@
 ---
 status: IMPLEMENTED
-last_updated: 2026-12-27
+last_updated: 2026-12-31
 scope: The root script names and what each guarantees, the shared tool configurations, the pinned toolchain, install rules, and how dependency versions are declared.
 ---
 
@@ -31,7 +31,7 @@ This document is the workspace's contract: the names of the root scripts and wha
 
 Keep these names as they are: CI, the git hooks and the agent instructions call them by name. There is no plain `format` script on purpose: when a name matches no script, pnpm runs the program of that name from `PATH` instead, and on Windows `format` is the system disk formatter. The explicit `format:check` and `format:fix` names avoid that. A script that only some projects need, such as `dev` or an end-to-end suite, is the project's to add.
 
-The web app's own scripts, `dev`, `preview`, `preview:worker`, `deploy`, `deploy:check`, and `test:e2e`, live in `apps/web/package.json` and run with `pnpm --filter @racter/web <script>`; the [web app's README](../apps/web/README.md) says what each does.
+The web app's own scripts, `dev`, `preview`, `preview:worker`, `deploy`, `deploy:check`, `deploy:own`, and `test:e2e`, live in `apps/web/package.json` and run with `pnpm --filter @racter/web <script>`; the [web app's README](../apps/web/README.md) says what each does.
 
 ## Configuration
 
@@ -49,11 +49,12 @@ The web app's own scripts, `dev`, `preview`, `preview:worker`, `deploy`, `deploy
 
 The TypeScript and Vitest configurations depend on how the project runs its checks; [Tooling](tooling.md) describes them.
 
-| File                           | Configures                                                                                                                                                      |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/vite.config.ts`      | The web build: React and Tailwind plugins, `src/` as the root, and `dist/` as the output.                                                                       |
-| `apps/web/wrangler.jsonc`      | The Cloudflare Worker that serves the build: assets only, single-page fallback, and the `racter.app` custom domain.                                             |
-| `apps/web/src/public/_headers` | The security headers on every response, including the content security policy. `apps/web/src/headers.test.ts` checks that it allows no inline or remote script. |
+| File                           | Configures                                                                                                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/vite.config.ts`      | The web build: React and Tailwind plugins, `src/` as the root, and `dist/` as the output.                                                                             |
+| `apps/web/wrangler.jsonc`      | The Cloudflare Worker that serves the build: assets only, single-page fallback, a copy of your own by default, and the `racter.app` custom domain under `production`. |
+| `apps/web/src/public/_headers` | The security headers on every response, including the content security policy. `apps/web/src/headers.test.ts` checks that it allows no inline or remote script.       |
+| `apps/web/Caddyfile`           | The same headers and fallback for a copy served by Caddy. The same test keeps its headers equal to `_headers`.                                                        |
 
 ### Two formatters
 

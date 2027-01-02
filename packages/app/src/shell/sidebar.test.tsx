@@ -18,6 +18,8 @@ it.each([
   ["/", "Stories"],
   ["/stories/new", "Stories"],
   ["/stories/s-1", "Landfall"],
+  ["/stories/s-1/branches/b-1", "Landfall"],
+  ["/stories/s-9/branches/b-1", "Stories"],
   ["/stories/s-9", "Stories"],
   ["/characters/c1/edit", "Characters"],
   ["/personas", "Personas"],

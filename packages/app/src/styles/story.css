@@ -79,6 +79,15 @@ span.story-with {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The branch, where its button has no room to say it. */
+.story-on {
+  display: none;
+  overflow: hidden;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (hover: hover) {
   a.story-with:hover {
     color: var(--color-text);
@@ -86,6 +95,49 @@ span.story-with {
 }
 .story-toggle > i {
   scale: -1 1;
+}
+/* Which branch this is, next to the button that says what is in it. */
+.story-branch {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 2.25rem;
+  max-width: min(45%, 16rem);
+  height: 2.25rem;
+  padding-inline: 0.625rem;
+  border-radius: 99px;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.story-branch > i {
+  flex: none;
+  font-size: 1rem;
+}
+.story-branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story-branch[aria-expanded="true"] {
+  background: var(--color-chosen);
+  color: var(--color-text);
+}
+@media (hover: hover) {
+  .story-branch:not([aria-expanded="true"]):hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+@media (pointer: coarse) {
+  .story-branch {
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 .story-log {
@@ -191,6 +243,74 @@ span.story-with {
   color: var(--color-quiet);
   font-size: 0.875rem;
 }
+/* Which version of the reply this is, and what it changed: below the words, and above what can be done to them. */
+.version-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-block-start: 0.375rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+}
+.version-steps > .draft-steps {
+  margin-inline-start: -0.5rem;
+  font-size: inherit;
+}
+.version-steps .draft-steps > button:not(.icon-btn) {
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.version-list {
+  display: grid;
+  gap: 1.75rem;
+}
+.version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.625rem;
+  margin-block-end: 0.375rem;
+}
+.version-head > h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.version-head > p,
+.version-shown {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block-start: 0.625rem;
+}
+.version-shown {
+  margin-inline-start: auto;
+}
+.version-text {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+@media (hover: hover) {
+  .version-steps .draft-steps > button:not(.icon-btn):hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+@media (pointer: coarse) {
+  .version-steps .draft-steps > button:not(.icon-btn) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .version-actions > .btn {
+    min-height: 2.75rem;
+  }
+}
 .refusal-note {
   display: flex;
   flex-wrap: wrap;
@@ -248,10 +368,13 @@ span.story-with {
   }
 }
 /* A finger cannot hover, so a tap on a message brings its actions, one message at a time. Until then they take no
-   room, and stay reachable for a screen reader. */
+   room, and stay reachable for a screen reader. Focus a finger left behind does not count: folding the actions as it
+   moves on would shift the page under the next tap, which then does nothing. */
 @media (pointer: coarse) {
   .message .message-actions {
-    height: 2.75rem;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 2.75rem;
     margin-block: 0 -0.75rem;
     margin-inline: -0.75rem;
   }
@@ -259,10 +382,11 @@ span.story-with {
     width: 2.75rem;
     height: 2.75rem;
   }
-  .message:not([data-latest], [data-picked], :focus-within) .message-actions {
+  .message:not([data-latest], [data-picked], :has(:focus-visible)) .message-actions {
     position: absolute;
     width: 1px;
     height: 1px;
+    min-height: 0;
     overflow: hidden;
     clip-path: inset(50%);
   }
@@ -270,7 +394,7 @@ span.story-with {
     animation: rise 0.2s var(--ease-out);
   }
 }
-/* The message the details brought the reader to, marked until they move on. The mark goes around its words, because
+/* The message a panel brought the reader to, marked until they move on. The mark goes around its words, because
    one around the whole message runs through its actions, which hang below it. */
 .message[data-shown] {
   outline: none;
@@ -584,10 +708,17 @@ span.story-with {
   }
 }
 
-.jump {
+/* The ways to somewhere else in the story, side by side over the box. */
+.jumps {
   position: absolute;
   inset-block-end: calc(100% + 0.5rem);
-  inset-inline-start: 50%;
+  inset-inline: 1rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.jump {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -599,17 +730,27 @@ span.story-with {
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
-  translate: -50% 0.5rem;
+  translate: 0 0.5rem;
   opacity: 0;
-  pointer-events: none;
   transition:
     opacity 0.16s,
     translate 0.24s var(--ease-out);
 }
 .jump[data-shown] {
-  translate: -50% 0;
+  translate: 0;
   opacity: 1;
   pointer-events: auto;
+}
+.jump:not([data-shown]) {
+  display: none;
+}
+.jump > i {
+  flex: none;
+}
+.jump > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (pointer: coarse) {
@@ -725,6 +866,260 @@ span.story-with {
   gap: 0.75rem;
   padding-block: 0.25rem;
 }
+/* The courses a story took, each under the one it split off from. A row is pressed anywhere, past the edge of its
+   words, so its ground reaches as far as the one of a memory does. */
+.branches {
+  margin-inline: -0.625rem;
+}
+.branches ul {
+  margin-inline-start: 0.625rem;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 1px solid var(--color-hairline);
+}
+/* Past this the words would have no room left, and the lines still say what is under what. */
+.branches ul ul ul ul {
+  margin-inline-start: 0;
+}
+.branch {
+  display: flex;
+  align-items: start;
+  border-radius: 0.625rem;
+  transition: background-color 0.12s;
+}
+.branch-link {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  padding: 0.5rem 0 0.5rem 0.625rem;
+  border-radius: inherit;
+}
+.branch > .menu {
+  margin: 0.25rem;
+}
+.branch-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.branch-split,
+.branch-played {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.branch-split {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.branch[data-open] {
+  background: var(--color-chosen);
+}
+@media (hover: hover) {
+  .branch:not([data-open]):hover {
+    background: var(--color-hover);
+  }
+}
+.branch-rename {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+}
+
+/* What was said, found again. The box to type in stays in reach while the list goes by under it. */
+.past-find {
+  padding: 0 0.875rem 0.875rem;
+}
+.past {
+  gap: 1.25rem;
+  padding-block-start: 0;
+}
+.past > .cast-picker {
+  padding: 0;
+}
+.past > .cast-picker > .chips {
+  margin-block-start: 0.5rem;
+}
+.past-results {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.past-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.past-summary:has(> output:only-child:empty) {
+  display: none;
+}
+.past-summary + .details-section {
+  margin-block-start: -0.5rem;
+}
+.past-order {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.25rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+/* A finger gets 44px without the line growing. */
+.past-order::after {
+  content: "";
+  position: absolute;
+  inset: -0.8125rem -0.5rem;
+}
+@media (hover: hover) {
+  .past-order:hover {
+    color: var(--color-text);
+  }
+}
+.past-results > .btn {
+  justify-self: center;
+}
+.found + .found {
+  border-block-start: 1px solid var(--color-hairline);
+}
+.found[data-open] {
+  background: var(--color-chosen);
+}
+.found-link {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.found-link:focus-visible {
+  outline-offset: -3px;
+}
+.found-who {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.found-text > mark {
+  border-radius: 0.1875rem;
+  background: light-dark(oklch(0% 0 none / 0.12), oklch(100% 0 none / 0.2));
+  color: inherit;
+  font-weight: 600;
+}
+/* What they kept to themselves, which is no part of what was said. */
+.found-thought {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0 0.875rem 0.75rem;
+  color: var(--color-quiet);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.found-thought > div {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+}
+.found-thought dt {
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .found:not([data-open]):has(.found-link:hover) {
+    background: var(--color-hover);
+  }
+}
+
+/* Two branches next to each other. */
+.compare {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-width: 0;
+}
+.compare-pair,
+.compare-head {
+  display: grid;
+  gap: 1.75rem;
+  min-width: 0;
+}
+.compare-side {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.compare-head {
+  display: none;
+}
+.compare-label {
+  margin-block-end: 0.5rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+/* A name here only says which of the two this is, so a long one gives way to what it is the name of. */
+.compare-head > span,
+.compare-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compare-person {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.compare-person > h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.compare-lines {
+  display: grid;
+  gap: 1rem;
+  line-height: 1.6;
+}
+.compare-lines strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.compare-known + .compare-known {
+  margin-block-start: 1rem;
+}
+.compare-known > h4 {
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+.compare-known > ul {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+@media (min-width: 48rem) {
+  .draft-dialog[data-wide] {
+    width: min(60rem, 100vw - 2rem);
+  }
+  .compare-pair,
+  .compare-head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .compare-head {
+    display: grid;
+    position: sticky;
+    inset-block-start: -0.75rem;
+    z-index: 1;
+    padding-block: 0.75rem 0.5rem;
+    background: var(--color-raised);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .compare-label {
+    display: none;
+  }
+}
 /* What steers the story: the directions in force, a form, and the ones that are over. */
 .directions {
   display: grid;
@@ -774,6 +1169,10 @@ span.story-with {
   .memory:hover {
     background: var(--color-hover);
   }
+  /* Beside the mark, where they cover none of the words. */
+  .memory:has(.memory-pin) .memory-actions {
+    inset-block: auto 0.375rem;
+  }
   .memory:hover .memory-actions,
   .memory:focus-within .memory-actions {
     opacity: 1;
@@ -791,6 +1190,65 @@ span.story-with {
     width: 2.75rem;
     height: 2.75rem;
   }
+}
+.memory-pin {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.25rem;
+  color: var(--color-quiet);
+  font-size: 0.8125rem;
+}
+/* What went wrong stays in sight of the memory it was about, however far down the list that is. */
+.details-panel > .alert {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+.fact-form {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.25rem;
+}
+.details-section > .btn,
+.remember-full > .btn {
+  justify-self: start;
+}
+.remember-full {
+  display: grid;
+  gap: 0.5rem;
+}
+/* A memory behind a message about to change, under whose it is. */
+.affected-pin {
+  display: grid;
+  gap: 0.5rem;
+}
+.affected-pin > legend > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.affected-keep {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  min-height: 1.75rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .affected-keep {
+    min-height: 2.75rem;
+  }
+}
+.affected-gone {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--color-quiet);
+  overflow-wrap: anywhere;
 }
 .scene,
 .mood {
@@ -972,6 +1430,26 @@ span.story-with {
   .story-layout > .ambient {
     position: fixed;
   }
+  /* No room for a title, a cast, and a branch on one line: the faces say the cast, and the branch goes under the
+     title. */
+  .story-heading[data-branched] {
+    display: grid;
+    gap: 0;
+  }
+  .story-heading[data-branched] > .story-with,
+  .story-branch > span {
+    display: none;
+  }
+  .story-heading > .story-on {
+    display: block;
+  }
+  .story-branch {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .story-branch > i {
+    font-size: 1.25rem;
+  }
   /* The line has room for the two things that can be pressed. What a model costs is said in its menu too. */
   .composer-hint:not(:has(.composer-background)) {
     position: absolute;
@@ -980,6 +1458,16 @@ span.story-with {
   .composer-foot {
     gap: 0.5rem;
     padding: 0.25rem 0 0;
+  }
+}
+/* The way back stays at the story's end, where it would cover the last lines. */
+.story-main:has(.jump[data-back]) > .story-column {
+  padding-block-end: 4rem;
+}
+/* On a phone the title needs the room more than the faces do, which every message and the box show again. */
+@media (max-width: 29.99rem) {
+  .story-header > .avatar-group {
+    display: none;
   }
 }
 @media (max-width: 79.99rem) {
@@ -1008,14 +1496,14 @@ span.story-with {
   }
 }
 @media (min-width: 80rem) {
-  .story-layout[data-details] {
+  .story-layout[data-panel] {
     grid-template-columns: minmax(0, 1fr) 22.5rem;
   }
   .details {
     border-inline-start: 1px solid var(--color-hairline);
     animation: from-side 0.3s var(--ease-out);
   }
-  .story-layout[data-details] :is(.story-column, .story-foot) {
+  .story-layout[data-panel] :is(.story-column, .story-foot) {
     animation: make-room 0.3s var(--ease-out);
   }
   @keyframes make-room {

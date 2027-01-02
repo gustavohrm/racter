@@ -1,5 +1,5 @@
 import type { MemoryVersion } from "../memory/schema";
-import type { Character, Message, ModelUse, Persona, Story } from "../stories/schema";
+import type { Branch, BranchRef, Character, LineRef, Message, ModelUse, Persona, Story } from "../stories/schema";
 
 /*
  * The storage contract: everything Racter keeps about characters, personas, stories, and the provider key.
@@ -21,7 +21,7 @@ export interface CharacterRecords {
   get(id: string): Promise<Character | undefined>;
   put(character: Character): Promise<void>;
   /**
-   * Deletes the character and every story it is alone in, unless it shares a story with others.
+   * Deletes the character and every story it is alone in, unless it shares a story with others, in any branch.
    *
    * @returns `in-use`, with the ids of the stories it shares, when it was refused, and nothing was deleted.
    *
@@ -65,7 +65,7 @@ export interface StoryRecords {
   get(id: string): Promise<Story | undefined>;
   put(story: Story): Promise<void>;
   /**
-   * Deletes the story, then its messages and memory.
+   * Deletes the story, then its branches, messages, and memory.
    *
    * @remarks
    * The story's own record goes first, so a failure in between leaves records no story points to, never a
@@ -76,34 +76,114 @@ export interface StoryRecords {
   listUnreadable(): Promise<string[]>;
 }
 
+/** What makes a branch, besides the one it splits off from. */
+export interface BranchStart {
+  /** Sorts after everything the other branch holds. */
+  id: string;
+  name: string;
+  /**
+   * The message it splits off at, which both share, or another version of a reply that one shows. Left out, it
+   * splits off before the first, and shares none.
+   */
+  splitId?: string;
+  /** How it is played: its cast, its model, and the rest {@link BranchRecords.putStory} keeps apart. */
+  settings: Story;
+  createdAt: number;
+}
+
+/**
+ * The courses a story takes, as docs/specs/branches.md describes. A story nobody branched has one, made of its
+ * own record, and nothing here to list.
+ */
+export interface BranchRecords {
+  /** The branches kept for the story, in the order they were made; none for a story with a single one. */
+  list(storyId: string): Promise<Branch[]>;
+  /** @returns The story with how this branch is played, or `undefined` when either does not exist. */
+  getStory(ref: BranchRef): Promise<Story | undefined>;
+  /**
+   * Saves the story, and how it is played in this branch alone, which becomes the one last played. Saves nothing
+   * when the branch was deleted.
+   */
+  putStory(ref: BranchRef, story: Story): Promise<void>;
+  /**
+   * Makes a branch that shares this one's messages up to its split point, and what was remembered by then.
+   *
+   * @returns The branch, or `undefined` when this one does not exist or does not hold that message.
+   */
+  split(ref: BranchRef, start: BranchStart): Promise<Branch | undefined>;
+  /** Names a branch, or takes its name away with an empty one. Does nothing when it was deleted. */
+  rename(ref: BranchRef, name: string): Promise<void>;
+  /** The ids of the branches whose line runs through this message. */
+  listThrough(storyId: string, messageId: string): Promise<string[]>;
+  /** The ids of the messages that go with this branch when it is deleted, and nothing else uses. */
+  listOwn(ref: BranchRef): Promise<string[]>;
+  /**
+   * Has the branch read on through this message, another version of a reply on its line, and whatever of its own
+   * followed that version.
+   *
+   * @returns False, with nothing changed, when either does not exist.
+   */
+  show(ref: BranchRef, messageId: string): Promise<boolean>;
+  /** Stores a branch as it is given, which an import does before it stores the story. */
+  put(branch: Branch): Promise<void>;
+  /**
+   * Deletes a branch, and the messages and memory no other branch uses. A story last played in it opens on the
+   * one played before it.
+   *
+   * @returns False, with nothing deleted, when it is the story's only one.
+   */
+  delete(ref: BranchRef): Promise<boolean>;
+  /** The ids of the story's branches that are stored and cannot be read, which the list leaves out, in order. */
+  listUnreadable(storyId: string): Promise<string[]>;
+}
+
 /** The messages of each story. */
 export interface MessageRecords {
-  /** The story's messages, oldest first, ties broken by id. Never another story's. */
-  list(storyId: string): Promise<Message[]>;
+  /** The branch's messages, oldest first: those it was written from, and its own. Never another branch's. */
+  list(ref: LineRef): Promise<Message[]>;
+  /** The story's messages in every branch, by id. */
+  listAll(storyId: string): Promise<Message[]>;
+  /** Stores the message. One that follows its branch's latest becomes the latest. */
   put(message: Message): Promise<void>;
   /**
-   * Deletes one message, and every memory version written after it or any later message.
+   * Deletes one message from every branch, and every memory version written after it or a later message on any
+   * path through it. Other versions of it that no branch shows go too, with what followed them.
    *
    * @remarks
-   * The story's other messages stay. Rebuilding memory from that point is the reply pipeline's job.
+   * The other messages stay, those after it following the one before it. Rebuilding memory from that point is the
+   * reply pipeline's job.
    */
   delete(storyId: string, messageId: string): Promise<void>;
+  /**
+   * Deletes one version of a reply, what followed it, and the memory of both.
+   *
+   * @returns False, with nothing deleted, while a branch shows it, or has a record that cannot be read.
+   */
+  deleteVersion(storyId: string, messageId: string): Promise<boolean>;
   /** The ids of the story's messages that are stored and cannot be read, which the list leaves out, in order. */
   listUnreadable(storyId: string): Promise<string[]>;
 }
 
-/** The memory versions of each story. Versions are added, never rewritten. */
+/**
+ * The memory versions of each story. Versions are added. Only their vectors are ever written again, and what names a
+ * message that is deleted.
+ */
 export interface MemoryRecords {
   /**
-   * The story's memory versions, in the order they were written, which their ids sort in.
+   * What is remembered in the branch, by version id: what was written after its messages, without what another
+   * branch corrected in the part they share once they had split.
    *
-   * @param characterId - Lists what this character remembers, and what belongs to the story, without what the
-   * others remember. Left out, lists it all.
+   * @param characterId - Lists only what this character remembers. Left out, lists everyone's.
    */
-  list(storyId: string, characterId?: string): Promise<MemoryVersion[]>;
+  list(ref: LineRef, characterId?: string): Promise<MemoryVersion[]>;
+  /** The story's versions in every branch, by id. */
+  listAll(storyId: string): Promise<MemoryVersion[]>;
   /** Adds versions, which may belong to different stories. */
   add(versions: readonly MemoryVersion[]): Promise<void>;
-  /** Discards every version of the story written after the given message or any later one. */
+  /**
+   * Discards every version written after the given message or a later one, on any path through it, except the user's
+   * own of an entry that is pinned in a branch, or was before that message.
+   */
   discardFrom(storyId: string, messageId: string): Promise<void>;
   /** The ids of the story's versions that are stored and cannot be read, which the list leaves out, in order. */
   listUnreadable(storyId: string): Promise<string[]>;
@@ -143,6 +223,7 @@ export interface Storage {
   characters: CharacterRecords;
   personas: PersonaRecords;
   stories: StoryRecords;
+  branches: BranchRecords;
   messages: MessageRecords;
   memory: MemoryRecords;
   uses: ModelUseRecords;

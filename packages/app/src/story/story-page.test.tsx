@@ -8,7 +8,7 @@ import { registerErrors } from "../errors";
 import { i18n } from "../i18n";
 import { createStepProvider, STORY_ID, type StepProvider } from "../simulation/fixtures";
 import { character, message, persona, story, version } from "../storage/fixtures";
-import { USER, type Message } from "../stories/schema";
+import { USER, firstBranch, type Message } from "../stories/schema";
 import { renderScreen } from "../test/render";
 import { createTestServices } from "../test/services";
 import { StoryPage } from "./story-page";
@@ -86,6 +86,7 @@ function renderStory(services: ReturnType<typeof createTestServices>) {
   return renderScreen(
     <Routes>
       <Route path="/stories/:storyId" element={<StoryPage />} />
+      <Route path="/stories/:storyId/branches/:branchId" element={<StoryPage />} />
     </Routes>,
     { route: `/stories/${STORY_ID}`, services },
   );
@@ -100,7 +101,7 @@ function log() {
 }
 
 async function savedTexts(services: ReturnType<typeof createTestServices>) {
-  return (await services.storage.messages.list(STORY_ID)).map(({ text }) => text);
+  return (await services.storage.messages.list(firstBranch(STORY_ID))).map(({ text }) => text);
 }
 
 /** A provider whose reply writes `first` and then waits, so a test can stop it with text on the screen. */
@@ -123,6 +124,31 @@ function stalling(provider: StepProvider, first: string): StepProvider {
     },
   };
 }
+
+describe("a story with branches", () => {
+  it("opens on the one last played, and goes on there alone", async () => {
+    const { services, provider } = await setup();
+    const { branches, messages } = services.storage;
+    const before = await savedTexts(services);
+    const settings = (await services.storage.stories.get(STORY_ID))!;
+    const splitId = (await messages.list(firstBranch(STORY_ID)))[0]!.id;
+    const id = services.ids(splitId);
+    await branches.split(firstBranch(STORY_ID), { id, name: "Other", splitId, settings, createdAt: 1 });
+    await messages.put({ ...QUESTION, id: services.ids(id), parentId: splitId, branchId: id, text: "The other way." });
+    const ref = { storyId: STORY_ID, branchId: id };
+    await branches.putStory(ref, { ...settings, updatedAt: settings.updatedAt + 1 });
+    provider.stream({ chunks: ["This way, then."] });
+    renderStory(services);
+
+    expect(await within(await screen.findByRole("log")).findByText("The other way.")).toBeInTheDocument();
+    await write("Go on.");
+
+    expect(await within(log()).findByText("This way, then.")).toBeInTheDocument();
+    await services.engine.whenIdle(ref);
+    expect((await messages.list(ref)).slice(-2).map(({ text }) => text)).toEqual(["Go on.", "This way, then."]);
+    expect(await savedTexts(services)).toEqual(before);
+  });
+});
 
 describe("a story that is not there", () => {
   it("says so, with a way back", async () => {
@@ -235,7 +261,7 @@ describe("sending a message", () => {
     expect(await screen.findByText(/Stopped here/)).toBeVisible();
     expect(within(log()).getByText("Wait for")).toBeVisible();
     await waitFor(async () => {
-      expect((await services.storage.messages.list(STORY_ID)).at(-1)).toMatchObject({
+      expect((await services.storage.messages.list(firstBranch(STORY_ID))).at(-1)).toMatchObject({
         text: "Wait for",
         isStopped: true,
       });
@@ -391,27 +417,6 @@ describe("changing a message", () => {
     expect(screen.getByText("Who sails it?")).toBeVisible();
     expect(await savedTexts(services)).toContain("Who sails it?");
   });
-
-  it("replaces the latest reply when it is written again", async () => {
-    const { services, provider } = await setup({ messages: [OPENING, QUESTION, ANSWER] });
-    provider.stream({ chunks: ["A coast guard cutter."] });
-    renderStory(services);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Write it again" }));
-
-    expect(await within(log()).findByText("A coast guard cutter.")).toBeVisible();
-    expect(within(log()).queryByText("A fishing boat.")).not.toBeInTheDocument();
-    expect(await savedTexts(services)).toEqual(["See that sail?", "Who sails it?", "A coast guard cutter."]);
-  });
-
-  it("offers to write again on the latest reply only", async () => {
-    const { services } = await setup({ messages: TWO_EXCHANGES });
-    renderStory(services);
-
-    await screen.findByText("Up the coast.");
-
-    expect(screen.getAllByRole("button", { name: "Write it again" })).toHaveLength(1);
-  });
 });
 
 describe("what a reply can contain", () => {
@@ -548,7 +553,7 @@ describe("the details panel", () => {
       expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     });
 
-    const { intentions, emotions } = await services.engine.readMemory(STORY_ID, "C");
+    const { intentions, emotions } = await services.engine.readMemory(firstBranch(STORY_ID), "C");
     expect(intentions[0]?.entry.holder).toBe(USER);
     expect(emotions?.entry.relationships).toEqual([
       { person: USER, levels: { ...levels, trust: 2 }, quietReplies, pushes: { ...pushes, trust: 0 } },
@@ -635,7 +640,7 @@ describe("drafting the player's message", () => {
     await userEvent.click(screen.getByRole("button", { name: "Use message" }));
 
     expect(box()).toHaveValue("*squints* Whose boat?");
-    expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
+    expect(await services.storage.messages.list(firstBranch(STORY_ID))).toHaveLength(3);
     const drafts = provider.requests.filter(({ operation }) => operation === "stream");
     expect(drafts).toHaveLength(1);
     expect(drafts[0]!.messages[0]!.content).toContain("A fishing boat.");
@@ -652,7 +657,7 @@ describe("drafting the player's message", () => {
 
     await isDone();
     expect(screen.getByRole("dialog")).toHaveTextContent("Whose is it?");
-    expect(await services.storage.messages.list(STORY_ID)).toHaveLength(3);
+    expect(await services.storage.messages.list(firstBranch(STORY_ID))).toHaveLength(3);
   });
 
   it("writes a sent message again from what came before it, and leaves saving to the player", async () => {
@@ -670,7 +675,7 @@ describe("drafting the player's message", () => {
     const [request] = provider.requests.filter(({ operation }) => operation === "stream");
     expect(request!.messages[0]!.content).toContain(QUESTION.text);
     expect(request!.messages[0]!.content).not.toContain("A fishing boat.");
-    expect((await services.storage.messages.list(STORY_ID))[1]!.text).toBe(QUESTION.text);
+    expect((await services.storage.messages.list(firstBranch(STORY_ID)))[1]!.text).toBe(QUESTION.text);
   });
 
   it("waits while a reply is being written", async () => {

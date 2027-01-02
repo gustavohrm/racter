@@ -4,6 +4,7 @@ import type { Infer } from "@codenhub/validation";
 import { MemoryVersionSchema } from "../memory/schema";
 import { FAVORITES_MAX } from "../preferences/preferences";
 import {
+  BranchSchema,
   CharacterSchema,
   MessageSchema,
   MODEL_ID_MAX,
@@ -13,7 +14,7 @@ import {
 } from "../stories/schema";
 
 /*
- * What an exported file holds, as docs/specs/stories.md#export-and-import describes: the records as they are
+ * What an exported file holds, as docs/specs/backups.md#export-and-import describes: the records as they are
  * stored, under the version of the storage format. One story and everything are the same kind of file.
  */
 
@@ -34,6 +35,8 @@ export const BackupHeaderSchema = object({ app: literal(BACKUP_APP), version: nu
 
 export const StoryContentsSchema = object({
   story: StorySchema,
+  /** Left out of a file from before branches existed. */
+  branches: optional(array(BranchSchema, { max: RECORDS_MAX })),
   messages: array(MessageSchema, { max: RECORDS_MAX }),
   /** Without vectors, which are computed again when the story opens. */
   memory: array(MemoryVersionSchema, { max: RECORDS_MAX }),
